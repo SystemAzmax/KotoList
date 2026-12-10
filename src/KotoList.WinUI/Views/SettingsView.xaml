@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="KotoList.WinUI.Views.SettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:KotoList.WinUI.Views"
+    xmlns:vm="using:KotoList.ViewModels">
+
+    <!-- 設定画面（設計書 7.7） -->
+    <ScrollViewer>
+        <StackPanel MaxWidth="720" Padding="24,16,24,24" HorizontalAlignment="Left" Spacing="8">
+            <TextBlock x:Uid="SettingsTitle" Margin="0,0,0,8" Style="{StaticResource TitleTextBlockStyle}" />
+
+            <!-- テーマ -->
+            <TextBlock x:Uid="SettingsThemeHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <RadioButtons
+                x:Uid="ThemeRadioButtons"
+                SelectedIndex="{x:Bind local:SettingsView.ThemeIndex(ViewModel.Theme), Mode=OneWay}"
+                SelectionChanged="ThemeRadioButtons_SelectionChanged">
+                <RadioButton x:Uid="ThemeSystemRadioButton" />
+                <RadioButton x:Uid="ThemeLightRadioButton" />
+                <RadioButton x:Uid="ThemeDarkRadioButton" />
+            </RadioButtons>
+
+            <!-- 起動時に表示するリスト -->
+            <TextBlock x:Uid="SettingsStartupHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ComboBox
+                x:Uid="StartupListComboBox"
+                MinWidth="260"
+                ItemsSource="{x:Bind ViewModel.StartupChoices}"
+                SelectedItem="{x:Bind ViewModel.StartupList, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:NavItemViewModel">
+                        <TextBlock Text="{x:Bind local:ShellPage.NavItemName(SmartList, Name), Mode=OneWay}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <!-- 効果音 -->
+            <TextBlock x:Uid="SettingsSoundHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ToggleSwitch x:Uid="CompletionSoundToggle" IsOn="{x:Bind ViewModel.PlayCompletionSound, Mode=TwoWay}" />
+
+            <!-- TODO(M3): データのエクスポート・インポート（設計書 7.6） -->
+
+            <!-- バージョン情報 -->
+            <TextBlock x:Uid="SettingsAboutHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock Text="{x:Bind AppNameAndVersion}" />
+            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Copyright}" />
+            <!-- TODO(M5): プライバシーポリシーへのリンク -->
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -33,6 +33,12 @@ public sealed partial class NavItemViewModel : ObservableObject
 
     public bool IsSmartList => SmartList is not null;
 
+    /// <summary>
+    /// 設定に保存するときのキー（<see cref="Core.Abstractions.IAppSettings.StartupListKey"/>）。
+    /// スマートリストは種類の名前、ユーザーのリストは ID。
+    /// </summary>
+    public string Key => SmartList?.ToString() ?? List!.Id.ToString("D");
+
     public static NavItemViewModel ForSmartList(SmartListKind kind) => new(kind, null);
 
     public static NavItemViewModel ForList(TaskList list)

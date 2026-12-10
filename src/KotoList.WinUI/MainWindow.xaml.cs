@@ -1,3 +1,7 @@
+using KotoList.Core.Abstractions;
+using KotoList.Core.Models;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -18,6 +22,29 @@ public sealed partial class MainWindow : Window
 
         AppWindow.Title = new ResourceLoader().GetString("AppDisplayName");
         AppWindow.Resize(new SizeInt32(1200, 780));
+
+        ApplyTheme(App.Services.GetRequiredService<IAppSettings>().Theme);
+    }
+
+    /// <summary>テーマを画面とタイトル バー（最小化・閉じるボタン）に反映する。</summary>
+    public void ApplyTheme(AppTheme theme)
+    {
+        if (Content is FrameworkElement root)
+        {
+            root.RequestedTheme = theme switch
+            {
+                AppTheme.Light => ElementTheme.Light,
+                AppTheme.Dark => ElementTheme.Dark,
+                _ => ElementTheme.Default,
+            };
+        }
+
+        AppWindow.TitleBar.PreferredTheme = theme switch
+        {
+            AppTheme.Light => TitleBarTheme.Light,
+            AppTheme.Dark => TitleBarTheme.Dark,
+            _ => TitleBarTheme.UseDefaultAppMode,
+        };
     }
 
     private void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>

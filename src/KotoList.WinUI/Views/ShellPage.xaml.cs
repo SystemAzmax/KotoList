@@ -39,8 +39,12 @@ public sealed partial class ShellPage : Page
 
     public static string GetHeader(NavItemViewModel? nav, string? searchKeyword) =>
         searchKeyword is not null ? Format("SearchHeaderFormat", searchKeyword)
-        : nav?.SmartList is { } kind ? SmartListName(kind)
-        : nav?.Name ?? "";
+        : nav is null ? ""
+        : NavItemName(nav.SmartList, nav.Name);
+
+    /// <summary>ナビゲーションの項目の表示名（スマートリストは表示言語に合わせた名前、ユーザーのリストはリスト名）。</summary>
+    public static string NavItemName(SmartListKind? smartList, string name) =>
+        smartList is { } kind ? SmartListName(kind) : name;
 
     public static string CompletedHeader(int count) => Format("CompletedHeaderFormat", count);
 
@@ -122,6 +126,38 @@ public sealed partial class ShellPage : Page
         Icon = new FontIcon { Glyph = glyph },
     };
 
+    /// <summary>設定画面とタスク一覧を切り替える。</summary>
+    private void ShowSettings(bool show)
+    {
+        if (show == IsSettingsOpen)
+        {
+            return;
+        }
+
+        if (show)
+        {
+            // リストが増減していることがあるので、開くたびに選択肢を入れ直す
+            SettingsPanel.ViewModel.LoadStartupChoices(ViewModel.SmartLists.Concat(ViewModel.Lists));
+        }
+        else
+        {
+            rebuildingNav = true;
+            try
+            {
+                SyncNavSelection();
+            }
+            finally
+            {
+                rebuildingNav = false;
+            }
+        }
+
+        SettingsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        DetailSplitView.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private bool IsSettingsOpen => SettingsPanel.Visibility == Visibility.Visible;
+
     private void SyncNavSelection()
     {
         NavView.SelectedItem = NavView.MenuItems
@@ -138,12 +174,14 @@ public sealed partial class ShellPage : Page
 
         if (args.IsSettingsSelected)
         {
-            // TODO(M3): 設定画面（テーマ、起動時に表示するリスト、効果音、エクスポート、バージョン情報）
+            ShowSettings(true);
             return;
         }
 
         if (args.SelectedItemContainer?.Tag is NavItemViewModel nav)
         {
+            // 設定画面から、設定を開く前と同じリストに戻ったときは SelectedNavItem が変わらないので、ここで戻す
+            ShowSettings(false);
             ViewModel.SelectedNavItem = nav;
         }
     }
@@ -161,6 +199,8 @@ public sealed partial class ShellPage : Page
         switch (e.PropertyName)
         {
             case nameof(MainViewModel.SelectedNavItem):
+                // リストの作成や検索で表示するリストが変わったら、設定画面を閉じる
+                ShowSettings(false);
                 rebuildingNav = true;
                 try
                 {
@@ -232,10 +272,43 @@ public sealed partial class ShellPage : Page
         }
     }
 
+    private async void TaskList_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        // Delete: 選択中のタスクを削除する（確認あり）。入力欄での Delete と区別するため、一覧にフォーカスがあるときだけ
+        if (e.Key == VirtualKey.Delete && ViewModel.SelectedTask is { } task)
+        {
+            e.Handled = true;
+            await ConfirmDeleteTaskAsync(task);
+        }
+    }
+
     private void FocusNewTask_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        ShowSettings(false);
         NewTaskBox.Focus(FocusState.Keyboard);
         args.Handled = true;
+    }
+
+    private async void ToggleCompleted_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (IsSettingsOpen || ViewModel.SelectedTask is not { } task)
+        {
+            return;
+        }
+
+        args.Handled = true;
+        await ViewModel.ToggleCompletedCommand.ExecuteAsync(task);
+    }
+
+    private async void ToggleMyDay_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (IsSettingsOpen || ViewModel.SelectedTask is not { } task)
+        {
+            return;
+        }
+
+        args.Handled = true;
+        await ViewModel.ToggleMyDayCommand.ExecuteAsync(task);
     }
 
     private async void NewList_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -466,11 +539,14 @@ public sealed partial class ShellPage : Page
 
     private async void DeleteTaskButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.SelectedTask is not { } task)
+        if (ViewModel.SelectedTask is { } task)
         {
-            return;
+            await ConfirmDeleteTaskAsync(task);
         }
+    }
 
+    private async Task ConfirmDeleteTaskAsync(TaskItemViewModel task)
+    {
         var confirmed = await ConfirmAsync(
             Strings.GetString("DeleteTaskDialog_Title"),
             Format("DeleteTaskDialog_Content", task.Title));

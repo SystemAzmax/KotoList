@@ -79,9 +79,12 @@ public partial class App : Application
 
         // Windows 固有のサービス
         services.AddSingleton<IReminderScheduler, ToastReminderScheduler>();
+        services.AddSingleton<IAppSettings, LocalAppSettings>();
+        services.AddSingleton<ISoundEffects, MediaSoundEffects>();
 
         // ViewModel
         services.AddTransient<MainViewModel>();
+        services.AddTransient<SettingsViewModel>();
 
         return builder.Build();
     }

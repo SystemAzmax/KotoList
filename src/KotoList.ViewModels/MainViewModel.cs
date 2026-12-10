@@ -15,6 +15,8 @@ public sealed partial class MainViewModel(
     ITaskItemRepository items,
     ITaskStepRepository steps,
     TaskService taskService,
+    IAppSettings settings,
+    ISoundEffects sounds,
     IClock clock) : ObservableObject
 {
     private Guid defaultListId;
@@ -85,7 +87,9 @@ public sealed partial class MainViewModel(
         }
     }
 
-    /// <summary>起動時に一度だけ呼ぶ。既定のリストを用意し、リストを読み込んで「今日の予定」を表示する。</summary>
+    /// <summary>
+    /// 起動時に一度だけ呼ぶ。既定のリストを用意し、リストを読み込んで、設定の「起動時に表示するリスト」を表示する。
+    /// </summary>
     /// <param name="defaultListName">既定のリストを作るときの名前（表示言語に合わせて UI 側で決める）。</param>
     public async Task InitializeAsync(string defaultListName)
     {
@@ -98,8 +102,8 @@ public sealed partial class MainViewModel(
             Lists.Add(NavItemViewModel.ForList(list));
         }
 
-        // TODO(M3): 設定の「起動時に表示するリスト」に従う
-        SelectedNavItem = SmartLists[0];
+        // 設定のリストが削除されているときは「今日の予定」にする
+        SelectedNavItem = SmartLists.Concat(Lists).FirstOrDefault(n => n.Key == settings.StartupListKey) ?? SmartLists[0];
     }
 
     partial void OnSelectedNavItemChanged(NavItemViewModel? value)
@@ -213,7 +217,13 @@ public sealed partial class MainViewModel(
             return;
         }
 
-        await taskService.SetCompletedAsync(task.Id, !task.Model.IsCompleted);
+        var completed = !task.Model.IsCompleted;
+        if (completed && settings.PlayCompletionSound)
+        {
+            sounds.PlayTaskCompleted();
+        }
+
+        await taskService.SetCompletedAsync(task.Id, completed);
         await ReloadTasksAsync();
     }
 

@@ -278,4 +278,37 @@
   <data name="Dialog_Save" xml:space="preserve">
     <value>保存</value>
   </data>
+  <data name="SettingsTitle.Text" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="SettingsThemeHeader.Text" xml:space="preserve">
+    <value>テーマ</value>
+  </data>
+  <data name="ThemeRadioButtons.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>テーマ</value>
+  </data>
+  <data name="ThemeSystemRadioButton.Content" xml:space="preserve">
+    <value>Windows の設定に合わせる</value>
+  </data>
+  <data name="ThemeLightRadioButton.Content" xml:space="preserve">
+    <value>ライト</value>
+  </data>
+  <data name="ThemeDarkRadioButton.Content" xml:space="preserve">
+    <value>ダーク</value>
+  </data>
+  <data name="SettingsStartupHeader.Text" xml:space="preserve">
+    <value>起動時に表示するリスト</value>
+  </data>
+  <data name="StartupListComboBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>起動時に表示するリスト</value>
+  </data>
+  <data name="SettingsSoundHeader.Text" xml:space="preserve">
+    <value>効果音</value>
+  </data>
+  <data name="CompletionSoundToggle.Header" xml:space="preserve">
+    <value>タスクを完了したときに音を鳴らす</value>
+  </data>
+  <data name="SettingsAboutHeader.Text" xml:space="preserve">
+    <value>バージョン情報</value>
+  </data>
 </root>

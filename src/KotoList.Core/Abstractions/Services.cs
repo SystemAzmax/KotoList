@@ -27,6 +27,32 @@ public interface IReminderScheduler
     Task RescheduleAllAsync(IEnumerable<TaskItem> items);
 }
 
+/// <summary>
+/// アプリの設定（設計書 7.7）。実装は WinUI 側（パッケージのローカル設定）。
+/// 値は設定したときにすぐ保存する。
+/// </summary>
+public interface IAppSettings
+{
+    /// <summary>テーマ。</summary>
+    AppTheme Theme { get; set; }
+
+    /// <summary>
+    /// 起動時に表示するリスト。スマートリストは種類の名前（例: <c>MyDay</c>）、ユーザーのリストは ID。
+    /// null、または見つからないときは「今日の予定」を表示する。
+    /// </summary>
+    string? StartupListKey { get; set; }
+
+    /// <summary>タスクを完了したときに効果音を鳴らすか。</summary>
+    bool PlayCompletionSound { get; set; }
+}
+
+/// <summary>効果音。実装は WinUI 側。</summary>
+public interface ISoundEffects
+{
+    /// <summary>タスクを完了したときの音を鳴らす。</summary>
+    void PlayTaskCompleted();
+}
+
 /// <summary>有料機能を使えるかの判定。v1 では常に「無料」を返す。</summary>
 public interface IEntitlementService
 {

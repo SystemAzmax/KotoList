@@ -11,6 +11,8 @@ public class MainViewModelTests
     private readonly ITaskItemRepository items = Substitute.For<ITaskItemRepository>();
     private readonly ITaskStepRepository steps = Substitute.For<ITaskStepRepository>();
     private readonly IClock clock = Substitute.For<IClock>();
+    private readonly IAppSettings settings = Substitute.For<IAppSettings>();
+    private readonly ISoundEffects sounds = Substitute.For<ISoundEffects>();
     private readonly TaskList defaultList = new() { Name = "タスク", IsDefault = true, SortKey = "V" };
     private readonly TaskList workList = new() { Name = "仕事", SortKey = "W" };
     private readonly MainViewModel viewModel;
@@ -25,7 +27,7 @@ public class MainViewModelTests
         items.SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
 
         var taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock);
-        viewModel = new MainViewModel(lists, items, steps, taskService, clock);
+        viewModel = new MainViewModel(lists, items, steps, taskService, settings, sounds, clock);
     }
 
     [Fact]
@@ -38,6 +40,55 @@ public class MainViewModelTests
         viewModel.SelectedNavItem.ShouldBe(viewModel.SmartLists[0]);
         viewModel.SelectedNavItem!.SmartList.ShouldBe(SmartListKind.MyDay);
         await items.Received().GetSmartListAsync(SmartListKind.MyDay, clock.Today, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("Important")]
+    [InlineData("Completed")]
+    public async Task Initialize_設定のスマートリストを表示する(string key)
+    {
+        settings.StartupListKey.Returns(key);
+
+        await viewModel.InitializeAsync("タスク");
+
+        viewModel.SelectedNavItem!.Key.ShouldBe(key);
+    }
+
+    [Fact]
+    public async Task Initialize_設定のユーザーのリストを表示する()
+    {
+        settings.StartupListKey.Returns(workList.Id.ToString("D"));
+
+        await viewModel.InitializeAsync("タスク");
+
+        viewModel.SelectedNavItem!.List.ShouldBe(workList);
+        await items.Received().GetByListAsync(workList.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Initialize_設定のリストが削除されていたら今日の予定を表示する()
+    {
+        settings.StartupListKey.Returns(Guid.NewGuid().ToString("D"));
+
+        await viewModel.InitializeAsync("タスク");
+
+        viewModel.SelectedNavItem.ShouldBe(viewModel.SmartLists[0]);
+    }
+
+    [Theory]
+    [InlineData(true, false, 1)]
+    [InlineData(false, false, 0)]
+    [InlineData(true, true, 0)]
+    public async Task ToggleCompleted_完了にしたときだけ_設定に従って効果音を鳴らす(bool soundEnabled, bool alreadyCompleted, int expectedPlays)
+    {
+        settings.PlayCompletionSound.Returns(soundEnabled);
+        var item = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V", IsCompleted = alreadyCompleted };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        await viewModel.InitializeAsync("タスク");
+
+        await viewModel.ToggleCompletedCommand.ExecuteAsync(new TaskItemViewModel(item, clock.Today));
+
+        sounds.Received(expectedPlays).PlayTaskCompleted();
     }
 
     [Fact]
