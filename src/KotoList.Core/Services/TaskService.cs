@@ -19,6 +19,9 @@ public sealed class TaskService(
     IReminderScheduler reminders,
     IClock clock)
 {
+    /// <summary>通知の「後で再通知」で、次に知らせるまでの時間。</summary>
+    public static readonly TimeSpan SnoozeDelay = TimeSpan.FromMinutes(10);
+
     private readonly SemaphoreSlim gate = new(1, 1);
 
     // ---- リスト ----
@@ -164,11 +167,23 @@ public sealed class TaskService(
             return (TaskItem?)next;
         }, ct);
 
-    /// <summary>タイトルを変える。</summary>
+    /// <summary>タイトルを変える。通知にはタイトルを出すので、リマインダーも予約し直す。</summary>
     public Task<TaskItem> RenameTaskAsync(Guid taskId, string title, CancellationToken ct = default)
     {
         var trimmed = RequireText(title, nameof(title));
-        return UpdateTaskAsync(taskId, t => t.Title = trimmed, ct);
+        return RunExclusiveAsync(async () =>
+        {
+            var item = await GetTaskOrThrowAsync(taskId, ct).ConfigureAwait(false);
+            if (item.Title == trimmed)
+            {
+                return item;
+            }
+
+            item.Title = trimmed;
+            await items.UpsertAsync(item, ct).ConfigureAwait(false);
+            await UpdateReminderAsync(item).ConfigureAwait(false);
+            return item;
+        }, ct);
     }
 
     /// <summary>メモを変える。空白だけなら、メモなし（null）にする。</summary>
@@ -205,6 +220,22 @@ public sealed class TaskService(
             await items.UpsertAsync(item, ct).ConfigureAwait(false);
             await UpdateReminderAsync(item).ConfigureAwait(false);
             return item;
+        }, ct);
+
+    /// <summary>リマインダーを <see cref="SnoozeDelay"/> 後に変える（通知の「後で再通知」）。</summary>
+    public Task<TaskItem> SnoozeReminderAsync(Guid taskId, CancellationToken ct = default) =>
+        SetReminderAsync(taskId, clock.UtcNow + SnoozeDelay, ct);
+
+    /// <summary>
+    /// これから知らせるリマインダーを、すべて予約し直す（起動時。通知の予約が消えていても元に戻るように）。
+    /// </summary>
+    public Task RescheduleRemindersAsync(CancellationToken ct = default) =>
+        RunExclusiveAsync(async () =>
+        {
+            var now = clock.UtcNow;
+            var pending = await items.GetSmartListAsync(SmartListKind.All, clock.Today, ct).ConfigureAwait(false);
+            await reminders.RescheduleAllAsync(pending.Where(t => !t.IsCompleted && t.ReminderAt > now).ToList())
+                .ConfigureAwait(false);
         }, ct);
 
     /// <summary>

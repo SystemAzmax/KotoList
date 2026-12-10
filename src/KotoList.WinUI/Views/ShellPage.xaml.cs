@@ -35,6 +35,13 @@ public sealed partial class ShellPage : Page
 
     public MainViewModel ViewModel { get; }
 
+    /// <summary>タスクを開く（通知から開いたとき）。設定画面を開いていたら閉じる。</summary>
+    public async Task ShowTaskAsync(Guid taskId)
+    {
+        ShowSettings(false);
+        await ViewModel.ShowTaskAsync(taskId);
+    }
+
     // ---- x:Bind で使う関数 ----
 
     public static string GetHeader(NavItemViewModel? nav, string? searchKeyword) =>

@@ -19,6 +19,7 @@ public sealed partial class MainViewModel(
     ISoundEffects sounds,
     IClock clock) : ObservableObject
 {
+    private readonly TaskCompletionSource initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Guid defaultListId;
     private int loadVersion;
 
@@ -104,6 +105,29 @@ public sealed partial class MainViewModel(
 
         // 設定のリストが削除されているときは「今日の予定」にする
         SelectedNavItem = SmartLists.Concat(Lists).FirstOrDefault(n => n.Key == settings.StartupListKey) ?? SmartLists[0];
+        initialized.TrySetResult();
+    }
+
+    /// <summary>
+    /// タスクのリストを選んで、そのタスクを詳細ペインに表示する（通知から開いたとき）。
+    /// <see cref="InitializeAsync"/> の前に呼ばれたときは、初期化が終わるのを待つ。
+    /// </summary>
+    /// <returns>タスクを表示できたか（削除されていたら false）。</returns>
+    public async Task<bool> ShowTaskAsync(Guid taskId)
+    {
+        await initialized.Task;
+
+        var item = await items.GetAsync(taskId);
+        if (item is null)
+        {
+            return false;
+        }
+
+        SearchKeyword = null;
+        SelectedNavItem = Lists.FirstOrDefault(n => n.ListId == item.ListId) ?? SmartLists[0];
+        await ReloadTasksAsync();
+        SelectedTask = ActiveTasks.Concat(CompletedTasks).FirstOrDefault(t => t.Id == taskId);
+        return SelectedTask is not null;
     }
 
     partial void OnSelectedNavItemChanged(NavItemViewModel? value)

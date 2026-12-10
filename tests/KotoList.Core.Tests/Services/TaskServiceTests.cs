@@ -154,6 +154,55 @@ public class TaskServiceTests
     }
 
     [Fact]
+    public async Task RenameTask_通知にタイトルを出すのでリマインダーを予約し直す()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V", ReminderAt = clock.UtcNow.AddHours(1) };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.RenameTaskAsync(item.Id, "B", TestContext.Current.CancellationToken);
+
+        await reminders.Received(1).ScheduleAsync(item);
+    }
+
+    [Fact]
+    public async Task RenameTask_同じタイトルなら保存しない()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.RenameTaskAsync(item.Id, " A ", TestContext.Current.CancellationToken);
+
+        await items.DidNotReceive().UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SnoozeReminder_今から10分後に予約し直す()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V", ReminderAt = clock.UtcNow.AddMinutes(-1) };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        var saved = await service.SnoozeReminderAsync(item.Id, TestContext.Current.CancellationToken);
+
+        saved.ReminderAt.ShouldBe(clock.UtcNow.AddMinutes(10));
+        await items.Received(1).UpsertAsync(item, Arg.Any<CancellationToken>());
+        await reminders.Received(1).ScheduleAsync(item);
+    }
+
+    [Fact]
+    public async Task RescheduleReminders_これから知らせる未完了のタスクだけを予約する()
+    {
+        var future = new TaskItem { Title = "未来", SortKey = "V", ReminderAt = clock.UtcNow.AddHours(1) };
+        var past = new TaskItem { Title = "過去", SortKey = "W", ReminderAt = clock.UtcNow.AddHours(-1) };
+        var none = new TaskItem { Title = "なし", SortKey = "X" };
+        items.GetSmartListAsync(SmartListKind.All, clock.Today, Arg.Any<CancellationToken>()).Returns([future, past, none]);
+
+        await service.RescheduleRemindersAsync(TestContext.Current.CancellationToken);
+
+        await reminders.Received(1).RescheduleAllAsync(
+            Arg.Is<IEnumerable<TaskItem>>(x => x.SequenceEqual(new[] { future })));
+    }
+
+    [Fact]
     public async Task SetNote_空白だけならメモなしにする()
     {
         var item = new TaskItem { Title = "A", SortKey = "V", Note = "前のメモ" };

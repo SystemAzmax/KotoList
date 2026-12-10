@@ -311,4 +311,12 @@
   <data name="SettingsAboutHeader.Text" xml:space="preserve">
     <value>バージョン情報</value>
   </data>
+  <data name="Toast_Complete" xml:space="preserve">
+    <value>完了にする</value>
+    <comment>リマインダーの通知のボタン</comment>
+  </data>
+  <data name="Toast_Snooze" xml:space="preserve">
+    <value>10 分後に再通知</value>
+    <comment>リマインダーの通知のボタン。時間は TaskService.SnoozeDelay</comment>
+  </data>
 </root>

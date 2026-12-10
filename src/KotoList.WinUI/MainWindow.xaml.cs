@@ -26,6 +26,12 @@ public sealed partial class MainWindow : Window
         ApplyTheme(App.Services.GetRequiredService<IAppSettings>().Theme);
     }
 
+    /// <summary>タスクを開く（通知から開いたとき）。</summary>
+    public Task ShowTaskAsync(Guid taskId) => Shell.ShowTaskAsync(taskId);
+
+    /// <summary>表示中の一覧を読み込み直す（通知から完了にしたときなど、画面の外でタスクを変えたとき）。</summary>
+    public Task ReloadTasksAsync() => Shell.ViewModel.ReloadTasksCommand.ExecuteAsync(null);
+
     /// <summary>テーマを画面とタイトル バー（最小化・閉じるボタン）に反映する。</summary>
     public void ApplyTheme(AppTheme theme)
     {

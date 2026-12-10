@@ -75,6 +75,48 @@ public class MainViewModelTests
         viewModel.SelectedNavItem.ShouldBe(viewModel.SmartLists[0]);
     }
 
+    [Fact]
+    public async Task ShowTask_タスクのリストを選んで詳細を表示する()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "報告書", SortKey = "V" };
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(task);
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns([task]);
+        await viewModel.InitializeAsync("タスク");
+
+        var shown = await viewModel.ShowTaskAsync(task.Id);
+
+        shown.ShouldBeTrue();
+        viewModel.SelectedNavItem!.List.ShouldBe(workList);
+        viewModel.SelectedTask!.Id.ShouldBe(task.Id);
+        viewModel.Detail!.TaskId.ShouldBe(task.Id);
+    }
+
+    [Fact]
+    public async Task ShowTask_初期化が終わるまで待つ()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "報告書", SortKey = "V" };
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(task);
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns([task]);
+
+        var showing = viewModel.ShowTaskAsync(task.Id);
+        showing.IsCompleted.ShouldBeFalse();
+        await viewModel.InitializeAsync("タスク");
+
+        (await showing).ShouldBeTrue();
+        viewModel.SelectedTask!.Id.ShouldBe(task.Id);
+    }
+
+    [Fact]
+    public async Task ShowTask_削除されたタスクなら何もしない()
+    {
+        await viewModel.InitializeAsync("タスク");
+
+        var shown = await viewModel.ShowTaskAsync(Guid.NewGuid());
+
+        shown.ShouldBeFalse();
+        viewModel.SelectedNavItem.ShouldBe(viewModel.SmartLists[0]);
+    }
+
     [Theory]
     [InlineData(true, false, 1)]
     [InlineData(false, false, 0)]

@@ -311,4 +311,12 @@
   <data name="SettingsAboutHeader.Text" xml:space="preserve">
     <value>About</value>
   </data>
+  <data name="Toast_Complete" xml:space="preserve">
+    <value>Mark as complete</value>
+    <comment>Button on the reminder notification</comment>
+  </data>
+  <data name="Toast_Snooze" xml:space="preserve">
+    <value>Remind me in 10 minutes</value>
+    <comment>Button on the reminder notification. The delay is TaskService.SnoozeDelay</comment>
+  </data>
 </root>
