@@ -32,6 +32,12 @@ public sealed partial class MainWindow : Window
     /// <summary>表示中の一覧を読み込み直す（通知から完了にしたときなど、画面の外でタスクを変えたとき）。</summary>
     public Task ReloadTasksAsync() => Shell.ViewModel.ReloadTasksCommand.ExecuteAsync(null);
 
+    /// <summary>詳細ペインを閉じる。保存していないタイトルとメモは、保存し終わるまで待つ。</summary>
+    public Task CloseDetailAsync() => Shell.ViewModel.CloseDetailAsync();
+
+    /// <summary>データを置き換えた（インポートした）あとに、リストと一覧を読み込み直す。</summary>
+    public Task ReloadAllAsync() => Shell.ReloadAllAsync();
+
     /// <summary>テーマを画面とタイトル バー（最小化・閉じるボタン）に反映する。</summary>
     public void ApplyTheme(AppTheme theme)
     {

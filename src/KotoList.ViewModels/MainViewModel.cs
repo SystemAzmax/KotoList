@@ -89,7 +89,8 @@ public sealed partial class MainViewModel(
     }
 
     /// <summary>
-    /// 起動時に一度だけ呼ぶ。既定のリストを用意し、リストを読み込んで、設定の「起動時に表示するリスト」を表示する。
+    /// 起動時と、データを置き換えた（インポートした）あとに呼ぶ。
+    /// 既定のリストを用意し、リストを読み込んで、設定の「起動時に表示するリスト」を表示する。
     /// </summary>
     /// <param name="defaultListName">既定のリストを作るときの名前（表示言語に合わせて UI 側で決める）。</param>
     public async Task InitializeAsync(string defaultListName)
@@ -104,7 +105,18 @@ public sealed partial class MainViewModel(
         }
 
         // 設定のリストが削除されているときは「今日の予定」にする
-        SelectedNavItem = SmartLists.Concat(Lists).FirstOrDefault(n => n.Key == settings.StartupListKey) ?? SmartLists[0];
+        var startup = SmartLists.Concat(Lists).FirstOrDefault(n => n.Key == settings.StartupListKey) ?? SmartLists[0];
+        if (ReferenceEquals(SelectedNavItem, startup) && !IsSearching)
+        {
+            // 選んでいるリストが同じだと読み込み直されないので、ここで読み込み直す
+            SelectedTask = null;
+            await ReloadTasksAsync();
+        }
+        else
+        {
+            SelectedNavItem = startup;
+        }
+
         initialized.TrySetResult();
     }
 
@@ -128,6 +140,17 @@ public sealed partial class MainViewModel(
         await ReloadTasksAsync();
         SelectedTask = ActiveTasks.Concat(CompletedTasks).FirstOrDefault(t => t.Id == taskId);
         return SelectedTask is not null;
+    }
+
+    /// <summary>詳細ペインを閉じる。保存していないタイトルとメモは、保存し終わるまで待つ。</summary>
+    public async Task CloseDetailAsync()
+    {
+        var detail = Detail;
+        SelectedTask = null;
+        if (detail?.SaveChangesCommand.ExecutionTask is { } saving)
+        {
+            await saving;
+        }
     }
 
     partial void OnSelectedNavItemChanged(NavItemViewModel? value)

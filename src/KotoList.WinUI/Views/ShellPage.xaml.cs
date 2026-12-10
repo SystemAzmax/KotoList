@@ -21,6 +21,10 @@ public sealed partial class ShellPage : Page
     private static readonly ResourceLoader Strings = new();
 
     private bool rebuildingNav;
+
+    /// <summary>true の間は、表示するリストが変わっても設定画面を閉じない（インポートのあとの読み込み直し）。</summary>
+    private bool keepSettingsOpen;
+
     private bool updatingDueCalendar;
 
     public ShellPage()
@@ -34,6 +38,28 @@ public sealed partial class ShellPage : Page
     }
 
     public MainViewModel ViewModel { get; }
+
+    /// <summary>
+    /// データを置き換えた（インポートした）あとに、リストと一覧を読み込み直す。設定画面を開いていたら、開いたままにする。
+    /// </summary>
+    public async Task ReloadAllAsync()
+    {
+        keepSettingsOpen = true;
+        try
+        {
+            await ViewModel.InitializeAsync(Strings.GetString("DefaultListName"));
+        }
+        finally
+        {
+            keepSettingsOpen = false;
+        }
+
+        RebuildNavItems();
+        if (IsSettingsOpen)
+        {
+            SettingsPanel.ViewModel.LoadStartupChoices(ViewModel.SmartLists.Concat(ViewModel.Lists));
+        }
+    }
 
     /// <summary>タスクを開く（通知から開いたとき）。設定画面を開いていたら閉じる。</summary>
     public async Task ShowTaskAsync(Guid taskId)
@@ -146,7 +172,11 @@ public sealed partial class ShellPage : Page
             // リストが増減していることがあるので、開くたびに選択肢を入れ直す
             SettingsPanel.ViewModel.LoadStartupChoices(ViewModel.SmartLists.Concat(ViewModel.Lists));
         }
-        else
+
+        SettingsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        DetailSplitView.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+
+        if (!show)
         {
             rebuildingNav = true;
             try
@@ -158,15 +188,18 @@ public sealed partial class ShellPage : Page
                 rebuildingNav = false;
             }
         }
-
-        SettingsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        DetailSplitView.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private bool IsSettingsOpen => SettingsPanel.Visibility == Visibility.Visible;
 
     private void SyncNavSelection()
     {
+        if (IsSettingsOpen)
+        {
+            NavView.SelectedItem = NavView.SettingsItem;
+            return;
+        }
+
         NavView.SelectedItem = NavView.MenuItems
             .OfType<NavigationViewItem>()
             .FirstOrDefault(i => ReferenceEquals(i.Tag, ViewModel.SelectedNavItem));
@@ -207,7 +240,11 @@ public sealed partial class ShellPage : Page
         {
             case nameof(MainViewModel.SelectedNavItem):
                 // リストの作成や検索で表示するリストが変わったら、設定画面を閉じる
-                ShowSettings(false);
+                if (!keepSettingsOpen)
+                {
+                    ShowSettings(false);
+                }
+
                 rebuildingNav = true;
                 try
                 {

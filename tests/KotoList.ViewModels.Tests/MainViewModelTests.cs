@@ -76,6 +76,40 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task Initialize_もう一度呼ぶと_リストと一覧を読み込み直す()
+    {
+        await viewModel.InitializeAsync("タスク");
+        var task = new TaskItem { ListId = defaultList.Id, Title = "復元したタスク", SortKey = "V", MyDayDate = clock.Today };
+        var restoredList = new TaskList { Name = "復元したリスト", IsDefault = true, SortKey = "V" };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([restoredList]);
+        items.GetSmartListAsync(SmartListKind.MyDay, clock.Today, Arg.Any<CancellationToken>()).Returns([task]);
+
+        await viewModel.InitializeAsync("タスク");
+
+        viewModel.Lists.Select(l => l.Name).ShouldBe(["復元したリスト"]);
+        viewModel.SelectedNavItem.ShouldBe(viewModel.SmartLists[0]);
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["復元したタスク"]);
+    }
+
+    [Fact]
+    public async Task CloseDetail_保存していないメモを保存してから閉じる()
+    {
+        var task = new TaskItem { ListId = defaultList.Id, Title = "報告書", SortKey = "V" };
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(task);
+        items.GetByListAsync(defaultList.Id, Arg.Any<CancellationToken>()).Returns([task]);
+        await viewModel.InitializeAsync("タスク");
+        await viewModel.ShowTaskAsync(task.Id);
+        viewModel.Detail!.Note = "メモ";
+
+        await viewModel.CloseDetailAsync();
+
+        viewModel.SelectedTask.ShouldBeNull();
+        viewModel.Detail.ShouldBeNull();
+        task.Note.ShouldBe("メモ");
+        await items.Received().UpsertAsync(task, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ShowTask_タスクのリストを選んで詳細を表示する()
     {
         var task = new TaskItem { ListId = workList.Id, Title = "報告書", SortKey = "V" };

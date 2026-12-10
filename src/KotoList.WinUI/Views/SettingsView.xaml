@@ -40,7 +40,17 @@
             <TextBlock x:Uid="SettingsSoundHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <ToggleSwitch x:Uid="CompletionSoundToggle" IsOn="{x:Bind ViewModel.PlayCompletionSound, Mode=TwoWay}" />
 
-            <!-- TODO(M3): データのエクスポート・インポート（設計書 7.6） -->
+            <!-- バックアップ（設計書 7.6） -->
+            <TextBlock x:Uid="SettingsBackupHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock
+                x:Uid="SettingsBackupDescription"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="ExportButton" x:Uid="ExportButton" Click="ExportButton_Click" />
+                <Button x:Name="ImportButton" x:Uid="ImportButton" Click="ImportButton_Click" />
+            </StackPanel>
+            <InfoBar x:Name="BackupInfoBar" IsOpen="False" />
 
             <!-- バージョン情報 -->
             <TextBlock x:Uid="SettingsAboutHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />

@@ -1,4 +1,5 @@
 using KotoList.Core.Abstractions;
+using KotoList.Core.Backup;
 using KotoList.Core.Services;
 using KotoList.Data.Local;
 using KotoList.Import.MsTodo;
@@ -176,6 +177,7 @@ public partial class App : Application
         services.AddSingleton<IEntitlementService, FreeEntitlementService>();
         services.AddSingleton<TaskService>();
         services.AddSingleton<ReminderNotificationActions>();
+        services.AddSingleton<BackupService>();
 
         // 保存先はパッケージ版アプリのローカル フォルダー（設計書 11 章）
         var databasePath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "kotolist.db");

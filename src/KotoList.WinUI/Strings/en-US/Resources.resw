@@ -319,4 +319,58 @@
     <value>Remind me in 10 minutes</value>
     <comment>Button on the reminder notification. The delay is TaskService.SnoozeDelay</comment>
   </data>
+  <data name="SettingsBackupHeader.Text" xml:space="preserve">
+    <value>Backup</value>
+  </data>
+  <data name="SettingsBackupDescription.Text" xml:space="preserve">
+    <value>Export all your lists and tasks to a JSON file, or restore them from an exported file.</value>
+  </data>
+  <data name="ExportButton.Content" xml:space="preserve">
+    <value>Export...</value>
+  </data>
+  <data name="ImportButton.Content" xml:space="preserve">
+    <value>Import...</value>
+  </data>
+  <data name="Backup_FileType" xml:space="preserve">
+    <value>KotoList backup</value>
+    <comment>File type in the save dialog</comment>
+  </data>
+  <data name="Backup_FileNameFormat" xml:space="preserve">
+    <value>KotoList-backup-{0}</value>
+    <comment>{0} is the export date (yyyyMMdd)</comment>
+  </data>
+  <data name="Backup_Exported" xml:space="preserve">
+    <value>Exported {0} lists and {1} tasks.</value>
+  </data>
+  <data name="Backup_Imported" xml:space="preserve">
+    <value>Imported {0} lists and {1} tasks.</value>
+  </data>
+  <data name="Backup_ExportFailed" xml:space="preserve">
+    <value>Couldn't write the file.</value>
+  </data>
+  <data name="Backup_ReadFailed" xml:space="preserve">
+    <value>Couldn't read the file.</value>
+  </data>
+  <data name="Backup_ImportFailed" xml:space="preserve">
+    <value>Couldn't import the file. Your data hasn't changed.</value>
+  </data>
+  <data name="Backup_Invalid_NotBackup" xml:space="preserve">
+    <value>This isn't a KotoList backup file.</value>
+  </data>
+  <data name="Backup_Invalid_NewerVersion" xml:space="preserve">
+    <value>This file was exported from a newer version of KotoList. Update the app, then try again.</value>
+  </data>
+  <data name="Backup_Invalid_Corrupted" xml:space="preserve">
+    <value>The file is damaged and can't be imported.</value>
+  </data>
+  <data name="ImportDialog_Title" xml:space="preserve">
+    <value>Replace your data?</value>
+  </data>
+  <data name="ImportDialog_Content" xml:space="preserve">
+    <value>All your current lists and tasks will be replaced with the backup exported on {0} ({1} lists, {2} tasks). This can't be undone, so export your current data first if you need it.</value>
+    <comment>{0} is the export date and time</comment>
+  </data>
+  <data name="Dialog_Replace" xml:space="preserve">
+    <value>Replace</value>
+  </data>
 </root>

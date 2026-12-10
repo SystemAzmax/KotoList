@@ -489,6 +489,9 @@ $RECYCLE.BIN/
 # KotoList
 # WinUI の発行プロファイルは接続文字列などを含まないので管理する
 !**/Properties/PublishProfiles/*.pubxml
+# エクスポート・インポートのコード（Core/Backup）とそのテスト。上の Backup*/（古いプロジェクトを変換したときのバックアップ）から外す
+!src/KotoList.Core/Backup/
+!tests/KotoList.Core.Tests/Backup/
 # dotnet ef が作る設計時のデータベース
 design-time.db
 

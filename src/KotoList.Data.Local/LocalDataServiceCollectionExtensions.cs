@@ -21,6 +21,7 @@ public static class LocalDataServiceCollectionExtensions
         services.AddSingleton<ITaskListRepository, TaskListRepository>();
         services.AddSingleton<ITaskItemRepository, TaskItemRepository>();
         services.AddSingleton<ITaskStepRepository, TaskStepRepository>();
+        services.AddSingleton<IBackupRepository, BackupRepository>();
         services.AddSingleton<LocalDatabaseInitializer>();
         return services;
     }

@@ -55,3 +55,17 @@ public interface ITaskStepRepository
 
     Task SoftDeleteAsync(Guid id, CancellationToken ct = default);
 }
+
+/// <summary>全データの読み書き（エクスポート・インポート。設計書 7.6）。</summary>
+public interface IBackupRepository
+{
+    /// <summary>論理削除していない、すべてのリスト、タスク、ステップを返す。</summary>
+    Task<BackupSnapshot> ReadAllAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// 今のデータをすべて論理削除し、<paramref name="snapshot"/> のデータに置き換える。
+    /// 途中で失敗したら何も変えない（1 つのトランザクションで行う）。
+    /// 同じ ID のレコードがあれば、それを上書きして復活させる。作成日時は <paramref name="snapshot"/> の値を残す。
+    /// </summary>
+    Task ReplaceAllAsync(BackupSnapshot snapshot, CancellationToken ct = default);
+}
