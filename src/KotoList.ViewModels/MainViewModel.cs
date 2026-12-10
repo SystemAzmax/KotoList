@@ -1,0 +1,281 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using KotoList.Core.Abstractions;
+using KotoList.Core.Models;
+using KotoList.Core.Services;
+
+namespace KotoList.ViewModels;
+
+/// <summary>
+/// メイン画面（ナビゲーション、タスク一覧、詳細ペイン。設計書 8 章）。
+/// </summary>
+public sealed partial class MainViewModel(
+    ITaskListRepository lists,
+    ITaskItemRepository items,
+    TaskService taskService,
+    IClock clock) : ObservableObject
+{
+    private Guid defaultListId;
+    private int loadVersion;
+
+    /// <summary>スマートリスト（今日の予定、重要、予定、すべて、完了済み）。</summary>
+    public ObservableCollection<NavItemViewModel> SmartLists { get; } =
+    [
+        NavItemViewModel.ForSmartList(SmartListKind.MyDay),
+        NavItemViewModel.ForSmartList(SmartListKind.Important),
+        NavItemViewModel.ForSmartList(SmartListKind.Planned),
+        NavItemViewModel.ForSmartList(SmartListKind.All),
+        NavItemViewModel.ForSmartList(SmartListKind.Completed),
+    ];
+
+    /// <summary>ユーザーのリスト。</summary>
+    public ObservableCollection<NavItemViewModel> Lists { get; } = [];
+
+    /// <summary>未完了のタスク。</summary>
+    public ObservableCollection<TaskItemViewModel> ActiveTasks { get; } = [];
+
+    /// <summary>完了済みのタスク（折りたたんで表示する）。</summary>
+    public ObservableCollection<TaskItemViewModel> CompletedTasks { get; } = [];
+
+    /// <summary>選んでいるリスト。検索中は null。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAddTask))]
+    [NotifyCanExecuteChangedFor(nameof(AddTaskCommand))]
+    public partial NavItemViewModel? SelectedNavItem { get; set; }
+
+    /// <summary>詳細ペインに表示するタスク。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
+    public partial TaskItemViewModel? SelectedTask { get; set; }
+
+    /// <summary>タスク追加欄の入力。</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddTaskCommand))]
+    public partial string NewTaskTitle { get; set; } = "";
+
+    /// <summary>検索中のキーワード。検索中でなければ null。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSearching))]
+    public partial string? SearchKeyword { get; set; }
+
+    [ObservableProperty]
+    public partial int CompletedCount { get; set; }
+
+    public bool IsSearching => SearchKeyword is not null;
+
+    /// <summary>タスクを追加できるか（完了済みと検索結果には追加できない）。</summary>
+    public bool CanAddTask => SelectedNavItem is not null && SelectedNavItem.SmartList != SmartListKind.Completed;
+
+    /// <summary>詳細ペインを開いているか。false にすると選択を解除する。</summary>
+    public bool IsDetailOpen
+    {
+        get => SelectedTask is not null;
+        set
+        {
+            if (!value)
+            {
+                SelectedTask = null;
+            }
+        }
+    }
+
+    /// <summary>起動時に一度だけ呼ぶ。既定のリストを用意し、リストを読み込んで「今日の予定」を表示する。</summary>
+    /// <param name="defaultListName">既定のリストを作るときの名前（表示言語に合わせて UI 側で決める）。</param>
+    public async Task InitializeAsync(string defaultListName)
+    {
+        var defaultList = await taskService.EnsureDefaultListAsync(defaultListName);
+        defaultListId = defaultList.Id;
+
+        Lists.Clear();
+        foreach (var list in await lists.GetAllAsync())
+        {
+            Lists.Add(NavItemViewModel.ForList(list));
+        }
+
+        // TODO(M3): 設定の「起動時に表示するリスト」に従う
+        SelectedNavItem = SmartLists[0];
+    }
+
+    partial void OnSelectedNavItemChanged(NavItemViewModel? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        SearchKeyword = null;
+        SelectedTask = null;
+        ReloadTasksCommand.Execute(null);
+    }
+
+    /// <summary>表示中の一覧（リスト、スマートリスト、検索結果）を読み込み直す。</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ReloadTasksAsync()
+    {
+        var version = ++loadVersion;
+        var today = clock.Today;
+
+        IReadOnlyList<TaskItem> loaded;
+        if (SearchKeyword is { } keyword)
+        {
+            loaded = await items.SearchAsync(keyword);
+        }
+        else if (SelectedNavItem?.SmartList is { } kind)
+        {
+            loaded = await items.GetSmartListAsync(kind, today);
+        }
+        else if (SelectedNavItem?.ListId is { } listId)
+        {
+            loaded = await items.GetByListAsync(listId);
+        }
+        else
+        {
+            loaded = [];
+        }
+
+        // 読み込み中に別のリストが選ばれたら、古い結果は捨てる
+        if (version != loadVersion)
+        {
+            return;
+        }
+
+        var selectedId = SelectedTask?.Id;
+        ActiveTasks.Clear();
+        CompletedTasks.Clear();
+        foreach (var item in loaded)
+        {
+            (item.IsCompleted ? CompletedTasks : ActiveTasks).Add(new TaskItemViewModel(item, today));
+        }
+
+        CompletedCount = CompletedTasks.Count;
+        SelectedTask = selectedId is null
+            ? null
+            : ActiveTasks.Concat(CompletedTasks).FirstOrDefault(t => t.Id == selectedId);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExecuteAddTask))]
+    private async Task AddTaskAsync()
+    {
+        var nav = SelectedNavItem;
+        var title = NewTaskTitle.Trim();
+        if (nav is null || title.Length == 0)
+        {
+            return;
+        }
+
+        // スマートリストで追加したタスクは既定のリストに入れ、そのスマートリストに出るようにする
+        var item = await taskService.AddTaskAsync(
+            nav.ListId ?? defaultListId,
+            title,
+            addToMyDay: nav.SmartList == SmartListKind.MyDay,
+            isImportant: nav.SmartList == SmartListKind.Important,
+            dueDate: nav.SmartList == SmartListKind.Planned ? clock.Today : null);
+
+        NewTaskTitle = "";
+        ActiveTasks.Insert(0, new TaskItemViewModel(item, clock.Today));
+    }
+
+    private bool CanExecuteAddTask() => CanAddTask && !string.IsNullOrWhiteSpace(NewTaskTitle);
+
+    [RelayCommand]
+    private async Task ToggleCompletedAsync(TaskItemViewModel? task)
+    {
+        if (task is null)
+        {
+            return;
+        }
+
+        await taskService.SetCompletedAsync(task.Id, !task.Model.IsCompleted);
+        await ReloadTasksAsync();
+    }
+
+    [RelayCommand]
+    private async Task ToggleImportantAsync(TaskItemViewModel? task)
+    {
+        if (task is null)
+        {
+            return;
+        }
+
+        await taskService.SetImportantAsync(task.Id, !task.Model.IsImportant);
+        await ReloadTasksAsync();
+    }
+
+    [RelayCommand]
+    private async Task ToggleMyDayAsync(TaskItemViewModel? task)
+    {
+        if (task is null)
+        {
+            return;
+        }
+
+        await taskService.SetMyDayAsync(task.Id, !task.IsInMyDay);
+        await ReloadTasksAsync();
+    }
+
+    /// <summary>タスクを削除する。確認は呼び出す側（UI）で行う。</summary>
+    [RelayCommand]
+    private async Task DeleteTaskAsync(TaskItemViewModel? task)
+    {
+        if (task is null)
+        {
+            return;
+        }
+
+        await taskService.DeleteTaskAsync(task.Id);
+        if (SelectedTask?.Id == task.Id)
+        {
+            SelectedTask = null;
+        }
+
+        await ReloadTasksAsync();
+    }
+
+    /// <summary>リストを作って、それを選ぶ。</summary>
+    [RelayCommand]
+    private async Task CreateListAsync(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        var list = await taskService.CreateListAsync(name);
+        var nav = NavItemViewModel.ForList(list);
+        Lists.Add(nav);
+        SelectedNavItem = nav;
+    }
+
+    /// <summary>選んでいるリストを削除する。確認は呼び出す側（UI）で行う。既定のリストは削除できない。</summary>
+    [RelayCommand]
+    private async Task DeleteSelectedListAsync()
+    {
+        if (SelectedNavItem?.List is not { IsDefault: false } list)
+        {
+            return;
+        }
+
+        await taskService.DeleteListAsync(list.Id);
+        Lists.Remove(SelectedNavItem);
+        SelectedNavItem = SmartLists[0];
+    }
+
+    /// <summary>タイトル・メモ・ステップを検索する。空なら検索をやめて元のリストに戻る。</summary>
+    [RelayCommand]
+    private async Task SearchAsync(string? keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+        {
+            SearchKeyword = null;
+            SelectedNavItem ??= SmartLists[0];
+            await ReloadTasksAsync();
+            return;
+        }
+
+        SearchKeyword = keyword.Trim();
+        SelectedNavItem = null;
+        SelectedTask = null;
+        await ReloadTasksAsync();
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "profiles": {
+    "KotoList.WinUI (Package)": {
+      "commandName": "MsixPackage"
+    }
+  }
+}

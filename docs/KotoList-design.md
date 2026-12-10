@@ -1,0 +1,393 @@
+# ことリスト（KotoList）設計書
+
+- 版：0.1（初版）
+- 作成日：2026-12-10
+- 発行元：あずま屋
+
+---
+
+## 1. 概要
+
+| 項目 | 内容 |
+|---|---|
+| ストア表示名（日本語） | ことリスト |
+| 英語名／開発コード | KotoList |
+| 名前空間 | `KotoList.*` |
+| 種別 | タスク管理アプリ |
+| 対象 | Microsoft To Do（2027年6月30日提供終了）からの移行先を探す人、シンプルなタスク管理を求める人 |
+| 配布 | Microsoft Store（MSIX） |
+
+### 1.1 コンセプト
+- To Do から移ってきても迷わない、シンプルで軽いタスク管理
+- 目玉機能は **To Do からのワンクリック取り込み**
+- ローカル利用は無料、端末間の同期は有料（v2）
+
+### 1.2 アプリ名に関する注意
+- 「To Do」「Microsoft」はアプリ名・アイコンに使わない（商標）。ストアの説明文で「Microsoft To Do からの取り込みに対応」と書くことは可
+- Partner Center で「ことリスト」「KotoList」の名前を早めに予約する
+
+---
+
+## 2. リリース方針とスコープ
+
+| フェーズ | 内容 | 課金 |
+|---|---|---|
+| **v1** | Windows 版。ローカル保存のみ。To Do 取り込み | 無料 |
+| **v2** | 端末間同期（Windows 同士から） | 同期は有料（サブスク） |
+| **将来** | Android / iOS / Mac 展開（実装方式は未定：MAUI・Uno Platform など） | 同期は有料 |
+
+**v1 の目標公開時期：2027年春**（To Do の提供終了より十分前）
+
+### 2.1 Android 等への拡張に備える原則
+- UI 以外（モデル・保存・同期・取り込み・ViewModel）は **Windows 非依存の .NET ライブラリ**にする
+- Windows 固有 API（通知、ファイルパス、ストア課金）は**インターフェースの裏に隠し**、実装を WinUI プロジェクト側に置く
+
+---
+
+## 3. 技術構成
+
+| 項目 | 採用技術 |
+|---|---|
+| ランタイム | .NET 10（LTS） |
+| UI（Windows） | WinUI 3（Windows App SDK 最新安定版） |
+| MVVM | CommunityToolkit.Mvvm |
+| DI | Microsoft.Extensions.DependencyInjection／Hosting |
+| ローカル DB | SQLite（EF Core 10 + Microsoft.EntityFrameworkCore.Sqlite） |
+| To Do 取り込み | Microsoft Graph（Microsoft.Graph SDK）＋ MSAL（Microsoft.Identity.Client） |
+| ログ | Microsoft.Extensions.Logging |
+| テスト | xUnit ＋ FluentAssertions（または Shouldly）＋ NSubstitute |
+| パッケージ | MSIX（単一プロジェクト MSIX） |
+
+---
+
+## 4. ソリューション構成
+
+```
+KotoList.sln
+├─ src/
+│  ├─ KotoList.Core/            # ドメインモデル、インターフェース、ドメインロジック（依存なし）
+│  ├─ KotoList.Data.Local/      # EF Core + SQLite によるリポジトリ実装
+│  ├─ KotoList.Import.MsTodo/   # Microsoft To Do 取り込み（Graph API）
+│  ├─ KotoList.ViewModels/      # ViewModel（UI 非依存、net10.0）
+│  └─ KotoList.WinUI/           # Windows 版 UI、Windows 固有サービス実装、DI 構成
+└─ tests/
+   ├─ KotoList.Core.Tests/
+   ├─ KotoList.Data.Local.Tests/
+   └─ KotoList.ViewModels.Tests/
+```
+
+### 4.1 依存関係ルール
+```
+WinUI ──▶ ViewModels ──▶ Core
+  │                      ▲
+  ├──▶ Data.Local ───────┤
+  └──▶ Import.MsTodo ────┘
+```
+- `Core` は他のどのプロジェクトにも依存しない
+- `ViewModels` は `Core` のみに依存する（WinUI 型を参照しない。`net10.0` で作る）
+- 具象実装の組み立て（DI 登録）は `WinUI` だけで行う
+- v2 では `KotoList.Sync` を追加し、`Core` のインターフェースを実装する
+
+---
+
+## 5. データモデル
+
+### 5.1 同期を見越した共通ルール
+すべてのエンティティは次の基底を持つ。
+
+```csharp
+public abstract class SyncEntity
+{
+    public Guid Id { get; set; }                 // 連番は使わない（端末間で ID が衝突しないように）
+    public DateTimeOffset CreatedAt { get; set; } // UTC
+    public DateTimeOffset UpdatedAt { get; set; } // UTC。変更のたびに更新
+    public bool IsDeleted { get; set; }           // 論理削除（削除も同期対象）
+    public DateTimeOffset? DeletedAt { get; set; }
+}
+```
+- 現在時刻は `IClock` 経由で取得する（テストのため `DateTimeOffset.Now` を直接使わない）
+- 物理削除は「ゴミ箱を空にする」と、同期済みの古い論理削除レコードの掃除だけで行う
+
+### 5.2 エンティティ
+
+**TaskList（リスト）**
+| プロパティ | 型 | 説明 |
+|---|---|---|
+| Name | string | リスト名 |
+| Emoji / Color | string? | アイコン代わりの絵文字、テーマ色 |
+| SortKey | string | 並び順（後述） |
+| IsDefault | bool | 既定のリスト（「タスク」） |
+
+**TaskItem（タスク）**
+| プロパティ | 型 | 説明 |
+|---|---|---|
+| ListId | Guid | 所属リスト |
+| Title | string | タイトル |
+| Note | string? | メモ |
+| IsCompleted | bool | 完了 |
+| CompletedAt | DateTimeOffset? | 完了日時 |
+| IsImportant | bool | 重要フラグ |
+| DueDate | DateOnly? | 期限（日付のみ） |
+| ReminderAt | DateTimeOffset? | リマインダー日時 |
+| Recurrence | RecurrenceRule? | 繰り返し（所有型として保存） |
+| MyDayDate | DateOnly? | 「今日の予定」に追加した日。当日と一致する場合のみ表示 |
+| SortKey | string | リスト内の並び順 |
+| Source / SourceId | string? | 取り込み元（例：`mstodo`）と元の ID（重複取り込み防止） |
+
+**TaskStep（ステップ＝サブタスク）**
+| プロパティ | 型 | 説明 |
+|---|---|---|
+| TaskId | Guid | 親タスク |
+| Title | string | タイトル |
+| IsCompleted | bool | 完了 |
+| SortKey | string | 並び順 |
+
+**RecurrenceRule（値オブジェクト）**
+| プロパティ | 型 | 説明 |
+|---|---|---|
+| Frequency | enum（Daily / Weekly / Monthly / Yearly） | 頻度 |
+| Interval | int | 間隔（2 なら隔週など） |
+| DaysOfWeek | DaysOfWeek フラグ | 週単位のときの曜日 |
+
+- 繰り返しタスクを完了したら、次回分の新しい TaskItem を作り、元のタスクは完了のまま残す（To Do と同じ挙動）
+
+### 5.3 並び順（SortKey）
+- 整数の連番ではなく **文字列の順序キー（LexoRank 方式）** を使う
+- 項目を移動しても、移動した 1 件の更新だけで済む → 同期時の衝突が減る
+- `Core` に `SortKeyGenerator`（2 つのキーの間のキーを生成）を実装し、単体テストを厚くする
+
+### 5.4 スマートリスト（保存しない、クエリで算出）
+| 名前 | 条件 |
+|---|---|
+| 今日の予定 | `MyDayDate == 今日` |
+| 重要 | `IsImportant` かつ未完了 |
+| 予定 | `DueDate != null` かつ未完了 |
+| すべて | 未完了すべて |
+| 完了済み | `IsCompleted` |
+
+---
+
+## 6. 主要インターフェース（KotoList.Core）
+
+```csharp
+public interface ITaskListRepository
+{
+    Task<IReadOnlyList<TaskList>> GetAllAsync(CancellationToken ct = default);
+    Task<TaskList?> GetAsync(Guid id, CancellationToken ct = default);
+    Task UpsertAsync(TaskList list, CancellationToken ct = default);
+    Task SoftDeleteAsync(Guid id, CancellationToken ct = default); // 配下のタスクも論理削除
+}
+
+public interface ITaskItemRepository
+{
+    Task<IReadOnlyList<TaskItem>> GetByListAsync(Guid listId, CancellationToken ct = default);
+    Task<IReadOnlyList<TaskItem>> GetSmartListAsync(SmartListKind kind, DateOnly today, CancellationToken ct = default);
+    Task<IReadOnlyList<TaskItem>> SearchAsync(string keyword, CancellationToken ct = default);
+    Task<TaskItem?> GetAsync(Guid id, CancellationToken ct = default);
+    Task UpsertAsync(TaskItem item, CancellationToken ct = default);
+    Task SoftDeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface ITaskStepRepository { /* TaskItem と同様 */ }
+
+public interface IClock
+{
+    DateTimeOffset UtcNow { get; }
+    DateOnly Today { get; } // ローカルタイムゾーン基準
+}
+
+public interface IReminderScheduler           // 実装は WinUI 側（Windows 通知）
+{
+    Task ScheduleAsync(TaskItem item);
+    Task CancelAsync(Guid taskId);
+    Task RescheduleAllAsync(IEnumerable<TaskItem> items); // 起動時・取り込み後に再登録
+}
+
+public interface ITaskImporter                // 実装は Import.MsTodo
+{
+    Task<ImportPreview> PreviewAsync(CancellationToken ct = default);
+    Task<ImportResult> ImportAsync(ImportOptions options, IProgress<ImportProgress>? progress, CancellationToken ct = default);
+}
+
+public interface IEntitlementService          // v1 では常に「無料」を返すスタブ
+{
+    Task<bool> HasSyncSubscriptionAsync();
+}
+
+// v2 で実装
+public interface ISyncService
+{
+    Task SyncAsync(CancellationToken ct = default);
+}
+```
+
+- ドメインの操作（完了、繰り返しの次回生成、今日の予定への追加など）は `Core` のサービス（例：`TaskService`）にまとめ、ViewModel からはサービスを呼ぶ
+
+---
+
+## 7. v1 機能仕様
+
+### 7.1 リスト
+- 作成・名前変更・削除・並べ替え（ドラッグ＆ドロップ）
+- 既定のリスト「タスク」は削除不可
+
+### 7.2 タスク
+- 追加（入力欄で Enter）、タイトル編集、完了／未完了の切り替え
+- 重要フラグ、期限、リマインダー、繰り返し、メモ、ステップ
+- 「今日の予定」に追加・削除
+- 並べ替え（ドラッグ＆ドロップ）、別のリストへ移動
+- 完了済みタスクは折りたたみ表示
+- 削除（確認あり）
+
+### 7.3 検索
+- タイトル・メモ・ステップを対象にした部分一致検索
+
+### 7.4 リマインダー通知
+- Windows のトースト通知で知らせる
+- 通知から「完了にする」「10分後に再通知」を操作できる
+- 予約方式は要検証：パッケージ版アプリの予約トースト（`ScheduledToastNotification`）を第一候補にする。アプリが起動していなくても鳴ることを確認する
+
+### 7.5 To Do からの取り込み（目玉機能）
+- 詳細は 9 章
+
+### 7.6 エクスポート／バックアップ
+- JSON 形式で全データを書き出し・読み込み（ユーザーの安心材料と、将来の移行手段として）
+
+### 7.7 設定
+- テーマ（システム／ライト／ダーク）
+- 起動時に表示するリスト
+- 完了時の効果音 ON/OFF
+- データのエクスポート・インポート
+- バージョン情報、プライバシーポリシーへのリンク
+
+### 7.8 キーボード操作
+| キー | 動作 |
+|---|---|
+| Ctrl+N | タスク追加欄にフォーカス |
+| Ctrl+L | 新しいリスト |
+| Ctrl+F | 検索 |
+| Ctrl+D | 選択中のタスクを完了 |
+| Ctrl+T | 「今日の予定」に追加・削除 |
+| Delete | 選択中のタスクを削除 |
+
+---
+
+## 8. 画面構成
+
+```
+┌──────────────┬────────────────────────────┬─────────────────┐
+│ NavigationView│ タスク一覧                  │ 詳細ペイン       │
+│              │                            │（選択時のみ表示）│
+│ ☀ 今日の予定  │ [リスト名]                  │ タイトル         │
+│ ★ 重要        │ ○ タスクA        ★         │ ステップ一覧     │
+│ 📅 予定       │ ○ タスクB                   │ 今日の予定に追加 │
+│ ∞ すべて      │ ▼ 完了済み (3)              │ 期限／リマインダー│
+│ ✓ 完了済み    │                            │ 繰り返し         │
+│ ─────────── │                            │ メモ             │
+│ 📋 タスク     │ ＋ タスクを追加              │ 削除             │
+│ 📁 仕事       │                            │                  │
+│ ＋ 新しいリスト│                            │                  │
+└──────────────┴────────────────────────────┴─────────────────┘
+```
+
+- Mica 背景、カスタムタイトルバー（検索ボックスを配置）
+- ウィンドウが狭いときは詳細ペインをオーバーレイ表示にする
+- 初回起動時に「To Do から取り込む」への導線を表示する
+
+---
+
+## 9. Microsoft To Do からの取り込み
+
+### 9.1 方式
+- Microsoft Graph API（To Do タスク API）で読み取る
+- 認証は MSAL（パブリッククライアント、WAM ブローカーを利用）
+- Microsoft Entra ID にアプリを登録する（個人の Microsoft アカウントと職場・学校アカウントの両方に対応）
+- 必要なスコープ：`Tasks.Read`（読み取りのみ。書き込み権限は要求しない）
+
+### 9.2 対応表
+| To Do（Graph） | ことリスト |
+|---|---|
+| todoTaskList.displayName | TaskList.Name |
+| todoTask.title | TaskItem.Title |
+| todoTask.body.content | TaskItem.Note（HTML の場合はテキストに変換） |
+| todoTask.status == completed | TaskItem.IsCompleted |
+| todoTask.importance == high | TaskItem.IsImportant |
+| todoTask.dueDateTime | TaskItem.DueDate（タイムゾーンを考慮して日付に変換） |
+| todoTask.reminderDateTime | TaskItem.ReminderAt |
+| todoTask.recurrence | TaskItem.Recurrence（対応できないパターンは繰り返しなしにして、取り込み結果に警告を出す） |
+| checklistItem | TaskStep |
+| todoTask.id | TaskItem.SourceId（Source = `mstodo`） |
+
+### 9.3 取り込みの流れ
+1. Microsoft アカウントでサインイン
+2. プレビュー表示（リスト数・タスク数、取り込むリストを選択、完了済みを含めるか）
+3. 取り込み実行（進捗表示、キャンセル可）
+4. 結果表示（成功件数、警告の一覧）
+
+- 同じ `SourceId` が既にあれば上書きかスキップを選べる（再取り込みに対応）
+- 「今日の予定」の状態は Graph から取得できない前提で扱う（要確認）
+- Graph API のページングとスロットリング（429）に対応する
+- **To Do の提供終了後は使えなくなる機能**なので、その時期にはメニューから外せるよう機能フラグで切り替え可能にする
+
+---
+
+## 10. v2：同期と課金（概要。詳細は v2 着手時に設計）
+
+### 10.1 同期
+- 第一候補：Supabase（認証＋ PostgreSQL）
+- 方式：ローカルを主とするオフラインファースト。`UpdatedAt` を使った差分同期
+- 衝突の解決：まずはレコード単位の「後勝ち」。必要ならフィールド単位に細かくする
+- ローカル DB に「未送信の変更」を管理する仕組みを追加する（`SyncState` テーブルなど）
+
+### 10.2 課金
+- 「ローカル利用は無料、同期は有料（月額／年額）」
+- 将来 Android 等にも広げるため、**有料会員かどうかはサーバー側で管理する**
+- Microsoft Store のサブスクリプション型アドオンを使うか、独自決済にするかは v2 で決める（ストアのポリシーと手数料を確認したうえで判断）
+- v1 から `IEntitlementService` を通して判定する形にしておく
+
+---
+
+## 11. 非機能要件
+
+| 項目 | 内容 |
+|---|---|
+| 起動時間 | 2 秒以内に一覧を表示（タスク 1,000 件時） |
+| データ保存先 | `ApplicationData.Current.LocalFolder` の SQLite ファイル |
+| DB 移行 | EF Core のマイグレーションで管理。起動時に自動適用 |
+| ローカライズ | 日本語・英語（`.resw`）。表示名は日本語環境で「ことリスト」、それ以外で「KotoList」 |
+| アクセシビリティ | キーボードだけで全操作が可能、AutomationProperties を設定 |
+| プライバシー | v1 はデータを外部に送らない。To Do 取り込み時のみ Microsoft Graph と通信する |
+| ログ | ローカルにファイル出力（個人情報やタスク本文は記録しない） |
+
+---
+
+## 12. テスト方針
+
+- `Core`：ドメインロジック（繰り返しの次回日付計算、SortKey 生成、スマートリストの条件）を重点的にテスト
+- `Data.Local`：SQLite のインメモリモードで、リポジトリの動作と論理削除の扱いをテスト
+- `ViewModels`：リポジトリとサービスをモックしてテスト
+- `Import.MsTodo`：Graph のレスポンス JSON（サンプル）から変換する部分を単体テスト。通信部分はインターフェースで分離する
+- 時刻は `IClock` のテスト用実装で固定する
+
+---
+
+## 13. マイルストーン（目安）
+
+| 段階 | 内容 |
+|---|---|
+| M1 | ソリューションの雛形、データモデル、SQLite 保存、リスト・タスクの基本操作 |
+| M2 | 詳細ペイン（ステップ、期限、繰り返し、メモ）、スマートリスト、検索 |
+| M3 | リマインダー通知、キーボード操作、設定、エクスポート |
+| M4 | To Do 取り込み |
+| M5 | 仕上げ（デザイン調整、ローカライズ、ストア掲載情報、プライバシーポリシー）→ v1 公開 |
+
+---
+
+## 14. 未決事項
+
+- [ ] Partner Center での名前予約（ことリスト／KotoList）
+- [ ] アプリアイコンのデザイン
+- [ ] リマインダーの予約方式の検証（アプリ未起動時の通知）
+- [ ] Graph API で「今日の予定」の状態が取れるかの確認
+- [ ] v2 の課金方法（ストアのサブスクか独自決済か）
+- [ ] 将来のモバイル版の UI 技術（MAUI／Uno Platform など）

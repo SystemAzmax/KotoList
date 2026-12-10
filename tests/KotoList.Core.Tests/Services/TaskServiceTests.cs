@@ -1,0 +1,142 @@
+using KotoList.Core.Abstractions;
+using KotoList.Core.Models;
+using KotoList.Core.Services;
+using NSubstitute;
+
+namespace KotoList.Core.Tests.Services;
+
+public class TaskServiceTests
+{
+    private readonly ITaskListRepository lists = Substitute.For<ITaskListRepository>();
+    private readonly ITaskItemRepository items = Substitute.For<ITaskItemRepository>();
+    private readonly ITaskStepRepository steps = Substitute.For<ITaskStepRepository>();
+    private readonly IReminderScheduler reminders = Substitute.For<IReminderScheduler>();
+    private readonly TestClock clock = new();
+    private readonly TaskService service;
+
+    public TaskServiceTests()
+    {
+        service = new TaskService(lists, items, steps, reminders, clock);
+        items.GetByListAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
+        steps.GetByTaskAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
+    }
+
+    [Fact]
+    public async Task EnsureDefaultList_無ければ既定のリストを作る()
+    {
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([]);
+
+        var list = await service.EnsureDefaultListAsync("タスク", TestContext.Current.CancellationToken);
+
+        list.IsDefault.ShouldBeTrue();
+        list.Name.ShouldBe("タスク");
+        await lists.Received(1).UpsertAsync(list, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnsureDefaultList_既にあれば作らない()
+    {
+        var existing = new TaskList { Name = "Tasks", IsDefault = true, SortKey = "V" };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([existing]);
+
+        var list = await service.EnsureDefaultListAsync("タスク", TestContext.Current.CancellationToken);
+
+        list.ShouldBeSameAs(existing);
+        await lists.DidNotReceive().UpsertAsync(Arg.Any<TaskList>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DeleteList_既定のリストは削除できない()
+    {
+        var list = new TaskList { IsDefault = true };
+        lists.GetAsync(list.Id, Arg.Any<CancellationToken>()).Returns(list);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => service.DeleteListAsync(list.Id, TestContext.Current.CancellationToken));
+        await lists.DidNotReceive().SoftDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AddTask_リストの先頭に追加し_今日の予定にも入れられる()
+    {
+        var listId = Guid.NewGuid();
+        items.GetByListAsync(listId, Arg.Any<CancellationToken>())
+            .Returns([new TaskItem { ListId = listId, SortKey = "V" }, new TaskItem { ListId = listId, SortKey = "W" }]);
+
+        var item = await service.AddTaskAsync(listId, "  牛乳を買う  ", addToMyDay: true, ct: TestContext.Current.CancellationToken);
+
+        item.Title.ShouldBe("牛乳を買う");
+        item.MyDayDate.ShouldBe(clock.Today);
+        string.CompareOrdinal(item.SortKey, "V").ShouldBeLessThan(0);
+        await items.Received(1).UpsertAsync(item, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AddTask_タイトルが空なら例外()
+    {
+        await Should.ThrowAsync<ArgumentException>(() => service.AddTaskAsync(Guid.NewGuid(), "   ", ct: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task SetCompleted_完了日時を記録する()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        var next = await service.SetCompletedAsync(item.Id, true, TestContext.Current.CancellationToken);
+
+        next.ShouldBeNull();
+        item.IsCompleted.ShouldBeTrue();
+        item.CompletedAt.ShouldBe(clock.UtcNow);
+        await reminders.Received(1).CancelAsync(item.Id);
+    }
+
+    [Fact]
+    public async Task SetCompleted_繰り返しなら次の回を作り_元のタスクは完了のまま残す()
+    {
+        var item = new TaskItem
+        {
+            Title = "ゴミ出し",
+            SortKey = "V",
+            IsImportant = true,
+            DueDate = new DateOnly(2026, 12, 10),
+            ReminderAt = new DateTimeOffset(2026, 12, 9, 23, 0, 0, TimeSpan.Zero),
+            Recurrence = new RecurrenceRule(RecurrenceFrequency.Weekly),
+        };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        steps.GetByTaskAsync(item.Id, Arg.Any<CancellationToken>())
+            .Returns([new TaskStep { TaskId = item.Id, Title = "分別する", IsCompleted = true, SortKey = "V" }]);
+
+        var next = await service.SetCompletedAsync(item.Id, true, TestContext.Current.CancellationToken);
+
+        item.IsCompleted.ShouldBeTrue();
+        next.ShouldNotBeNull();
+        next.Id.ShouldNotBe(item.Id);
+        next.Title.ShouldBe("ゴミ出し");
+        next.IsCompleted.ShouldBeFalse();
+        next.IsImportant.ShouldBeTrue();
+        next.DueDate.ShouldBe(new DateOnly(2026, 12, 17));
+        next.ReminderAt.ShouldBe(new DateTimeOffset(2026, 12, 16, 23, 0, 0, TimeSpan.Zero));
+        next.Recurrence.ShouldBe(item.Recurrence);
+
+        // ステップは未完了に戻して引き継ぐ
+        await steps.Received(1).UpsertAsync(
+            Arg.Is<TaskStep>(s => s.TaskId == next.Id && s.Title == "分別する" && !s.IsCompleted),
+            Arg.Any<CancellationToken>());
+
+        // 次の回のリマインダーを予約する
+        await reminders.Received(1).ScheduleAsync(next);
+    }
+
+    [Fact]
+    public async Task SetMyDay_今日の日付を入れる_外すとnull()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.SetMyDayAsync(item.Id, true, TestContext.Current.CancellationToken);
+        item.MyDayDate.ShouldBe(clock.Today);
+
+        await service.SetMyDayAsync(item.Id, false, TestContext.Current.CancellationToken);
+        item.MyDayDate.ShouldBeNull();
+    }
+}

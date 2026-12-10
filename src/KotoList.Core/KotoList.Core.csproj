@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ドメインモデル、インターフェース、ドメインロジック。
+       Android 等への展開に備え、Windows にも他のプロジェクトにも依存しない（設計書 2.1、4.1） -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>KotoList.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="KotoList.Core.Tests" />
+  </ItemGroup>
+
+</Project>

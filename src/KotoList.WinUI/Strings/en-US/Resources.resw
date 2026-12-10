@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>  <data name="AppDisplayName" xml:space="preserve">
+    <value>KotoList</value>
+  </data>
+  <data name="AppDescription" xml:space="preserve">
+    <value>A simple, lightweight task manager</value>
+  </data>
+  <data name="AppTitleBar.Title" xml:space="preserve">
+    <value>KotoList</value>
+  </data>
+  <data name="SearchBox.PlaceholderText" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="NewListNavItem.Content" xml:space="preserve">
+    <value>New list</value>
+  </data>
+  <data name="NewTaskBox.PlaceholderText" xml:space="preserve">
+    <value>Add a task</value>
+  </data>
+  <data name="CloseDetailButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="CloseDetailButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="DeleteTaskButton.Content" xml:space="preserve">
+    <value>Delete task</value>
+  </data>
+  <data name="DefaultListName" xml:space="preserve">
+    <value>Tasks</value>
+  </data>
+  <data name="SmartList_MyDay" xml:space="preserve">
+    <value>My Day</value>
+  </data>
+  <data name="SmartList_Important" xml:space="preserve">
+    <value>Important</value>
+  </data>
+  <data name="SmartList_Planned" xml:space="preserve">
+    <value>Planned</value>
+  </data>
+  <data name="SmartList_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="SmartList_Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="CompletedHeaderFormat" xml:space="preserve">
+    <value>Completed ({0})</value>
+  </data>
+  <data name="SearchHeaderFormat" xml:space="preserve">
+    <value>Results for &quot;{0}&quot;</value>
+  </data>
+  <data name="Important_Mark" xml:space="preserve">
+    <value>Mark as important</value>
+  </data>
+  <data name="Important_Unmark" xml:space="preserve">
+    <value>Remove importance</value>
+  </data>
+  <data name="MyDay_Add" xml:space="preserve">
+    <value>Add to My Day</value>
+  </data>
+  <data name="MyDay_Remove" xml:space="preserve">
+    <value>Remove from My Day</value>
+  </data>
+  <data name="NewListDialog_Title" xml:space="preserve">
+    <value>New list</value>
+  </data>
+  <data name="NewListDialog_Placeholder" xml:space="preserve">
+    <value>List name</value>
+  </data>
+  <data name="DeleteListMenuItem" xml:space="preserve">
+    <value>Delete list</value>
+  </data>
+  <data name="DeleteListDialog_Title" xml:space="preserve">
+    <value>Delete list?</value>
+  </data>
+  <data name="DeleteListDialog_Content" xml:space="preserve">
+    <value>&quot;{0}&quot; and all of its tasks will be deleted.</value>
+  </data>
+  <data name="DeleteTaskDialog_Title" xml:space="preserve">
+    <value>Delete task?</value>
+  </data>
+  <data name="DeleteTaskDialog_Content" xml:space="preserve">
+    <value>&quot;{0}&quot; will be deleted.</value>
+  </data>
+  <data name="Dialog_Create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="Dialog_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Dialog_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+</root>
