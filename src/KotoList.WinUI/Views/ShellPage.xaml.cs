@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Globalization;
+using KotoList.Core.Abstractions;
 using KotoList.Core.Models;
 using KotoList.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.Windows.ApplicationModel.Resources;
 using Windows.System;
@@ -19,6 +21,7 @@ public sealed partial class ShellPage : Page
     private static readonly ResourceLoader Strings = new();
 
     private bool rebuildingNav;
+    private bool updatingDueCalendar;
 
     public ShellPage()
     {
@@ -48,6 +51,25 @@ public sealed partial class ShellPage : Page
     public static string ImportantLabel(bool important) => Strings.GetString(important ? "Important_Unmark" : "Important_Mark");
 
     public static string MyDayLabel(bool inMyDay) => Strings.GetString(inMyDay ? "MyDay_Remove" : "MyDay_Add");
+
+    public static double CompletedOpacity(bool completed) => completed ? 0.6 : 1.0;
+
+    public static string DueDateText(DateOnly? dueDate) =>
+        dueDate is { } date ? Format("DueDate_Format", DateLabel(date)) : Strings.GetString("DueDate_Add");
+
+    public static string ReminderText(DateTimeOffset? reminderAt)
+    {
+        if (reminderAt is not { } at)
+        {
+            return Strings.GetString("Reminder_Add");
+        }
+
+        var local = at.ToLocalTime();
+        return Format("Reminder_Format", DateLabel(DateOnly.FromDateTime(local.DateTime)), local.ToString("t", DisplayCulture));
+    }
+
+    public static string RecurrenceText(RecurrenceRule? rule) =>
+        rule is null ? Strings.GetString("Repeat_Add") : Format("Repeat_Format", DescribeRecurrence(rule));
 
     // ---- 初期化とナビゲーション ----
 
@@ -153,14 +175,24 @@ public sealed partial class ShellPage : Page
                 CompletedExpander.IsExpanded = ViewModel.SelectedNavItem?.SmartList == SmartListKind.Completed;
                 break;
 
-            case nameof(MainViewModel.SelectedTask) when ViewModel.SelectedTask is null:
-                ActiveList.SelectedItem = null;
-                CompletedList.SelectedItem = null;
+            case nameof(MainViewModel.SelectedTask):
+                SyncTaskSelection();
                 break;
         }
     }
 
     // ---- タスク一覧 ----
+
+    /// <summary>
+    /// 一覧の選択を <see cref="MainViewModel.SelectedTask"/> に合わせる
+    /// （選択を外したときや、一覧を読み込み直して項目が新しくなったとき）。
+    /// </summary>
+    private void SyncTaskSelection()
+    {
+        var task = ViewModel.SelectedTask;
+        ActiveList.SelectedItem = task is not null && ViewModel.ActiveTasks.Contains(task) ? task : null;
+        CompletedList.SelectedItem = task is not null && ViewModel.CompletedTasks.Contains(task) ? task : null;
+    }
 
     private void TaskList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -216,8 +248,221 @@ public sealed partial class ShellPage : Page
 
     private void CloseDetailButton_Click(object sender, RoutedEventArgs e) => ViewModel.SelectedTask = null;
 
+    private async void DetailCompleteCheckBox_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.ToggleCompletedCommand.ExecuteAsync(ViewModel.SelectedTask);
+
+    private async void DetailImportantButton_Click(object sender, RoutedEventArgs e) =>
+        await ViewModel.ToggleImportantCommand.ExecuteAsync(ViewModel.SelectedTask);
+
+    private async void DetailTitleBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter && ViewModel.Detail is { } detail)
+        {
+            e.Handled = true;
+            await detail.SaveTitleCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void DetailTitleBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Detail is { } detail)
+        {
+            await detail.SaveTitleCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void NoteBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Detail is { } detail)
+        {
+            await detail.SaveNoteCommand.ExecuteAsync(null);
+        }
+    }
+
     private async void MyDayButton_Click(object sender, RoutedEventArgs e) =>
         await ViewModel.ToggleMyDayCommand.ExecuteAsync(ViewModel.SelectedTask);
+
+    // ステップ
+
+    private async void NewStepBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter && ViewModel.Detail is { } detail)
+        {
+            e.Handled = true;
+            await detail.AddStepCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void StepCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TaskStepViewModel step && ViewModel.Detail is { } detail)
+        {
+            await detail.ToggleStepCompletedCommand.ExecuteAsync(step);
+        }
+    }
+
+    private async void StepTitleBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            e.Handled = true;
+            await SaveStepTitleAsync(sender);
+        }
+    }
+
+    private async void StepTitleBox_LostFocus(object sender, RoutedEventArgs e) => await SaveStepTitleAsync(sender);
+
+    private async Task SaveStepTitleAsync(object sender)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TaskStepViewModel step && ViewModel.Detail is { } detail)
+        {
+            await detail.SaveStepTitleCommand.ExecuteAsync(step);
+        }
+    }
+
+    private async void DeleteStepButton_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TaskStepViewModel step && ViewModel.Detail is { } detail)
+        {
+            await detail.DeleteStepCommand.ExecuteAsync(step);
+        }
+    }
+
+    // 期限
+
+    private void DueDateFlyout_Opening(object sender, object e)
+    {
+        // 今の期限をカレンダーで選んだ状態にする。ここでの変更は期限の設定として扱わない
+        updatingDueCalendar = true;
+        try
+        {
+            DueCalendar.SelectedDates.Clear();
+            if (ViewModel.Detail?.DueDate is { } due)
+            {
+                var date = ToDateTimeOffset(due);
+                DueCalendar.SelectedDates.Add(date);
+                DueCalendar.SetDisplayDate(date);
+            }
+            else
+            {
+                DueCalendar.SetDisplayDate(ToDateTimeOffset(Today));
+            }
+        }
+        finally
+        {
+            updatingDueCalendar = false;
+        }
+    }
+
+    private async void DueCalendar_SelectedDatesChanged(CalendarView sender, CalendarViewSelectedDatesChangedEventArgs args)
+    {
+        if (updatingDueCalendar || args.AddedDates.Count == 0)
+        {
+            return;
+        }
+
+        await SetDueDateAsync(DateOnly.FromDateTime(args.AddedDates[0].DateTime));
+    }
+
+    private async void DueTodayButton_Click(object sender, RoutedEventArgs e) => await SetDueDateAsync(Today);
+
+    private async void DueTomorrowButton_Click(object sender, RoutedEventArgs e) => await SetDueDateAsync(Today.AddDays(1));
+
+    private async void DueNextWeekButton_Click(object sender, RoutedEventArgs e)
+    {
+        // 来週の月曜日
+        var days = ((int)DayOfWeek.Monday - (int)Today.DayOfWeek + 7) % 7;
+        await SetDueDateAsync(Today.AddDays(days == 0 ? 7 : days));
+    }
+
+    private async void RemoveDueDateButton_Click(object sender, RoutedEventArgs e) => await SetDueDateAsync(null);
+
+    private async Task SetDueDateAsync(DateOnly? dueDate)
+    {
+        DueDateFlyout.Hide();
+        if (ViewModel.Detail is { } detail)
+        {
+            await detail.SetDueDateCommand.ExecuteAsync(dueDate);
+        }
+    }
+
+    // リマインダー
+
+    private void ReminderFlyout_Opening(object sender, object e)
+    {
+        // 今のリマインダー。無ければ、次のちょうどの時刻（例: 14:20 なら 15:00）
+        var now = DateTimeOffset.Now;
+        var initial = ViewModel.Detail?.ReminderAt?.ToLocalTime()
+            ?? new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, now.Offset).AddHours(1);
+        ReminderDatePicker.Date = initial.Date;
+        ReminderTimePicker.SelectedTime = initial.TimeOfDay;
+    }
+
+    private async void SetReminderButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ReminderDatePicker.Date is not { } date || ReminderTimePicker.SelectedTime is not { } time)
+        {
+            return;
+        }
+
+        var local = date.Date + time;
+        var reminderAt = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
+        ReminderFlyout.Hide();
+        if (ViewModel.Detail is { } detail)
+        {
+            await detail.SetReminderCommand.ExecuteAsync(reminderAt);
+        }
+    }
+
+    private async void RemoveReminderButton_Click(object sender, RoutedEventArgs e)
+    {
+        ReminderFlyout.Hide();
+        if (ViewModel.Detail is { } detail)
+        {
+            await detail.SetReminderCommand.ExecuteAsync(null);
+        }
+    }
+
+    // 繰り返し
+
+    private async void RepeatPresetItem_Click(object sender, RoutedEventArgs e)
+    {
+        var rule = (sender as FrameworkElement)?.Tag switch
+        {
+            "Daily" => new RecurrenceRule(RecurrenceFrequency.Daily),
+            "Weekdays" => new RecurrenceRule(RecurrenceFrequency.Weekly, 1, DaysOfWeek.Weekdays),
+            "Weekly" => new RecurrenceRule(RecurrenceFrequency.Weekly),
+            "Monthly" => new RecurrenceRule(RecurrenceFrequency.Monthly),
+            "Yearly" => new RecurrenceRule(RecurrenceFrequency.Yearly),
+            _ => null,
+        };
+        if (rule is not null && ViewModel.Detail is { } detail)
+        {
+            await detail.SetRecurrenceCommand.ExecuteAsync(rule);
+        }
+    }
+
+    private async void RepeatCustomItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Detail is not { } detail)
+        {
+            return;
+        }
+
+        var rule = await ShowRecurrenceDialogAsync(detail.Recurrence, detail.DueDate ?? Today);
+        if (rule is not null)
+        {
+            await detail.SetRecurrenceCommand.ExecuteAsync(rule);
+        }
+    }
+
+    private async void RepeatNeverItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Detail is { } detail)
+        {
+            await detail.SetRecurrenceCommand.ExecuteAsync(null);
+        }
+    }
 
     private async void DeleteTaskButton_Click(object sender, RoutedEventArgs e)
     {
@@ -256,6 +501,81 @@ public sealed partial class ShellPage : Page
         }
     }
 
+    /// <summary>繰り返しを細かく指定するダイアログ。キャンセルしたら null を返す。</summary>
+    /// <param name="current">今の繰り返し。</param>
+    /// <param name="baseDate">繰り返しが無いとき、週単位の曜日の初期値にする日（期限）。</param>
+    private async Task<RecurrenceRule?> ShowRecurrenceDialogAsync(RecurrenceRule? current, DateOnly baseDate)
+    {
+        var intervalBox = new NumberBox
+        {
+            Header = Strings.GetString("RecurrenceDialog_Every"),
+            Minimum = 1,
+            Maximum = 999,
+            Value = current?.Interval ?? 1,
+            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
+        };
+
+        var frequencies = new[]
+        {
+            RecurrenceFrequency.Daily,
+            RecurrenceFrequency.Weekly,
+            RecurrenceFrequency.Monthly,
+            RecurrenceFrequency.Yearly,
+        };
+        var unitBox = new ComboBox
+        {
+            Header = Strings.GetString("RecurrenceDialog_Unit"),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemsSource = frequencies.Select(f => Strings.GetString($"RecurrenceUnit_{f}")).ToList(),
+            SelectedIndex = Array.IndexOf(frequencies, current?.Frequency ?? RecurrenceFrequency.Weekly),
+        };
+
+        // 曜日（週単位のときだけ表示する）
+        var days = current is { DaysOfWeek: not DaysOfWeek.None } ? current.DaysOfWeek : baseDate.DayOfWeek.ToFlag();
+        var dayNames = DisplayCulture.DateTimeFormat.AbbreviatedDayNames;
+        var dayButtons = Enum.GetValues<DayOfWeek>()
+            .Select(d => new ToggleButton
+            {
+                Content = dayNames[(int)d],
+                Tag = d,
+                MinWidth = 40,
+                IsChecked = days.Contains(d),
+            })
+            .ToList();
+        var dayPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        foreach (var button in dayButtons)
+        {
+            dayPanel.Children.Add(button);
+        }
+
+        void UpdateDayPanel() =>
+            dayPanel.Visibility = unitBox.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateDayPanel();
+        unitBox.SelectionChanged += (_, _) => UpdateDayPanel();
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = Strings.GetString("RecurrenceDialog_Title"),
+            Content = new StackPanel { Spacing = 12, Children = { intervalBox, unitBox, dayPanel } },
+            PrimaryButtonText = Strings.GetString("Dialog_Save"),
+            CloseButtonText = Strings.GetString("Dialog_Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return null;
+        }
+
+        var frequency = frequencies[Math.Max(0, unitBox.SelectedIndex)];
+        var interval = double.IsNaN(intervalBox.Value) ? 1 : (int)Math.Round(intervalBox.Value);
+        var selectedDays = frequency == RecurrenceFrequency.Weekly
+            ? dayButtons.Where(b => b.IsChecked == true).Aggregate(DaysOfWeek.None, (all, b) => all | ((DayOfWeek)b.Tag).ToFlag())
+            : DaysOfWeek.None;
+        return new RecurrenceRule(frequency, Math.Max(1, interval), selectedDays);
+    }
+
     private async Task ConfirmDeleteListAsync(NavItemViewModel nav)
     {
         var confirmed = await ConfirmAsync(
@@ -282,7 +602,53 @@ public sealed partial class ShellPage : Page
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
-    // ---- 文字列 ----
+    // ---- 日付と文字列 ----
+
+    /// <summary>日付や曜日の表示に使うカルチャ（画面の表示言語に合わせる）。</summary>
+    private static CultureInfo DisplayCulture => CultureInfo.CurrentUICulture;
+
+    private static DateOnly Today => App.Services.GetRequiredService<IClock>().Today;
+
+    private static DateTimeOffset ToDateTimeOffset(DateOnly date) =>
+        new(date.ToDateTime(TimeOnly.MinValue), TimeZoneInfo.Local.GetUtcOffset(date.ToDateTime(TimeOnly.MinValue)));
+
+    /// <summary>「今日」「明日」「昨日」、または日付（今年なら年を省く）。</summary>
+    private static string DateLabel(DateOnly date)
+    {
+        var today = Today;
+        return (date.DayNumber - today.DayNumber) switch
+        {
+            0 => Strings.GetString("Date_Today"),
+            1 => Strings.GetString("Date_Tomorrow"),
+            -1 => Strings.GetString("Date_Yesterday"),
+            _ => date.ToString(
+                Strings.GetString(date.Year == today.Year ? "DateFormat_Short" : "DateFormat_Long"),
+                DisplayCulture),
+        };
+    }
+
+    /// <summary>繰り返しの説明（例: 「毎週」「2 週間ごと (月、水)」）。</summary>
+    private static string DescribeRecurrence(RecurrenceRule rule)
+    {
+        var interval = Math.Max(1, rule.Interval);
+        if (rule is { Frequency: RecurrenceFrequency.Weekly, Interval: <= 1, DaysOfWeek: DaysOfWeek.Weekdays })
+        {
+            return Strings.GetString("Recurrence_Weekdays");
+        }
+
+        var text = interval == 1
+            ? Strings.GetString($"Recurrence_{rule.Frequency}")
+            : Format($"Recurrence_Every_{rule.Frequency}", interval);
+
+        if (rule.Frequency != RecurrenceFrequency.Weekly || rule.DaysOfWeek == DaysOfWeek.None)
+        {
+            return text;
+        }
+
+        var dayNames = DisplayCulture.DateTimeFormat.AbbreviatedDayNames;
+        var days = Enum.GetValues<DayOfWeek>().Where(d => rule.DaysOfWeek.Contains(d)).Select(d => dayNames[(int)d]);
+        return Format("Recurrence_DaysFormat", text, string.Join(Strings.GetString("DayListSeparator"), days));
+    }
 
     private static string SmartListName(SmartListKind kind) => Strings.GetString($"SmartList_{kind}");
 

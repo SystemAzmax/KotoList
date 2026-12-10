@@ -125,4 +125,157 @@
   <data name="Dialog_Cancel" xml:space="preserve">
     <value>キャンセル</value>
   </data>
+  <data name="DetailTitleBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>タスク名</value>
+  </data>
+  <data name="NewStepBox.PlaceholderText" xml:space="preserve">
+    <value>ステップを追加</value>
+  </data>
+  <data name="DeleteStepButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>ステップを削除</value>
+  </data>
+  <data name="DeleteStepButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ステップを削除</value>
+  </data>
+  <data name="DueTodayButton.Content" xml:space="preserve">
+    <value>今日</value>
+  </data>
+  <data name="DueTomorrowButton.Content" xml:space="preserve">
+    <value>明日</value>
+  </data>
+  <data name="DueNextWeekButton.Content" xml:space="preserve">
+    <value>来週</value>
+  </data>
+  <data name="RemoveDueDateButton.Content" xml:space="preserve">
+    <value>期限を削除</value>
+  </data>
+  <data name="ReminderDatePicker.Header" xml:space="preserve">
+    <value>日付</value>
+  </data>
+  <data name="ReminderTimePicker.Header" xml:space="preserve">
+    <value>時刻</value>
+  </data>
+  <data name="SetReminderButton.Content" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="RemoveReminderButton.Content" xml:space="preserve">
+    <value>通知を削除</value>
+  </data>
+  <data name="RepeatDailyItem.Text" xml:space="preserve">
+    <value>毎日</value>
+  </data>
+  <data name="RepeatWeekdaysItem.Text" xml:space="preserve">
+    <value>平日</value>
+  </data>
+  <data name="RepeatWeeklyItem.Text" xml:space="preserve">
+    <value>毎週</value>
+  </data>
+  <data name="RepeatMonthlyItem.Text" xml:space="preserve">
+    <value>毎月</value>
+  </data>
+  <data name="RepeatYearlyItem.Text" xml:space="preserve">
+    <value>毎年</value>
+  </data>
+  <data name="RepeatCustomItem.Text" xml:space="preserve">
+    <value>ユーザー設定...</value>
+  </data>
+  <data name="RepeatNeverItem.Text" xml:space="preserve">
+    <value>繰り返さない</value>
+  </data>
+  <data name="NoteBox.PlaceholderText" xml:space="preserve">
+    <value>メモを追加</value>
+  </data>
+  <data name="NoteBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>メモ</value>
+  </data>
+  <data name="DueDate_Add" xml:space="preserve">
+    <value>期限日の追加</value>
+  </data>
+  <data name="DueDate_Format" xml:space="preserve">
+    <value>期限: {0}</value>
+  </data>
+  <data name="Reminder_Add" xml:space="preserve">
+    <value>通知する</value>
+  </data>
+  <data name="Reminder_Format" xml:space="preserve">
+    <value>通知: {0} {1}</value>
+  </data>
+  <data name="Repeat_Add" xml:space="preserve">
+    <value>繰り返し</value>
+  </data>
+  <data name="Repeat_Format" xml:space="preserve">
+    <value>繰り返し: {0}</value>
+  </data>
+  <data name="Date_Today" xml:space="preserve">
+    <value>今日</value>
+  </data>
+  <data name="Date_Tomorrow" xml:space="preserve">
+    <value>明日</value>
+  </data>
+  <data name="Date_Yesterday" xml:space="preserve">
+    <value>昨日</value>
+  </data>
+  <data name="DateFormat_Short" xml:space="preserve">
+    <value>M月d日 (ddd)</value>
+  </data>
+  <data name="DateFormat_Long" xml:space="preserve">
+    <value>yyyy年M月d日 (ddd)</value>
+  </data>
+  <data name="Recurrence_Daily" xml:space="preserve">
+    <value>毎日</value>
+  </data>
+  <data name="Recurrence_Weekly" xml:space="preserve">
+    <value>毎週</value>
+  </data>
+  <data name="Recurrence_Monthly" xml:space="preserve">
+    <value>毎月</value>
+  </data>
+  <data name="Recurrence_Yearly" xml:space="preserve">
+    <value>毎年</value>
+  </data>
+  <data name="Recurrence_Weekdays" xml:space="preserve">
+    <value>平日</value>
+  </data>
+  <data name="Recurrence_Every_Daily" xml:space="preserve">
+    <value>{0} 日ごと</value>
+  </data>
+  <data name="Recurrence_Every_Weekly" xml:space="preserve">
+    <value>{0} 週間ごと</value>
+  </data>
+  <data name="Recurrence_Every_Monthly" xml:space="preserve">
+    <value>{0} か月ごと</value>
+  </data>
+  <data name="Recurrence_Every_Yearly" xml:space="preserve">
+    <value>{0} 年ごと</value>
+  </data>
+  <data name="Recurrence_DaysFormat" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="DayListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
+  <data name="RecurrenceDialog_Title" xml:space="preserve">
+    <value>繰り返しの設定</value>
+  </data>
+  <data name="RecurrenceDialog_Every" xml:space="preserve">
+    <value>間隔</value>
+  </data>
+  <data name="RecurrenceDialog_Unit" xml:space="preserve">
+    <value>単位</value>
+  </data>
+  <data name="RecurrenceUnit_Daily" xml:space="preserve">
+    <value>日</value>
+  </data>
+  <data name="RecurrenceUnit_Weekly" xml:space="preserve">
+    <value>週</value>
+  </data>
+  <data name="RecurrenceUnit_Monthly" xml:space="preserve">
+    <value>か月</value>
+  </data>
+  <data name="RecurrenceUnit_Yearly" xml:space="preserve">
+    <value>年</value>
+  </data>
+  <data name="Dialog_Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
 </root>

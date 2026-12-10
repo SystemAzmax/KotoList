@@ -139,4 +139,153 @@ public class TaskServiceTests
         await service.SetMyDayAsync(item.Id, false, TestContext.Current.CancellationToken);
         item.MyDayDate.ShouldBeNull();
     }
+
+    [Fact]
+    public async Task RenameTask_前後の空白を除く_空なら例外()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        var saved = await service.RenameTaskAsync(item.Id, "  牛乳を買う  ", TestContext.Current.CancellationToken);
+
+        saved.Title.ShouldBe("牛乳を買う");
+        await items.Received(1).UpsertAsync(item, Arg.Any<CancellationToken>());
+        await Should.ThrowAsync<ArgumentException>(() => service.RenameTaskAsync(item.Id, "  ", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task SetNote_空白だけならメモなしにする()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V", Note = "前のメモ" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.SetNoteAsync(item.Id, "1 行目\n2 行目", TestContext.Current.CancellationToken);
+        item.Note.ShouldBe("1 行目\n2 行目");
+
+        await service.SetNoteAsync(item.Id, " \n ", TestContext.Current.CancellationToken);
+        item.Note.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task SetDueDate_期限を外すと繰り返しも外す()
+    {
+        var item = new TaskItem
+        {
+            Title = "A",
+            SortKey = "V",
+            DueDate = new DateOnly(2026, 12, 10),
+            Recurrence = new RecurrenceRule(RecurrenceFrequency.Daily),
+        };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.SetDueDateAsync(item.Id, new DateOnly(2026, 12, 24), TestContext.Current.CancellationToken);
+        item.DueDate.ShouldBe(new DateOnly(2026, 12, 24));
+        item.Recurrence.ShouldNotBeNull();
+
+        await service.SetDueDateAsync(item.Id, null, TestContext.Current.CancellationToken);
+        item.DueDate.ShouldBeNull();
+        item.Recurrence.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task SetReminder_UTCで保存して予約し_外すと取り消す()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        var at = new DateTimeOffset(2026, 12, 11, 9, 0, 0, TimeSpan.FromHours(9));
+
+        await service.SetReminderAsync(item.Id, at, TestContext.Current.CancellationToken);
+
+        item.ReminderAt.ShouldBe(at);
+        item.ReminderAt!.Value.Offset.ShouldBe(TimeSpan.Zero);
+        await reminders.Received(1).ScheduleAsync(item);
+
+        await service.SetReminderAsync(item.Id, null, TestContext.Current.CancellationToken);
+
+        item.ReminderAt.ShouldBeNull();
+        await reminders.Received(1).CancelAsync(item.Id);
+    }
+
+    [Fact]
+    public async Task SetReminder_過去の日時なら予約しない()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.SetReminderAsync(item.Id, clock.UtcNow.AddMinutes(-1), TestContext.Current.CancellationToken);
+
+        await reminders.DidNotReceive().ScheduleAsync(Arg.Any<TaskItem>());
+        await reminders.Received(1).CancelAsync(item.Id);
+    }
+
+    [Fact]
+    public async Task SetRecurrence_期限が無ければ今日を期限にする()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.SetRecurrenceAsync(item.Id, new RecurrenceRule(RecurrenceFrequency.Weekly, 0), TestContext.Current.CancellationToken);
+
+        item.DueDate.ShouldBe(clock.Today);
+        item.Recurrence.ShouldBe(new RecurrenceRule(RecurrenceFrequency.Weekly, 1));
+    }
+
+    [Fact]
+    public async Task SetRecurrence_外しても期限は残す()
+    {
+        var item = new TaskItem
+        {
+            Title = "A",
+            SortKey = "V",
+            DueDate = new DateOnly(2026, 12, 24),
+            Recurrence = new RecurrenceRule(RecurrenceFrequency.Monthly),
+        };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.SetRecurrenceAsync(item.Id, null, TestContext.Current.CancellationToken);
+
+        item.Recurrence.ShouldBeNull();
+        item.DueDate.ShouldBe(new DateOnly(2026, 12, 24));
+    }
+
+    [Fact]
+    public async Task RenameStep_前後の空白を除く()
+    {
+        var step = new TaskStep { Title = "A", SortKey = "V" };
+        steps.GetAsync(step.Id, Arg.Any<CancellationToken>()).Returns(step);
+
+        var saved = await service.RenameStepAsync(step.Id, "  分別する ", TestContext.Current.CancellationToken);
+
+        saved.Title.ShouldBe("分別する");
+        await steps.Received(1).UpsertAsync(step, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 変更の操作は同時に呼んでも1つずつ順に実行する()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V" };
+        var firstUpsert = new TaskCompletionSource();
+        var running = 0;
+        var maxRunning = 0;
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            maxRunning = Math.Max(maxRunning, Interlocked.Increment(ref running));
+            return item;
+        });
+        items.UpsertAsync(item, Arg.Any<CancellationToken>()).Returns(
+            async _ =>
+            {
+                await firstUpsert.Task;
+                Interlocked.Decrement(ref running);
+            });
+
+        var setNote = service.SetNoteAsync(item.Id, "メモ", TestContext.Current.CancellationToken);
+        var setDue = service.SetDueDateAsync(item.Id, clock.Today, TestContext.Current.CancellationToken);
+        firstUpsert.SetResult();
+        await Task.WhenAll(setNote, setDue);
+
+        maxRunning.ShouldBe(1);
+        item.Note.ShouldBe("メモ");
+        item.DueDate.ShouldBe(clock.Today);
+    }
 }

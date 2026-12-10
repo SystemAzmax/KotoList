@@ -125,4 +125,157 @@
   <data name="Dialog_Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="DetailTitleBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Task name</value>
+  </data>
+  <data name="NewStepBox.PlaceholderText" xml:space="preserve">
+    <value>Add step</value>
+  </data>
+  <data name="DeleteStepButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Delete step</value>
+  </data>
+  <data name="DeleteStepButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Delete step</value>
+  </data>
+  <data name="DueTodayButton.Content" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="DueTomorrowButton.Content" xml:space="preserve">
+    <value>Tomorrow</value>
+  </data>
+  <data name="DueNextWeekButton.Content" xml:space="preserve">
+    <value>Next week</value>
+  </data>
+  <data name="RemoveDueDateButton.Content" xml:space="preserve">
+    <value>Remove due date</value>
+  </data>
+  <data name="ReminderDatePicker.Header" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="ReminderTimePicker.Header" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="SetReminderButton.Content" xml:space="preserve">
+    <value>Set</value>
+  </data>
+  <data name="RemoveReminderButton.Content" xml:space="preserve">
+    <value>Remove reminder</value>
+  </data>
+  <data name="RepeatDailyItem.Text" xml:space="preserve">
+    <value>Daily</value>
+  </data>
+  <data name="RepeatWeekdaysItem.Text" xml:space="preserve">
+    <value>Weekdays</value>
+  </data>
+  <data name="RepeatWeeklyItem.Text" xml:space="preserve">
+    <value>Weekly</value>
+  </data>
+  <data name="RepeatMonthlyItem.Text" xml:space="preserve">
+    <value>Monthly</value>
+  </data>
+  <data name="RepeatYearlyItem.Text" xml:space="preserve">
+    <value>Yearly</value>
+  </data>
+  <data name="RepeatCustomItem.Text" xml:space="preserve">
+    <value>Custom...</value>
+  </data>
+  <data name="RepeatNeverItem.Text" xml:space="preserve">
+    <value>Never repeat</value>
+  </data>
+  <data name="NoteBox.PlaceholderText" xml:space="preserve">
+    <value>Add note</value>
+  </data>
+  <data name="NoteBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="DueDate_Add" xml:space="preserve">
+    <value>Add due date</value>
+  </data>
+  <data name="DueDate_Format" xml:space="preserve">
+    <value>Due {0}</value>
+  </data>
+  <data name="Reminder_Add" xml:space="preserve">
+    <value>Remind me</value>
+  </data>
+  <data name="Reminder_Format" xml:space="preserve">
+    <value>Remind me at {1}, {0}</value>
+  </data>
+  <data name="Repeat_Add" xml:space="preserve">
+    <value>Repeat</value>
+  </data>
+  <data name="Repeat_Format" xml:space="preserve">
+    <value>Repeat: {0}</value>
+  </data>
+  <data name="Date_Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Date_Tomorrow" xml:space="preserve">
+    <value>Tomorrow</value>
+  </data>
+  <data name="Date_Yesterday" xml:space="preserve">
+    <value>Yesterday</value>
+  </data>
+  <data name="DateFormat_Short" xml:space="preserve">
+    <value>ddd, MMM d</value>
+  </data>
+  <data name="DateFormat_Long" xml:space="preserve">
+    <value>ddd, MMM d, yyyy</value>
+  </data>
+  <data name="Recurrence_Daily" xml:space="preserve">
+    <value>Daily</value>
+  </data>
+  <data name="Recurrence_Weekly" xml:space="preserve">
+    <value>Weekly</value>
+  </data>
+  <data name="Recurrence_Monthly" xml:space="preserve">
+    <value>Monthly</value>
+  </data>
+  <data name="Recurrence_Yearly" xml:space="preserve">
+    <value>Yearly</value>
+  </data>
+  <data name="Recurrence_Weekdays" xml:space="preserve">
+    <value>Weekdays</value>
+  </data>
+  <data name="Recurrence_Every_Daily" xml:space="preserve">
+    <value>Every {0} days</value>
+  </data>
+  <data name="Recurrence_Every_Weekly" xml:space="preserve">
+    <value>Every {0} weeks</value>
+  </data>
+  <data name="Recurrence_Every_Monthly" xml:space="preserve">
+    <value>Every {0} months</value>
+  </data>
+  <data name="Recurrence_Every_Yearly" xml:space="preserve">
+    <value>Every {0} years</value>
+  </data>
+  <data name="Recurrence_DaysFormat" xml:space="preserve">
+    <value>{0} on {1}</value>
+  </data>
+  <data name="DayListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="RecurrenceDialog_Title" xml:space="preserve">
+    <value>Custom repeat</value>
+  </data>
+  <data name="RecurrenceDialog_Every" xml:space="preserve">
+    <value>Repeat every</value>
+  </data>
+  <data name="RecurrenceDialog_Unit" xml:space="preserve">
+    <value>Unit</value>
+  </data>
+  <data name="RecurrenceUnit_Daily" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="RecurrenceUnit_Weekly" xml:space="preserve">
+    <value>Weeks</value>
+  </data>
+  <data name="RecurrenceUnit_Monthly" xml:space="preserve">
+    <value>Months</value>
+  </data>
+  <data name="RecurrenceUnit_Yearly" xml:space="preserve">
+    <value>Years</value>
+  </data>
+  <data name="Dialog_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
 </root>

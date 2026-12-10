@@ -11,17 +11,13 @@ public sealed partial class TaskItemViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(model);
         Model = model;
         Title = model.Title;
-        IsCompleted = model.IsCompleted;
-        IsImportant = model.IsImportant;
-        IsInMyDay = model.MyDayDate == today;
+        Update(model, today);
     }
 
     /// <summary>元のタスク。</summary>
-    public TaskItem Model { get; }
+    public TaskItem Model { get; private set; }
 
     public Guid Id => Model.Id;
-
-    public DateOnly? DueDate => Model.DueDate;
 
     [ObservableProperty]
     public partial string Title { get; set; }
@@ -34,4 +30,24 @@ public sealed partial class TaskItemViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsInMyDay { get; set; }
+
+    [ObservableProperty]
+    public partial DateOnly? DueDate { get; set; }
+
+    /// <summary>保存し直したタスクで、表示を更新する（詳細ペインで変更したとき）。</summary>
+    public void Update(TaskItem model, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        if (model.Id != Model.Id)
+        {
+            throw new ArgumentException("別のタスクでは更新できません。", nameof(model));
+        }
+
+        Model = model;
+        Title = model.Title;
+        IsCompleted = model.IsCompleted;
+        IsImportant = model.IsImportant;
+        IsInMyDay = model.MyDayDate == today;
+        DueDate = model.DueDate;
+    }
 }

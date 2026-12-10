@@ -37,6 +37,42 @@
                 </Button>
             </Grid>
         </DataTemplate>
+
+        <!-- 詳細ペインの 1 ステップ（完了チェック、タイトル、削除） -->
+        <DataTemplate x:Key="TaskStepTemplate" x:DataType="vm:TaskStepViewModel">
+            <Grid ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox
+                    MinWidth="0"
+                    AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                    Click="StepCheckBox_Click"
+                    IsChecked="{x:Bind IsCompleted, Mode=OneWay}" />
+                <TextBox
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    KeyDown="StepTitleBox_KeyDown"
+                    LostFocus="StepTitleBox_LostFocus"
+                    Opacity="{x:Bind local:ShellPage.CompletedOpacity(IsCompleted), Mode=OneWay}"
+                    Text="{x:Bind Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    TextWrapping="Wrap" />
+                <Button
+                    x:Uid="DeleteStepButton"
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="DeleteStepButton_Click">
+                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                </Button>
+            </Grid>
+        </DataTemplate>
     </Page.Resources>
 
     <Page.KeyboardAccelerators>
@@ -95,7 +131,7 @@
                 PaneBackground="{ThemeResource LayerFillColorDefaultBrush}"
                 PanePlacement="Right">
 
-                <!-- 詳細ペイン（選択時のみ表示）。TODO(M2): ステップ、期限、リマインダー、繰り返し、メモ -->
+                <!-- 詳細ペイン（選択時のみ表示）。ViewModel.Detail（TaskDetailViewModel）を表示する -->
                 <SplitView.Pane>
                     <Grid Padding="16" RowSpacing="12">
                         <Grid.RowDefinitions>
@@ -104,18 +140,44 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid ColumnSpacing="8">
+                        <!-- 完了、タイトル、重要、閉じる -->
+                        <Grid ColumnSpacing="4">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock
-                                Style="{StaticResource SubtitleTextBlockStyle}"
-                                Text="{x:Bind ViewModel.SelectedTask.Title, Mode=OneWay, FallbackValue=''}"
+                            <CheckBox
+                                Margin="0,4,0,0"
+                                MinWidth="0"
+                                VerticalAlignment="Top"
+                                AutomationProperties.Name="{x:Bind ViewModel.Detail.Title, Mode=OneWay, FallbackValue=''}"
+                                Click="DetailCompleteCheckBox_Click"
+                                IsChecked="{x:Bind ViewModel.Detail.IsCompleted, Mode=OneWay, FallbackValue=False}" />
+                            <TextBox
+                                x:Name="DetailTitleBox"
+                                x:Uid="DetailTitleBox"
+                                Grid.Column="1"
+                                FontSize="20"
+                                FontWeight="SemiBold"
+                                KeyDown="DetailTitleBox_KeyDown"
+                                LostFocus="DetailTitleBox_LostFocus"
+                                Text="{x:Bind ViewModel.Detail.Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}"
                                 TextWrapping="Wrap" />
                             <Button
+                                Grid.Column="2"
+                                VerticalAlignment="Top"
+                                AutomationProperties.Name="{x:Bind local:ShellPage.ImportantLabel(ViewModel.Detail.IsImportant), Mode=OneWay, FallbackValue=''}"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="DetailImportantButton_Click"
+                                ToolTipService.ToolTip="{x:Bind local:ShellPage.ImportantLabel(ViewModel.Detail.IsImportant), Mode=OneWay, FallbackValue=''}">
+                                <FontIcon FontSize="16" Glyph="{x:Bind local:ShellPage.StarGlyph(ViewModel.Detail.IsImportant), Mode=OneWay, FallbackValue=''}" />
+                            </Button>
+                            <Button
                                 x:Uid="CloseDetailButton"
-                                Grid.Column="1"
+                                Grid.Column="3"
                                 VerticalAlignment="Top"
                                 Background="Transparent"
                                 BorderThickness="0"
@@ -124,17 +186,125 @@
                             </Button>
                         </Grid>
 
-                        <StackPanel Grid.Row="1" Spacing="8">
-                            <Button
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left"
-                                Click="MyDayButton_Click">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon FontSize="16" Glyph="&#xE706;" />
-                                    <TextBlock Text="{x:Bind local:ShellPage.MyDayLabel(ViewModel.SelectedTask.IsInMyDay), Mode=OneWay, FallbackValue=''}" />
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
+                        <ScrollViewer Grid.Row="1" Padding="0,0,12,0">
+                            <StackPanel Spacing="8">
+                                <!-- ステップ -->
+                                <ItemsControl ItemTemplate="{StaticResource TaskStepTemplate}" ItemsSource="{x:Bind ViewModel.Detail.Steps, Mode=OneWay}" />
+                                <TextBox
+                                    x:Name="NewStepBox"
+                                    x:Uid="NewStepBox"
+                                    KeyDown="NewStepBox_KeyDown"
+                                    Text="{x:Bind ViewModel.Detail.NewStepTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}" />
+
+                                <!-- 今日の予定 -->
+                                <Button
+                                    Margin="0,8,0,0"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Click="MyDayButton_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="16" Glyph="&#xE706;" />
+                                        <TextBlock Text="{x:Bind local:ShellPage.MyDayLabel(ViewModel.Detail.IsInMyDay), Mode=OneWay, FallbackValue=''}" />
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- 期限 -->
+                                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="16" Glyph="&#xE787;" />
+                                        <TextBlock Text="{x:Bind local:ShellPage.DueDateText(ViewModel.Detail.DueDate), Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <Flyout x:Name="DueDateFlyout" Opening="DueDateFlyout_Opening">
+                                            <StackPanel Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <Button x:Uid="DueTodayButton" Click="DueTodayButton_Click" />
+                                                    <Button x:Uid="DueTomorrowButton" Click="DueTomorrowButton_Click" />
+                                                    <Button x:Uid="DueNextWeekButton" Click="DueNextWeekButton_Click" />
+                                                </StackPanel>
+                                                <CalendarView
+                                                    x:Name="DueCalendar"
+                                                    SelectedDatesChanged="DueCalendar_SelectedDatesChanged"
+                                                    SelectionMode="Single" />
+                                                <Button
+                                                    x:Uid="RemoveDueDateButton"
+                                                    HorizontalAlignment="Stretch"
+                                                    Click="RemoveDueDateButton_Click" />
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+
+                                <!-- リマインダー -->
+                                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="16" Glyph="&#xEA8F;" />
+                                        <TextBlock Text="{x:Bind local:ShellPage.ReminderText(ViewModel.Detail.ReminderAt), Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <Flyout x:Name="ReminderFlyout" Opening="ReminderFlyout_Opening">
+                                            <StackPanel MinWidth="260" Spacing="8">
+                                                <CalendarDatePicker
+                                                    x:Name="ReminderDatePicker"
+                                                    x:Uid="ReminderDatePicker"
+                                                    HorizontalAlignment="Stretch" />
+                                                <TimePicker
+                                                    x:Name="ReminderTimePicker"
+                                                    x:Uid="ReminderTimePicker"
+                                                    HorizontalAlignment="Stretch"
+                                                    MinuteIncrement="5" />
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Button
+                                                        x:Uid="SetReminderButton"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SetReminderButton_Click"
+                                                        Style="{StaticResource AccentButtonStyle}" />
+                                                    <Button
+                                                        x:Uid="RemoveReminderButton"
+                                                        Grid.Column="1"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="RemoveReminderButton_Click" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+
+                                <!-- 繰り返し -->
+                                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="16" Glyph="&#xE8EE;" />
+                                        <TextBlock Text="{x:Bind local:ShellPage.RecurrenceText(ViewModel.Detail.Recurrence), Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem x:Uid="RepeatDailyItem" Click="RepeatPresetItem_Click" Tag="Daily" />
+                                            <MenuFlyoutItem x:Uid="RepeatWeekdaysItem" Click="RepeatPresetItem_Click" Tag="Weekdays" />
+                                            <MenuFlyoutItem x:Uid="RepeatWeeklyItem" Click="RepeatPresetItem_Click" Tag="Weekly" />
+                                            <MenuFlyoutItem x:Uid="RepeatMonthlyItem" Click="RepeatPresetItem_Click" Tag="Monthly" />
+                                            <MenuFlyoutItem x:Uid="RepeatYearlyItem" Click="RepeatPresetItem_Click" Tag="Yearly" />
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem x:Uid="RepeatCustomItem" Click="RepeatCustomItem_Click" />
+                                            <MenuFlyoutItem x:Uid="RepeatNeverItem" Click="RepeatNeverItem_Click" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+
+                                <!-- メモ -->
+                                <TextBox
+                                    x:Uid="NoteBox"
+                                    MinHeight="120"
+                                    Margin="0,8,0,0"
+                                    AcceptsReturn="True"
+                                    LostFocus="NoteBox_LostFocus"
+                                    Text="{x:Bind ViewModel.Detail.Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </ScrollViewer>
 
                         <Button
                             x:Uid="DeleteTaskButton"

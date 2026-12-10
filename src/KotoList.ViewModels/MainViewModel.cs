@@ -13,6 +13,7 @@ namespace KotoList.ViewModels;
 public sealed partial class MainViewModel(
     ITaskListRepository lists,
     ITaskItemRepository items,
+    ITaskStepRepository steps,
     TaskService taskService,
     IClock clock) : ObservableObject
 {
@@ -48,6 +49,10 @@ public sealed partial class MainViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
     public partial TaskItemViewModel? SelectedTask { get; set; }
+
+    /// <summary>詳細ペインの内容。<see cref="SelectedTask"/> に合わせて作る。</summary>
+    [ObservableProperty]
+    public partial TaskDetailViewModel? Detail { get; private set; }
 
     /// <summary>タスク追加欄の入力。</summary>
     [ObservableProperty]
@@ -107,6 +112,28 @@ public sealed partial class MainViewModel(
         SearchKeyword = null;
         SelectedTask = null;
         ReloadTasksCommand.Execute(null);
+    }
+
+    partial void OnSelectedTaskChanged(TaskItemViewModel? value)
+    {
+        var previous = Detail;
+
+        // 一覧を読み込み直して同じタスクの項目が新しくなっただけなら、詳細ペインはそのまま使う
+        if (value is not null && previous?.TaskId == value.Id)
+        {
+            previous.Attach(value);
+            return;
+        }
+
+        Detail = value is null ? null : new TaskDetailViewModel(value, taskService, steps, clock);
+
+        // 前のタスクの、保存していないタイトルとメモを保存する
+        if (previous is { HasUnsavedChanges: true })
+        {
+            previous.SaveChangesCommand.Execute(null);
+        }
+
+        Detail?.LoadStepsCommand.Execute(null);
     }
 
     /// <summary>表示中の一覧（リスト、スマートリスト、検索結果）を読み込み直す。</summary>
