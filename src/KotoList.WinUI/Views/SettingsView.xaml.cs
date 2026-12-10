@@ -65,6 +65,16 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
+    // ---- To Do からの取り込み（設計書 9 章） ----
+
+    private async void MsTodoImportButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.MainWindow is MainWindow window)
+        {
+            await window.ShowMsTodoImportAsync();
+        }
+    }
+
     // ---- バックアップ（設計書 7.6） ----
 
     private async void ExportButton_Click(object sender, RoutedEventArgs e)

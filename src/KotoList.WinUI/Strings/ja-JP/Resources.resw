@@ -373,4 +373,117 @@
   <data name="Dialog_Replace" xml:space="preserve">
     <value>置き換える</value>
   </data>
+  <data name="MsTodoImportDialog.Title" xml:space="preserve">
+    <value>Microsoft To Do から取り込む</value>
+  </data>
+  <data name="MsTodoReadyText.Text" xml:space="preserve">
+    <value>Microsoft アカウントでサインインして、To Do のリストとタスクを読み込みます。To Do のデータは読み取るだけで、変更しません。</value>
+  </data>
+  <data name="MsTodoLoadingText.Text" xml:space="preserve">
+    <value>To Do から読み込んでいます...</value>
+  </data>
+  <data name="MsTodoChooseText.Text" xml:space="preserve">
+    <value>取り込むリストを選んでください。</value>
+  </data>
+  <data name="MsTodoIncludeCompleted.Content" xml:space="preserve">
+    <value>完了済みのタスクも取り込む</value>
+  </data>
+  <data name="MsTodoSkipDuplicates.Content" xml:space="preserve">
+    <value>取り込まない</value>
+  </data>
+  <data name="MsTodoOverwriteDuplicates.Content" xml:space="preserve">
+    <value>To Do の内容で上書きする</value>
+  </data>
+  <data name="MsTodoCanceledText.Text" xml:space="preserve">
+    <value>取り込みを中止しました。それまでに取り込んだタスクは残っています。</value>
+  </data>
+  <data name="MsTodo_SignInButton" xml:space="preserve">
+    <value>サインインして読み込む</value>
+  </data>
+  <data name="MsTodo_ImportButton" xml:space="preserve">
+    <value>取り込む</value>
+  </data>
+  <data name="MsTodo_RetryButton" xml:space="preserve">
+    <value>もう一度試す</value>
+  </data>
+  <data name="MsTodo_StopButton" xml:space="preserve">
+    <value>中止</value>
+  </data>
+  <data name="MsTodo_ListFormat" xml:space="preserve">
+    <value>{0}（{1} 件）</value>
+    <comment>{0} はリスト名、{1} はタスク数</comment>
+  </data>
+  <data name="MsTodo_DefaultListFormat" xml:space="preserve">
+    <value>{0}（{1} 件。既定のリストに入れます）</value>
+    <comment>To Do の既定のリスト。{0} はリスト名、{1} はタスク数</comment>
+  </data>
+  <data name="MsTodo_AlreadyImportedFormat" xml:space="preserve">
+    <value>このうち {0} 件は、前に取り込んだタスクです。</value>
+  </data>
+  <data name="MsTodo_SummaryFormat" xml:space="preserve">
+    <value>{0} 件のタスクを取り込みます。</value>
+  </data>
+  <data name="MsTodo_ImportingFormat" xml:space="preserve">
+    <value>「{0}」を取り込んでいます（{1} / {2} 件）</value>
+    <comment>{0} はリスト名</comment>
+  </data>
+  <data name="MsTodo_ImportingNoList" xml:space="preserve">
+    <value>取り込んでいます（{0} / {1} 件）</value>
+  </data>
+  <data name="MsTodo_CompletedFormat" xml:space="preserve">
+    <value>タスクを {0} 件取り込みました（新しいリスト {1} 件）。</value>
+  </data>
+  <data name="MsTodo_SkippedFormat" xml:space="preserve">
+    <value>前に取り込んだ {0} 件は取り込みませんでした。</value>
+  </data>
+  <data name="MsTodo_WarningsHeader" xml:space="preserve">
+    <value>そのままでは取り込めなかった項目があります:</value>
+  </data>
+  <data name="MsTodo_Warning_UnsupportedRecurrence" xml:space="preserve">
+    <value>{0}: この繰り返しには対応していないため、繰り返しなしにしました</value>
+    <comment>{0} はタスク名</comment>
+  </data>
+  <data name="MsTodo_Warning_InvalidDateTime" xml:space="preserve">
+    <value>{0}: 日付を読み取れなかったため、空にしました</value>
+    <comment>{0} はタスク名</comment>
+  </data>
+  <data name="MsTodo_Error_NotConfigured" xml:space="preserve">
+    <value>To Do からの取り込みの準備ができていません（アプリの設定が足りません）。</value>
+  </data>
+  <data name="MsTodo_Error_SignInCanceled" xml:space="preserve">
+    <value>サインインが取り消されました。</value>
+  </data>
+  <data name="MsTodo_Error_SignInFailed" xml:space="preserve">
+    <value>サインインできませんでした。</value>
+  </data>
+  <data name="MsTodo_Error_ConnectionFailed" xml:space="preserve">
+    <value>To Do に接続できませんでした。インターネットの接続を確かめてください。</value>
+  </data>
+  <data name="MsTodo_Error_ServiceError" xml:space="preserve">
+    <value>To Do からデータを読み込めませんでした。しばらくしてから、もう一度お試しください。</value>
+  </data>
+  <data name="MsTodo_Error_Unexpected" xml:space="preserve">
+    <value>取り込みの途中で問題が起きました。</value>
+  </data>
+  <data name="Dialog_Close" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+  <data name="SettingsMsTodoHeader.Text" xml:space="preserve">
+    <value>Microsoft To Do から取り込む</value>
+  </data>
+  <data name="SettingsMsTodoDescription.Text" xml:space="preserve">
+    <value>To Do のリストとタスクを、ことリストに取り込みます。何度でも取り込めます。</value>
+  </data>
+  <data name="MsTodoImportButton.Content" xml:space="preserve">
+    <value>取り込む...</value>
+  </data>
+  <data name="ImportSuggestionBar.Title" xml:space="preserve">
+    <value>Microsoft To Do を使っていましたか？</value>
+  </data>
+  <data name="ImportSuggestionBar.Message" xml:space="preserve">
+    <value>リストとタスクをまとめて取り込めます。</value>
+  </data>
+  <data name="ImportSuggestionButton.Content" xml:space="preserve">
+    <value>取り込む</value>
+  </data>
 </root>

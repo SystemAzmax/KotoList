@@ -35,6 +35,9 @@ public sealed partial class MainWindow : Window
     /// <summary>詳細ペインを閉じる。保存していないタイトルとメモは、保存し終わるまで待つ。</summary>
     public Task CloseDetailAsync() => Shell.ViewModel.CloseDetailAsync();
 
+    /// <summary>To Do からの取り込みのダイアログを出す。</summary>
+    public Task ShowMsTodoImportAsync() => Shell.ShowMsTodoImportAsync();
+
     /// <summary>データを置き換えた（インポートした）あとに、リストと一覧を読み込み直す。</summary>
     public Task ReloadAllAsync() => Shell.ReloadAllAsync();
 

@@ -373,4 +373,117 @@
   <data name="Dialog_Replace" xml:space="preserve">
     <value>Replace</value>
   </data>
+  <data name="MsTodoImportDialog.Title" xml:space="preserve">
+    <value>Import from Microsoft To Do</value>
+  </data>
+  <data name="MsTodoReadyText.Text" xml:space="preserve">
+    <value>Sign in with your Microsoft account to load your lists and tasks from To Do. KotoList only reads your To Do data and never changes it.</value>
+  </data>
+  <data name="MsTodoLoadingText.Text" xml:space="preserve">
+    <value>Loading from To Do...</value>
+  </data>
+  <data name="MsTodoChooseText.Text" xml:space="preserve">
+    <value>Choose the lists to import.</value>
+  </data>
+  <data name="MsTodoIncludeCompleted.Content" xml:space="preserve">
+    <value>Include completed tasks</value>
+  </data>
+  <data name="MsTodoSkipDuplicates.Content" xml:space="preserve">
+    <value>Skip them</value>
+  </data>
+  <data name="MsTodoOverwriteDuplicates.Content" xml:space="preserve">
+    <value>Update them with the To Do content</value>
+  </data>
+  <data name="MsTodoCanceledText.Text" xml:space="preserve">
+    <value>Import stopped. Tasks imported before you stopped are kept.</value>
+  </data>
+  <data name="MsTodo_SignInButton" xml:space="preserve">
+    <value>Sign in and load</value>
+  </data>
+  <data name="MsTodo_ImportButton" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="MsTodo_RetryButton" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="MsTodo_StopButton" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="MsTodo_ListFormat" xml:space="preserve">
+    <value>{0} ({1})</value>
+    <comment>{0} is the list name, {1} is the number of tasks</comment>
+  </data>
+  <data name="MsTodo_DefaultListFormat" xml:space="preserve">
+    <value>{0} ({1}, goes into your default list)</value>
+    <comment>The To Do default list. {0} is the list name, {1} is the number of tasks</comment>
+  </data>
+  <data name="MsTodo_AlreadyImportedFormat" xml:space="preserve">
+    <value>{0} of these tasks were imported before.</value>
+  </data>
+  <data name="MsTodo_SummaryFormat" xml:space="preserve">
+    <value>{0} tasks will be imported.</value>
+  </data>
+  <data name="MsTodo_ImportingFormat" xml:space="preserve">
+    <value>Importing "{0}" ({1} of {2})</value>
+    <comment>{0} is the list name</comment>
+  </data>
+  <data name="MsTodo_ImportingNoList" xml:space="preserve">
+    <value>Importing ({0} of {1})</value>
+  </data>
+  <data name="MsTodo_CompletedFormat" xml:space="preserve">
+    <value>Imported {0} tasks ({1} new lists).</value>
+  </data>
+  <data name="MsTodo_SkippedFormat" xml:space="preserve">
+    <value>Skipped {0} tasks that were imported before.</value>
+  </data>
+  <data name="MsTodo_WarningsHeader" xml:space="preserve">
+    <value>Some items couldn't be imported as they were:</value>
+  </data>
+  <data name="MsTodo_Warning_UnsupportedRecurrence" xml:space="preserve">
+    <value>{0}: This repeat pattern isn't supported, so the task won't repeat</value>
+    <comment>{0} is the task name</comment>
+  </data>
+  <data name="MsTodo_Warning_InvalidDateTime" xml:space="preserve">
+    <value>{0}: A date couldn't be read, so it was left empty</value>
+    <comment>{0} is the task name</comment>
+  </data>
+  <data name="MsTodo_Error_NotConfigured" xml:space="preserve">
+    <value>Importing from To Do isn't set up yet (a setting is missing in the app).</value>
+  </data>
+  <data name="MsTodo_Error_SignInCanceled" xml:space="preserve">
+    <value>Sign-in was canceled.</value>
+  </data>
+  <data name="MsTodo_Error_SignInFailed" xml:space="preserve">
+    <value>Couldn't sign in.</value>
+  </data>
+  <data name="MsTodo_Error_ConnectionFailed" xml:space="preserve">
+    <value>Couldn't connect to To Do. Check your internet connection.</value>
+  </data>
+  <data name="MsTodo_Error_ServiceError" xml:space="preserve">
+    <value>Couldn't load data from To Do. Try again later.</value>
+  </data>
+  <data name="MsTodo_Error_Unexpected" xml:space="preserve">
+    <value>Something went wrong while importing.</value>
+  </data>
+  <data name="Dialog_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="SettingsMsTodoHeader.Text" xml:space="preserve">
+    <value>Import from Microsoft To Do</value>
+  </data>
+  <data name="SettingsMsTodoDescription.Text" xml:space="preserve">
+    <value>Bring your lists and tasks from To Do into KotoList. You can import as many times as you like.</value>
+  </data>
+  <data name="MsTodoImportButton.Content" xml:space="preserve">
+    <value>Import...</value>
+  </data>
+  <data name="ImportSuggestionBar.Title" xml:space="preserve">
+    <value>Coming from Microsoft To Do?</value>
+  </data>
+  <data name="ImportSuggestionBar.Message" xml:space="preserve">
+    <value>You can bring over all your lists and tasks at once.</value>
+  </data>
+  <data name="ImportSuggestionButton.Content" xml:space="preserve">
+    <value>Import</value>
+  </data>
 </root>

@@ -58,6 +58,8 @@ public class BackupServiceTests
         task.Source.ShouldBe(TaskSources.MicrosoftToDo);
         task.SourceId.ShouldBe("abc");
 
+        read.Snapshot.Lists[1].Source.ShouldBe(TaskSources.MicrosoftToDo);
+        read.Snapshot.Lists[1].SourceId.ShouldBe("list-1");
         read.Snapshot.Tasks[1].IsCompleted.ShouldBeTrue();
         read.Snapshot.Tasks[1].CompletedAt.ShouldBe(snapshot.Tasks[1].CompletedAt);
         read.Snapshot.Steps.Single().Title.ShouldBe("店を決める");
@@ -126,7 +128,7 @@ public class BackupServiceTests
     private BackupSnapshot CreateSnapshot()
     {
         var defaultList = new TaskList { Name = "タスク", SortKey = "V", IsDefault = true, CreatedAt = clock.UtcNow.AddDays(-30) };
-        var work = new TaskList { Name = "仕事", SortKey = "W", Emoji = "💼" };
+        var work = new TaskList { Name = "仕事", SortKey = "W", Emoji = "💼", Source = TaskSources.MicrosoftToDo, SourceId = "list-1" };
         var milk = new TaskItem
         {
             ListId = defaultList.Id,

@@ -198,6 +198,7 @@ public partial class App : Application
         // ViewModel
         services.AddTransient<MainViewModel>();
         services.AddTransient<SettingsViewModel>();
+        services.AddTransient<MsTodoImportViewModel>();
 
         return builder.Build();
     }

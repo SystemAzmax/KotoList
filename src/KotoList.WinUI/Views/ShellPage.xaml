@@ -328,10 +328,24 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <TextBlock
-                            Style="{StaticResource TitleTextBlockStyle}"
-                            Text="{x:Bind local:ShellPage.GetHeader(ViewModel.SelectedNavItem, ViewModel.SearchKeyword), Mode=OneWay}"
-                            TextTrimming="CharacterEllipsis" />
+                        <StackPanel Spacing="12">
+                            <TextBlock
+                                Style="{StaticResource TitleTextBlockStyle}"
+                                Text="{x:Bind local:ShellPage.GetHeader(ViewModel.SelectedNavItem, ViewModel.SearchKeyword), Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis" />
+
+                            <!-- 「To Do から取り込む」への案内（設計書 8 章：初回起動時の導線）。閉じるか取り込むまで出す -->
+                            <InfoBar
+                                x:Name="ImportSuggestionBar"
+                                x:Uid="ImportSuggestionBar"
+                                CloseButtonClick="ImportSuggestionBar_CloseButtonClick"
+                                IsOpen="False"
+                                Severity="Informational">
+                                <InfoBar.ActionButton>
+                                    <Button x:Uid="ImportSuggestionButton" Click="ImportSuggestionButton_Click" />
+                                </InfoBar.ActionButton>
+                            </InfoBar>
+                        </StackPanel>
 
                         <ListView
                             x:Name="ActiveList"

@@ -44,6 +44,12 @@ public interface IAppSettings
 
     /// <summary>タスクを完了したときに効果音を鳴らすか。</summary>
     bool PlayCompletionSound { get; set; }
+
+    /// <summary>
+    /// 「To Do から取り込む」への案内を出すか（設計書 8 章：初回起動時の導線）。
+    /// 案内を閉じたときと、取り込んだときに false にする。
+    /// </summary>
+    bool ShowImportSuggestion { get; set; }
 }
 
 /// <summary>効果音。実装は WinUI 側。</summary>

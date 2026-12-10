@@ -30,4 +30,11 @@ public sealed class LocalAppSettings : IAppSettings
         get => values[nameof(PlayCompletionSound)] as bool? ?? true;
         set => values[nameof(PlayCompletionSound)] = value;
     }
+
+    /// <summary>既定では出す（初めて起動したとき）。</summary>
+    public bool ShowImportSuggestion
+    {
+        get => values[nameof(ShowImportSuggestion)] as bool? ?? true;
+        set => values[nameof(ShowImportSuggestion)] = value;
+    }
 }

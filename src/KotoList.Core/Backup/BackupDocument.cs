@@ -40,6 +40,10 @@ internal sealed class BackupListRecord
 
     public bool IsDefault { get; set; }
 
+    public string? Source { get; set; }
+
+    public string? SourceId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 

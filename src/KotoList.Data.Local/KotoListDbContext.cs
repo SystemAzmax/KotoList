@@ -49,6 +49,7 @@ public sealed class KotoListDbContext(DbContextOptions<KotoListDbContext> option
             b.Property(x => x.Name).IsRequired();
             b.Property(x => x.SortKey).IsRequired();
             b.HasIndex(x => x.SortKey);
+            b.HasIndex(x => new { x.Source, x.SourceId });
             b.HasQueryFilter(x => !x.IsDeleted);
         });
 

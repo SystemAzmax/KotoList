@@ -37,6 +37,8 @@ public sealed class BackupService(IBackupRepository store, IReminderScheduler re
                 Color = l.Color,
                 SortKey = l.SortKey,
                 IsDefault = l.IsDefault,
+                Source = l.Source,
+                SourceId = l.SourceId,
                 CreatedAt = l.CreatedAt,
             }).ToList(),
             Tasks = snapshot.Tasks.Select(t => new BackupTaskRecord
@@ -138,6 +140,8 @@ public sealed class BackupService(IBackupRepository store, IReminderScheduler re
 
                 // 既定のリストは 1 つだけにする
                 IsDefault = l.IsDefault && !hasDefault,
+                Source = l.Source,
+                SourceId = l.SourceId,
                 CreatedAt = l.CreatedAt,
             });
             hasDefault |= l.IsDefault;

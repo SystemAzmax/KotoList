@@ -1,4 +1,5 @@
 using KotoList.Core.Abstractions;
+using KotoList.Core.Import;
 using KotoList.Data.Local.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,7 @@ public static class LocalDataServiceCollectionExtensions
         services.AddSingleton<ITaskItemRepository, TaskItemRepository>();
         services.AddSingleton<ITaskStepRepository, TaskStepRepository>();
         services.AddSingleton<IBackupRepository, BackupRepository>();
+        services.AddSingleton<IImportRepository, ImportRepository>();
         services.AddSingleton<LocalDatabaseInitializer>();
         return services;
     }

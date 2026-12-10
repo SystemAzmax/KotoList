@@ -44,6 +44,9 @@ public static partial class MsTodoMapper
             SortKey = sortKey,
             Source = TaskSources.MicrosoftToDo,
             SourceId = source.Id,
+
+            // 作成日時は To Do の値を引き継ぐ（無ければ保存したときの日時になる）
+            CreatedAt = source.CreatedDateTime?.ToUniversalTime() ?? default,
         };
 
         if (source.Recurrence is not null)
@@ -71,6 +74,7 @@ public static partial class MsTodoMapper
             Title = source.DisplayName ?? "",
             IsCompleted = source.IsChecked == true,
             SortKey = sortKey,
+            CreatedAt = source.CreatedDateTime?.ToUniversalTime() ?? default,
         };
     }
 

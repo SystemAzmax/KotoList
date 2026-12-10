@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using KotoList.Core.Abstractions;
 using KotoList.Core.Models;
+using KotoList.Import.MsTodo;
 using KotoList.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -115,7 +116,33 @@ public sealed partial class ShellPage : Page
         Loaded -= ShellPage_Loaded;
         await ViewModel.InitializeAsync(Strings.GetString("DefaultListName"));
         RebuildNavItems();
+        ImportSuggestionBar.IsOpen = IsMsTodoImportEnabled && Settings.ShowImportSuggestion;
     }
+
+    // ---- To Do からの取り込み（設計書 9 章） ----
+
+    /// <summary>To Do からの取り込みを使えるか（To Do の提供終了後に外すための機能フラグ）。</summary>
+    public static bool IsMsTodoImportEnabled => App.Services.GetRequiredService<MsTodoImportSettings>().IsEnabled;
+
+    private static IAppSettings Settings => App.Services.GetRequiredService<IAppSettings>();
+
+    /// <summary>To Do からの取り込みのダイアログを出す。取り込んだら、リストと一覧を読み込み直す。</summary>
+    public async Task ShowMsTodoImportAsync()
+    {
+        var dialog = new MsTodoImportDialog { XamlRoot = XamlRoot };
+        await dialog.ShowAsync();
+
+        if (dialog.ViewModel.HasImported)
+        {
+            Settings.ShowImportSuggestion = false;
+            ImportSuggestionBar.IsOpen = false;
+            await ReloadAllAsync();
+        }
+    }
+
+    private async void ImportSuggestionButton_Click(object sender, RoutedEventArgs e) => await ShowMsTodoImportAsync();
+
+    private void ImportSuggestionBar_CloseButtonClick(InfoBar sender, object args) => Settings.ShowImportSuggestion = false;
 
     /// <summary>ナビゲーションの項目を作り直す（スマートリスト、区切り線、ユーザーのリスト）。</summary>
     private void RebuildNavItems()

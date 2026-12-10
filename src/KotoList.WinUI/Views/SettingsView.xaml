@@ -40,6 +40,16 @@
             <TextBlock x:Uid="SettingsSoundHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <ToggleSwitch x:Uid="CompletionSoundToggle" IsOn="{x:Bind ViewModel.PlayCompletionSound, Mode=TwoWay}" />
 
+            <!-- Microsoft To Do からの取り込み（設計書 9 章）。機能フラグが off なら出さない -->
+            <StackPanel Spacing="8" Visibility="{x:Bind local:ShellPage.IsMsTodoImportEnabled}">
+                <TextBlock x:Uid="SettingsMsTodoHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock
+                    x:Uid="SettingsMsTodoDescription"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
+                <Button x:Uid="MsTodoImportButton" Click="MsTodoImportButton_Click" />
+            </StackPanel>
+
             <!-- バックアップ（設計書 7.6） -->
             <TextBlock x:Uid="SettingsBackupHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <TextBlock

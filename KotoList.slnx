@@ -33,6 +33,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/KotoList.Core.Tests/KotoList.Core.Tests.csproj" />
     <Project Path="tests/KotoList.Data.Local.Tests/KotoList.Data.Local.Tests.csproj" />
+    <Project Path="tests/KotoList.Import.MsTodo.Tests/KotoList.Import.MsTodo.Tests.csproj" />
     <Project Path="tests/KotoList.ViewModels.Tests/KotoList.ViewModels.Tests.csproj" />
   </Folder>
 </Solution>

@@ -18,6 +18,9 @@ public sealed class MsTodoImportSettings
     /// <summary>サインイン画面の親にするウィンドウのハンドルを返す（WAM で必要）。</summary>
     public Func<nint>? ParentWindowProvider { get; set; }
 
+    /// <summary>期限の日付を求めるタイムゾーン。</summary>
+    public TimeZoneInfo TimeZone { get; set; } = TimeZoneInfo.Local;
+
     /// <summary>To Do の取り込みを使えるか（To Do の提供終了後にメニューから外すための機能フラグ。設計書 9.3）。</summary>
     public bool IsEnabled { get; set; } = true;
 }

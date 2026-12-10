@@ -17,4 +17,10 @@ public class TaskList : SyncEntity
 
     /// <summary>既定のリスト（「タスク」）。削除できない。</summary>
     public bool IsDefault { get; set; }
+
+    /// <summary>取り込み元（例: <see cref="TaskSources.MicrosoftToDo"/>）。アプリで作ったリストは null。</summary>
+    public string? Source { get; set; }
+
+    /// <summary>取り込み元でのリストの ID。もう一度取り込むときに、同じリストに入れるために使う。</summary>
+    public string? SourceId { get; set; }
 }

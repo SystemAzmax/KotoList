@@ -134,12 +134,20 @@ namespace KotoList.Data.Local.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Source")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
                     b.HasIndex("SortKey");
+
+                    b.HasIndex("Source", "SourceId");
 
                     b.ToTable("TaskLists", (string)null);
                 });

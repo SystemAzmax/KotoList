@@ -13,7 +13,9 @@ public interface ITaskImporter
 }
 
 /// <summary>取り込みのプレビュー。</summary>
-public sealed record ImportPreview(IReadOnlyList<ImportListPreview> Lists)
+/// <param name="Lists">取り込めるリスト。</param>
+/// <param name="AlreadyImportedTaskCount">そのうち、前に取り込んだことのあるタスクの数（完了済みを含む）。</param>
+public sealed record ImportPreview(IReadOnlyList<ImportListPreview> Lists, int AlreadyImportedTaskCount = 0)
 {
     public int TotalTaskCount => Lists.Sum(l => l.TaskCount);
 }
@@ -23,7 +25,8 @@ public sealed record ImportPreview(IReadOnlyList<ImportListPreview> Lists)
 /// <param name="Name">リスト名。</param>
 /// <param name="TaskCount">タスク数（完了済みを含む）。</param>
 /// <param name="CompletedTaskCount">そのうち完了済みの数。</param>
-public sealed record ImportListPreview(string SourceId, string Name, int TaskCount, int CompletedTaskCount);
+/// <param name="IsDefault">取り込み元の既定のリスト（To Do の「タスク」）か。ことリストの既定のリストに取り込む。</param>
+public sealed record ImportListPreview(string SourceId, string Name, int TaskCount, int CompletedTaskCount, bool IsDefault = false);
 
 /// <summary>同じ取り込み元 ID のタスクが既にあるときの扱い。</summary>
 public enum DuplicateHandling
@@ -69,3 +72,50 @@ public enum ImportWarningKind
 /// <param name="TaskTitle">対象のタスク名。</param>
 /// <param name="Detail">補足（取り込み元の値など）。</param>
 public sealed record ImportWarning(ImportWarningKind Kind, string? TaskTitle = null, string? Detail = null);
+
+/// <summary>取り込みが失敗した理由。画面に出す文言は UI 側で、表示言語に合わせて決める。</summary>
+public enum ImportErrorKind
+{
+    /// <summary>取り込みの設定が済んでいない（Microsoft Entra ID のクライアント ID が無いなど）。</summary>
+    NotConfigured = 0,
+
+    /// <summary>サインインを取り消した。</summary>
+    SignInCanceled = 1,
+
+    /// <summary>サインインできなかった。</summary>
+    SignInFailed = 2,
+
+    /// <summary>インターネットに接続できなかった。</summary>
+    ConnectionFailed = 3,
+
+    /// <summary>取り込み元のサービスがエラーを返した。</summary>
+    ServiceError = 4,
+}
+
+/// <summary>取り込みが失敗した。</summary>
+public sealed class ImportException : Exception
+{
+    public ImportException()
+        : this(ImportErrorKind.ServiceError)
+    {
+    }
+
+    public ImportException(string message)
+        : base(message)
+    {
+    }
+
+    public ImportException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+
+    public ImportException(ImportErrorKind kind, Exception? innerException = null)
+        : base($"取り込みに失敗しました: {kind}", innerException)
+    {
+        Kind = kind;
+    }
+
+    /// <summary>失敗した理由。</summary>
+    public ImportErrorKind Kind { get; }
+}

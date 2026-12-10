@@ -43,5 +43,17 @@ Partner Center でアプリ名を予約したら、Visual Studio の「パッケ
 
 ## To Do の取り込み
 
-Microsoft Entra ID にアプリを登録し（個人の Microsoft アカウントと職場・学校アカウントの両方、スコープは `Tasks.Read`）、
-クライアント ID を `App.xaml.cs` の `MsTodoClientId` に設定する。
+Microsoft Entra ID にアプリを登録し、クライアント ID を `App.xaml.cs` の `MsTodoClientId` に設定する。
+設定していないと、取り込みの画面で「準備ができていません」と表示される。
+
+1. [Microsoft Entra 管理センター](https://entra.microsoft.com/) の「アプリの登録」→「新規登録」を開く
+2. 次のように入力して登録する
+   - 名前: `KotoList`（サインインと同意の画面に出る）
+   - サポートされているアカウントの種類: 「任意の組織ディレクトリ内のアカウントと個人用 Microsoft アカウント」
+   - リダイレクト URI: ここでは空のままにする
+3. 「概要」の「アプリケーション (クライアント) ID」を控える
+4. 「認証」→「プラットフォームを追加」→「モバイル アプリケーションとデスクトップ アプリケーション」で、
+   カスタム リダイレクト URI に `ms-appx-web://Microsoft.AAD.BrokerPlugin/<クライアント ID>` を追加する（WAM でサインインするため）
+5. 「API のアクセス許可」で、Microsoft Graph の委任されたアクセス許可 `Tasks.Read` を追加する（`User.Read` は最初から入っている）。
+   書き込みの権限（`Tasks.ReadWrite`）は追加しない
+6. 控えたクライアント ID を `MsTodoClientId` に設定する（クライアント ID は秘密の値ではないので、コードに書いてよい）
