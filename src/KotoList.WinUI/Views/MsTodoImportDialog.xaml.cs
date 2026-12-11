@@ -41,9 +41,9 @@ public sealed partial class MsTodoImportDialog : ContentDialog
     public static string SummaryText(int openCount, bool includeCompleted) =>
         Format(includeCompleted ? "MsTodo_SummaryWithCompletedFormat" : "MsTodo_SummaryFormat", openCount);
 
-    public static string ImportingText(string? listName, int processed, int total, bool isLoading, int loadedCount) =>
+    public static string ImportingText(string listName, int processed, int total, bool isLoading, int loadedCount) =>
         isLoading ? Format("MsTodo_LoadingCompletedFormat", loadedCount)
-        : listName is null ? Format("MsTodo_ImportingNoList", processed, total)
+        : listName.Length == 0 ? Format("MsTodo_ImportingNoList", processed, total)
         : Format("MsTodo_ImportingFormat", listName, processed, total);
 
     public static double Percent(int processed, int total) => total == 0 ? 0 : 100.0 * processed / total;
@@ -95,6 +95,7 @@ public sealed partial class MsTodoImportDialog : ContentDialog
         CompletedPanel.Visibility = Show(stage == ImportStage.Completed);
         CanceledPanel.Visibility = Show(stage == ImportStage.Canceled);
         FailedPanel.Visibility = Show(stage == ImportStage.Failed);
+        FailedPanel.Text = stage == ImportStage.Failed ? ErrorText(ViewModel.ErrorKind) : "";
 
         PrimaryButtonText = stage switch
         {

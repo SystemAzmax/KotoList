@@ -5,7 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:KotoList.WinUI.Views"
     xmlns:vm="using:KotoList.ViewModels"
-    Background="Transparent">
+    Background="Transparent"
+    KeyboardAcceleratorPlacementMode="Hidden">
 
     <Page.Resources>
         <!-- 一覧の 1 タスク（完了チェック、タイトル、重要の星） -->
@@ -76,7 +77,9 @@
     </Page.Resources>
 
     <Page.KeyboardAccelerators>
-        <!-- キーボード操作（設計書 7.8）。Ctrl+F は MainWindow、Delete はタスク一覧の KeyDown で扱う -->
+        <!-- キーボード操作（設計書 7.8）。Ctrl+F は MainWindow、Delete はタスク一覧の KeyDown で扱う。
+             ページ全体に付けているので、ショートカットのツールチップは出さない（KeyboardAcceleratorPlacementMode="Hidden"。
+             出すと、ページのどこにマウスを置いても「Ctrl+N」と表示される） -->
         <KeyboardAccelerator Modifiers="Control" Key="N" Invoked="FocusNewTask_Invoked" />
         <KeyboardAccelerator Modifiers="Control" Key="L" Invoked="NewList_Invoked" />
         <KeyboardAccelerator Modifiers="Control" Key="D" Invoked="ToggleCompleted_Invoked" />
@@ -207,6 +210,7 @@
                                         Margin="0,8,0,0"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
+                                        AutomationProperties.Name="{x:Bind local:ShellPage.MyDayLabel(ViewModel.Detail.IsInMyDay), Mode=OneWay, FallbackValue=''}"
                                         Click="MyDayButton_Click">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon FontSize="16" Glyph="&#xE706;" />
@@ -214,11 +218,12 @@
                                         </StackPanel>
                                     </Button>
 
-                                    <!-- 期限 -->
-                                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                                    <!-- 期限、リマインダー、繰り返しの文字と読み上げ用の名前は、コード ビハインドの UpdateDetailLabels で設定する
+                                         （「無い」ときも文言を出すが、x:Bind の関数は引数が null だと呼ばれないため） -->
+                                    <Button x:Name="DueDateButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon FontSize="16" Glyph="&#xE787;" />
-                                            <TextBlock Text="{x:Bind local:ShellPage.DueDateText(ViewModel.Detail.DueDate), Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="DueDateLabel" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <Button.Flyout>
                                             <Flyout x:Name="DueDateFlyout" Opening="DueDateFlyout_Opening">
@@ -230,6 +235,7 @@
                                                     </StackPanel>
                                                     <CalendarView
                                                         x:Name="DueCalendar"
+                                                        x:Uid="DueCalendar"
                                                         SelectedDatesChanged="DueCalendar_SelectedDatesChanged"
                                                         SelectionMode="Single" />
                                                     <Button
@@ -242,10 +248,10 @@
                                     </Button>
 
                                     <!-- リマインダー -->
-                                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                                    <Button x:Name="ReminderButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon FontSize="16" Glyph="&#xEA8F;" />
-                                            <TextBlock Text="{x:Bind local:ShellPage.ReminderText(ViewModel.Detail.ReminderAt), Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="ReminderLabel" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <Button.Flyout>
                                             <Flyout x:Name="ReminderFlyout" Opening="ReminderFlyout_Opening">
@@ -281,10 +287,10 @@
                                     </Button>
 
                                     <!-- 繰り返し -->
-                                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                                    <Button x:Name="RecurrenceButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon FontSize="16" Glyph="&#xE8EE;" />
-                                            <TextBlock Text="{x:Bind local:ShellPage.RecurrenceText(ViewModel.Detail.Recurrence), Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="RecurrenceLabel" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <Button.Flyout>
                                             <MenuFlyout>
@@ -315,6 +321,7 @@
                             <Button
                                 x:Uid="DeleteTaskButton"
                                 Grid.Row="2"
+                                Margin="0,0,12,0"
                                 HorizontalAlignment="Stretch"
                                 Click="DeleteTaskButton_Click" />
                         </Grid>
@@ -349,6 +356,7 @@
 
                         <ListView
                             x:Name="ActiveList"
+                            x:Uid="ActiveList"
                             Grid.Row="1"
                             ItemTemplate="{StaticResource TaskItemTemplate}"
                             ItemsSource="{x:Bind ViewModel.ActiveTasks}"
@@ -366,6 +374,7 @@
                                     Visibility="{x:Bind local:ShellPage.VisibleIfPositive(ViewModel.CompletedCount), Mode=OneWay}">
                                     <ListView
                                         x:Name="CompletedList"
+                                        x:Uid="CompletedList"
                                         ItemTemplate="{StaticResource TaskItemTemplate}"
                                         ItemsSource="{x:Bind ViewModel.CompletedTasks}"
                                         KeyDown="TaskList_KeyDown"

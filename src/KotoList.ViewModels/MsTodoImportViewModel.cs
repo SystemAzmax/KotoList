@@ -85,9 +85,11 @@ public sealed partial class MsTodoImportViewModel(
     [ObservableProperty]
     public partial int TotalCount { get; private set; }
 
-    /// <summary>取り込んでいるリストの名前。</summary>
+    /// <summary>
+    /// 取り込んでいるリストの名前。無ければ空（画面の x:Bind の関数は、引数が null だと呼ばれないため null にしない）。
+    /// </summary>
     [ObservableProperty]
-    public partial string? CurrentListName { get; private set; }
+    public partial string CurrentListName { get; private set; } = "";
 
     /// <summary>取り込みの結果。</summary>
     [ObservableProperty]
@@ -173,7 +175,7 @@ public sealed partial class MsTodoImportViewModel(
             IsLoadingBeforeImport = false;
             ProcessedCount = p.ProcessedTaskCount;
             TotalCount = p.TotalTaskCount;
-            CurrentListName = p.CurrentListName;
+            CurrentListName = p.CurrentListName ?? "";
         });
 
         try

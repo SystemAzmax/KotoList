@@ -48,6 +48,9 @@ public partial class App : Application
 
     public App()
     {
+#if DEBUG
+        ApplyLanguageArgument();
+#endif
         InitializeComponent();
         host = BuildHost();
         logger = host.Services.GetRequiredService<ILogger<App>>();
@@ -154,6 +157,38 @@ public partial class App : Application
             }
         }
     }
+
+#if DEBUG
+    /// <summary>
+    /// 開発用：起動の引数 <c>--language=en-US</c> で表示言語を変える（ストア用のスクリーンショットを言語ごとに撮るため）。
+    /// Windows が覚えておくので、元に戻すときは <c>--language=</c>（空）で起動する。引数が無ければ何もしない。
+    /// </summary>
+    private static void ApplyLanguageArgument()
+    {
+        const string prefix = "--language=";
+        var argument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(prefix, StringComparison.Ordinal));
+        if (argument is null)
+        {
+            return;
+        }
+
+        var language = argument[prefix.Length..];
+        if (language.Length == 0)
+        {
+            // Microsoft.Windows.Globalization 側は空の文字列を受け付けず、起動時に落ちるため、Windows の API で消す
+            Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "";
+        }
+        else
+        {
+            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
+            var culture = new System.Globalization.CultureInfo(language);
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = culture;
+            System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = culture;
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+            System.Globalization.CultureInfo.CurrentUICulture = culture;
+        }
+    }
+#endif
 
     private static IHost BuildHost()
     {

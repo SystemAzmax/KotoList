@@ -280,7 +280,7 @@ public interface ISyncService
 - 起動時に表示するリスト（削除されていたら「今日の予定」）
 - 完了時の効果音 ON/OFF（既定は ON）
 - データのエクスポート・インポート
-- バージョン情報、プライバシーポリシーへのリンク
+- バージョン情報、プライバシーポリシーへのリンク（本文は `docs/privacy-policy.md`、英語は `docs/privacy-policy.en.md`。GitHub で表示したページに表示言語ごとにリンクする）
 
 ### 7.8 キーボード操作
 | キー | 動作 |
@@ -347,7 +347,7 @@ public interface ISyncService
 4. 結果表示（成功件数、警告の一覧）
 
 - 同じ `SourceId` が既にあれば上書きかスキップを選べる（再取り込みに対応）
-- 「今日の予定」の状態は Graph から取得できない前提で扱う（要確認）
+- 「今日の予定」の状態は Graph から取得できない（todoTask に該当するプロパティが無い。v1.0 で確認）。取り込んだタスクは「今日の予定」に入れない
 - Graph API のページングとスロットリング（429）に対応する
 - **To Do の提供終了後は使えなくなる機能**なので、その時期にはメニューから外せるよう機能フラグで切り替え可能にする（`MsTodoImportSettings.IsEnabled`。off なら設定画面の入口と初回の案内を出さない）
 
@@ -395,7 +395,7 @@ public interface ISyncService
 | データ保存先 | `ApplicationData.Current.LocalFolder` の SQLite ファイル |
 | DB 移行 | EF Core のマイグレーションで管理。起動時に自動適用 |
 | ローカライズ | 日本語・英語（`.resw`）。表示名は日本語環境で「ことリスト」、それ以外で「KotoList」 |
-| アクセシビリティ | キーボードだけで全操作が可能、AutomationProperties を設定 |
+| アクセシビリティ | キーボードだけで全操作が可能、AutomationProperties を設定（アイコンだけのボタン、中身がアイコンと文字のボタン、一覧、入力欄に読み上げ用の名前を付ける） |
 | プライバシー | v1 はデータを外部に送らない。To Do 取り込み時のみ Microsoft Graph と通信する |
 | ログ | ローカルにファイル出力（個人情報やタスク本文は記録しない）。`LocalFolder\Logs\kotolist-yyyyMMdd.log` に 1 日 1 ファイルで、7 日分を残す。アプリは Information 以上、ライブラリ（`Microsoft.*`）は Warning 以上を記録する |
 
@@ -428,6 +428,6 @@ public interface ISyncService
 - [ ] Partner Center での名前予約（ことリスト／KotoList）
 - [ ] アプリアイコンのデザイン
 - [x] リマインダーの予約方式の検証（アプリ未起動時の通知）→ 予約トーストで、アプリを終了したあとも予約が残り、時刻に通知が届くことを確認した
-- [ ] Graph API で「今日の予定」の状態が取れるかの確認
+- [x] Graph API で「今日の予定」の状態が取れるかの確認 → 取れない（todoTask に該当するプロパティが無い）。期限の日付は、実際の To Do のデータで 1 日ずれずに取り込めることを確認した
 - [ ] v2 の課金方法（ストアのサブスクか独自決済か）
 - [ ] 将来のモバイル版の UI 技術（MAUI／Uno Platform など）

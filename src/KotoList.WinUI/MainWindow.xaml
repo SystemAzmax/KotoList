@@ -10,7 +10,8 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid>
+    <!-- ウィンドウ全体のショートカットなので、ツールチップは出さない（ShellPage と同じ） -->
+    <Grid KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

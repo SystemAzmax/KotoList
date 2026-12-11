@@ -6,6 +6,7 @@ using KotoList.Import.MsTodo;
 using KotoList.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -25,6 +26,9 @@ public sealed partial class ShellPage : Page
 
     /// <summary>true の間は、表示するリストが変わっても設定画面を閉じない（インポートのあとの読み込み直し）。</summary>
     private bool keepSettingsOpen;
+
+    // 詳細ペインに表示しているタスク（期限などの文字を更新するため、変更を受け取る）
+    private TaskDetailViewModel? observedDetail;
 
     private bool updatingDueCalendar;
 
@@ -289,7 +293,57 @@ public sealed partial class ShellPage : Page
             case nameof(MainViewModel.SelectedTask):
                 SyncTaskSelection();
                 break;
+
+            case nameof(MainViewModel.Detail):
+                ObserveDetail();
+                break;
         }
+    }
+
+    // ---- 詳細ペインの期限、リマインダー、繰り返しの文字 ----
+
+    /// <summary>詳細ペインに表示しているタスクの変更を受け取る（文字を更新するため）。</summary>
+    private void ObserveDetail()
+    {
+        if (observedDetail is not null)
+        {
+            observedDetail.PropertyChanged -= Detail_PropertyChanged;
+        }
+
+        observedDetail = ViewModel.Detail;
+        if (observedDetail is not null)
+        {
+            observedDetail.PropertyChanged += Detail_PropertyChanged;
+        }
+
+        UpdateDetailLabels();
+    }
+
+    private void Detail_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TaskDetailViewModel.DueDate) or nameof(TaskDetailViewModel.ReminderAt)
+            or nameof(TaskDetailViewModel.Recurrence) or null or "")
+        {
+            UpdateDetailLabels();
+        }
+    }
+
+    /// <summary>
+    /// 期限、リマインダー、繰り返しのボタンの文字と読み上げ用の名前を設定する。
+    /// 「無い」ときも「期限を追加」などの文言を出すが、x:Bind の関数は引数が null だと呼ばれず FallbackValue になるので、ここで設定する。
+    /// </summary>
+    private void UpdateDetailLabels()
+    {
+        var detail = ViewModel.Detail;
+        SetButtonLabel(DueDateButton, DueDateLabel, detail is null ? "" : DueDateText(detail.DueDate));
+        SetButtonLabel(ReminderButton, ReminderLabel, detail is null ? "" : ReminderText(detail.ReminderAt));
+        SetButtonLabel(RecurrenceButton, RecurrenceLabel, detail is null ? "" : RecurrenceText(detail.Recurrence));
+    }
+
+    private static void SetButtonLabel(Button button, TextBlock label, string text)
+    {
+        label.Text = text;
+        AutomationProperties.SetName(button, text);
     }
 
     // ---- タスク一覧 ----
@@ -751,8 +805,34 @@ public sealed partial class ShellPage : Page
 
     // ---- 日付と文字列 ----
 
-    /// <summary>日付や曜日の表示に使うカルチャ（画面の表示言語に合わせる）。</summary>
-    private static CultureInfo DisplayCulture => CultureInfo.CurrentUICulture;
+    /// <summary>
+    /// 日付や曜日の表示に使うカルチャ。画面の文字列と同じ言語にする。
+    /// Windows の表示言語がアプリに無い言語（英語にフォールバックする）だと、英語の文の中に他の言語の曜日が混ざるため、
+    /// 表示言語と文字列の言語が違うときは文字列のカルチャを使う。
+    /// </summary>
+    private static CultureInfo DisplayCulture => displayCulture ??= ResolveDisplayCulture();
+
+    private static CultureInfo? displayCulture;
+
+    private static CultureInfo ResolveDisplayCulture()
+    {
+        var ui = CultureInfo.CurrentUICulture;
+        var name = Strings.GetString("DisplayCulture");
+        if (name.Length == 0)
+        {
+            return ui;
+        }
+
+        try
+        {
+            var strings = CultureInfo.GetCultureInfo(name);
+            return ui.TwoLetterISOLanguageName == strings.TwoLetterISOLanguageName ? ui : strings;
+        }
+        catch (CultureNotFoundException)
+        {
+            return ui;
+        }
+    }
 
     private static DateOnly Today => App.Services.GetRequiredService<IClock>().Today;
 

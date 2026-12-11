@@ -215,6 +215,10 @@
   <data name="Date_Yesterday" xml:space="preserve">
     <value>Yesterday</value>
   </data>
+  <data name="DisplayCulture" xml:space="preserve">
+    <value>en-US</value>
+    <comment>Culture of these strings. Used to format dates and day names when Windows uses a language the app has no strings for. Do not translate.</comment>
+  </data>
   <data name="DateFormat_Short" xml:space="preserve">
     <value>ddd, MMM d</value>
   </data>
@@ -497,5 +501,29 @@
   </data>
   <data name="ImportSuggestionButton.Content" xml:space="preserve">
     <value>Import</value>
+  </data>
+  <data name="DueCalendar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+  <data name="ActiveList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Tasks</value>
+  </data>
+  <data name="CompletedList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Completed tasks</value>
+  </data>
+  <data name="SearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="NewTaskBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Add a task</value>
+  </data>
+  <data name="NewStepBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Add a step</value>
+  </data>
+  <data name="PrivacyPolicyLink.Content" xml:space="preserve">
+    <value>Privacy policy</value>
+  </data>
+  <data name="PrivacyPolicyLink.NavigateUri" xml:space="preserve">
+    <value>https://github.com/SystemAzmax/KotoList/blob/master/docs/privacy-policy.en.md</value>
   </data>
 </root>

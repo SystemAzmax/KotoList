@@ -1,0 +1,112 @@
+# ストア掲載情報（Partner Center に入力する内容）
+
+Partner Center の「ストア登録情報」に、言語ごとに入力する。日本語（ja-jp）と英語（en-us）の 2 つを用意する。
+
+- 「To Do」「Microsoft」はアプリ名とアイコンに使わない（設計書 1.2）。説明文で「Microsoft To Do からの取り込みに対応」と書くのはよい
+- 字数の上限：説明 10,000 字、製品の機能 1 項目 200 字（20 項目まで）、検索語 1 語 30 字（7 語まで）
+
+## 共通の設定
+
+| 項目 | 内容 |
+|---|---|
+| カテゴリ | 仕事効率化（Productivity） |
+| プライバシーポリシーの URL | https://github.com/SystemAzmax/KotoList/blob/master/docs/privacy-policy.md |
+| サポートの連絡先 | https://github.com/SystemAzmax/KotoList/issues |
+| 価格 | 無料 |
+| 年齢区分（IARC の質問） | ユーザー同士のやり取り・位置情報の共有・購入なし。個人情報は集めない |
+
+## 日本語（ja-jp）
+
+### 製品名
+
+ことリスト
+
+### 説明
+
+ことリストは、シンプルで軽いタスク管理アプリです。毎日の「やること」をリストにまとめて、期限やリマインダーで忘れずに片付けられます。
+
+Microsoft To Do からの取り込みに対応しています。Microsoft アカウントでサインインするだけで、To Do のリストとタスク（ステップ、メモ、期限、リマインダー、繰り返しを含む）をまとめて移せます。To Do のデータは読み取るだけで、変更しません。
+
+データはお使いのパソコンの中だけに保存します。アカウントの登録は要らず、広告もありません。
+
+### 製品の機能
+
+- Microsoft To Do からリストとタスクをまとめて取り込み
+- リストとタスクの作成、並べ替え、別のリストへの移動
+- ステップ、メモ、期限、繰り返しの設定
+- リマインダーを Windows の通知でお知らせ（アプリを閉じていても届きます）
+- 「今日の予定」「重要」「予定」「すべて」「完了済み」でタスクをまとめて表示
+- タイトル・メモ・ステップを対象にした検索
+- キーボードだけで操作できるショートカット
+- ライト／ダークのテーマ
+- JSON ファイルへのバックアップと復元
+- データはパソコンの中だけに保存。アカウント登録不要、広告なし
+
+### 検索語
+
+- タスク管理
+- ToDo リスト
+- やることリスト
+- リマインダー
+- チェックリスト
+- Microsoft To Do 移行
+- 予定
+
+### 新機能（最初の版）
+
+最初の版です。
+
+## 英語（en-us）
+
+### Product name
+
+KotoList
+
+### Description
+
+KotoList is a simple, lightweight task manager. Keep your to-dos in lists and get them done with due dates and reminders.
+
+KotoList can import from Microsoft To Do. Just sign in with your Microsoft account to bring over your lists and tasks, including steps, notes, due dates, reminders, and repeats. KotoList only reads your To Do data and never changes it.
+
+All your data stays on your PC. No account to create, no ads.
+
+### Product features
+
+- Import your lists and tasks from Microsoft To Do in one go
+- Create, reorder, and move lists and tasks
+- Add steps, notes, due dates, and repeats
+- Get reminders as Windows notifications, even when the app is closed
+- See your tasks in My Day, Important, Planned, All, and Completed
+- Search titles, notes, and steps
+- Keyboard shortcuts for everything
+- Light and dark themes
+- Back up to and restore from a JSON file
+- Your data stays on your PC. No account, no ads
+
+### Search terms
+
+- task manager
+- to-do list
+- reminders
+- checklist
+- Microsoft To Do alternative
+- planner
+- productivity
+
+### What's new (first release)
+
+First release.
+
+## 認定の注意事項（Notes for certification）
+
+審査の担当者に向けて、英語で書く。
+
+> KotoList works fully offline and stores all data locally. No account is required to use the app.
+>
+> The "Import from Microsoft To Do" feature (Settings > Import from Microsoft To Do) signs in with a Microsoft account through Windows (WAM) and reads tasks via Microsoft Graph with the Tasks.Read permission only. Any Microsoft account that uses Microsoft To Do can be used to test it. The app never writes to To Do.
+
+## まだ決めていないこと
+
+- スクリーンショット（日本語と英語。1366x768 以上を 1 枚以上。推奨は 4 枚程度）
+- アプリアイコンとストアのロゴ（設計書 14 章）
+- 英語の発行元名（今は「あずま屋」。英語のプライバシーポリシーでは仮に「Azumaya」と書いた）

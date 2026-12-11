@@ -22,6 +22,9 @@ public sealed partial class TaskItemViewModel : ObservableObject
     [ObservableProperty]
     public partial string Title { get; set; }
 
+    /// <summary>一覧の項目の読み上げ名（ListViewItem は、名前が無いと項目の ToString を読み上げる）。</summary>
+    public override string ToString() => Title;
+
     [ObservableProperty]
     public partial bool IsCompleted { get; set; }
 

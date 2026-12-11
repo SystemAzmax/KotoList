@@ -215,6 +215,10 @@
   <data name="Date_Yesterday" xml:space="preserve">
     <value>昨日</value>
   </data>
+  <data name="DisplayCulture" xml:space="preserve">
+    <value>ja-JP</value>
+    <comment>この文字列のカルチャ。アプリに文字列の無い言語の Windows で、日付や曜日の書式に使う。翻訳しない。</comment>
+  </data>
   <data name="DateFormat_Short" xml:space="preserve">
     <value>M月d日 (ddd)</value>
   </data>
@@ -497,5 +501,29 @@
   </data>
   <data name="ImportSuggestionButton.Content" xml:space="preserve">
     <value>取り込む</value>
+  </data>
+  <data name="DueCalendar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>期限の日付</value>
+  </data>
+  <data name="ActiveList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>タスク</value>
+  </data>
+  <data name="CompletedList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>完了済みのタスク</value>
+  </data>
+  <data name="SearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>検索</value>
+  </data>
+  <data name="NewTaskBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>タスクを追加</value>
+  </data>
+  <data name="NewStepBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ステップを追加</value>
+  </data>
+  <data name="PrivacyPolicyLink.Content" xml:space="preserve">
+    <value>プライバシーポリシー</value>
+  </data>
+  <data name="PrivacyPolicyLink.NavigateUri" xml:space="preserve">
+    <value>https://github.com/SystemAzmax/KotoList/blob/master/docs/privacy-policy.md</value>
   </data>
 </root>

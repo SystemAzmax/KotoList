@@ -34,7 +34,7 @@
                 <ItemsControl ItemsSource="{x:Bind ViewModel.Lists}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ImportListChoice">
-                            <CheckBox IsChecked="{x:Bind IsSelected, Mode=TwoWay}">
+                            <CheckBox AutomationProperties.Name="{x:Bind local:MsTodoImportDialog.ListLabel(Name, OpenTaskCount, IsDefault)}" IsChecked="{x:Bind IsSelected, Mode=TwoWay}">
                                 <TextBlock Text="{x:Bind local:MsTodoImportDialog.ListLabel(Name, OpenTaskCount, IsDefault)}" TextWrapping="Wrap" />
                             </CheckBox>
                         </DataTemplate>
@@ -93,11 +93,7 @@
         <!-- 中止した -->
         <TextBlock x:Name="CanceledPanel" x:Uid="MsTodoCanceledText" TextWrapping="Wrap" Visibility="Collapsed" />
 
-        <!-- 失敗した -->
-        <TextBlock
-            x:Name="FailedPanel"
-            Text="{x:Bind local:MsTodoImportDialog.ErrorText(ViewModel.ErrorKind), Mode=OneWay}"
-            TextWrapping="Wrap"
-            Visibility="Collapsed" />
+        <!-- 失敗した（理由が無い＝思いがけないエラーのときも文言を出すので、文字はコード ビハインドの UpdateStage で設定する） -->
+        <TextBlock x:Name="FailedPanel" TextWrapping="Wrap" Visibility="Collapsed" />
     </Grid>
 </ContentDialog>
