@@ -263,8 +263,7 @@
                                                     <TimePicker
                                                         x:Name="ReminderTimePicker"
                                                         x:Uid="ReminderTimePicker"
-                                                        HorizontalAlignment="Stretch"
-                                                        MinuteIncrement="5" />
+                                                        HorizontalAlignment="Stretch" />
                                                     <Grid ColumnSpacing="8">
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="*" />
