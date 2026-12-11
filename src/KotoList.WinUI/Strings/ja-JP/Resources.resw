@@ -128,6 +128,18 @@
   <data name="DeleteTaskDialog_Content" xml:space="preserve">
     <value>「{0}」を削除します。</value>
   </data>
+  <data name="DeleteCompletedButtonText.Text" xml:space="preserve">
+    <value>完了済みのタスクをすべて削除</value>
+  </data>
+  <data name="DeleteCompletedButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>完了済みのタスクをすべて削除</value>
+  </data>
+  <data name="DeleteCompletedDialog_Title" xml:space="preserve">
+    <value>完了済みのタスクを削除しますか?</value>
+  </data>
+  <data name="DeleteCompletedDialog_Content" xml:space="preserve">
+    <value>ここに表示している完了済みのタスク {0} 件を、すべて削除します。元に戻せません。</value>
+  </data>
   <data name="Dialog_Create" xml:space="preserve">
     <value>作成</value>
   </data>

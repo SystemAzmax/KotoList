@@ -851,6 +851,23 @@ public sealed partial class ShellPage : Page
         }
     }
 
+    private async void DeleteCompletedButton_Click(object sender, RoutedEventArgs e)
+    {
+        var count = ViewModel.CompletedTasks.Count;
+        if (count == 0)
+        {
+            return;
+        }
+
+        var confirmed = await ConfirmAsync(
+            Strings.GetString("DeleteCompletedDialog_Title"),
+            Format("DeleteCompletedDialog_Content", count));
+        if (confirmed)
+        {
+            await ViewModel.DeleteCompletedTasksCommand.ExecuteAsync(null);
+        }
+    }
+
     private async Task ConfirmDeleteTaskAsync(TaskItemViewModel task)
     {
         var confirmed = await ConfirmAsync(

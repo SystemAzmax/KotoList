@@ -128,6 +128,18 @@
   <data name="DeleteTaskDialog_Content" xml:space="preserve">
     <value>&quot;{0}&quot; will be deleted.</value>
   </data>
+  <data name="DeleteCompletedButtonText.Text" xml:space="preserve">
+    <value>Delete all completed tasks</value>
+  </data>
+  <data name="DeleteCompletedButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Delete all completed tasks</value>
+  </data>
+  <data name="DeleteCompletedDialog_Title" xml:space="preserve">
+    <value>Delete completed tasks?</value>
+  </data>
+  <data name="DeleteCompletedDialog_Content" xml:space="preserve">
+    <value>All completed tasks shown here ({0}) will be deleted. This can't be undone.</value>
+  </data>
   <data name="Dialog_Create" xml:space="preserve">
     <value>Create</value>
   </data>

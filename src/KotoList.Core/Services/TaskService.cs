@@ -311,6 +311,18 @@ public sealed class TaskService(
             await items.SoftDeleteAsync(taskId, ct).ConfigureAwait(false);
         }, ct);
 
+    /// <summary>複数のタスクをまとめて削除する（論理削除。完了済みのタスクの一括削除）。</summary>
+    public Task DeleteTasksAsync(IReadOnlyList<Guid> taskIds, CancellationToken ct = default) =>
+        RunExclusiveAsync(async () =>
+        {
+            ArgumentNullException.ThrowIfNull(taskIds);
+            foreach (var taskId in taskIds.Distinct())
+            {
+                await reminders.CancelAsync(taskId).ConfigureAwait(false);
+                await items.SoftDeleteAsync(taskId, ct).ConfigureAwait(false);
+            }
+        }, ct);
+
     // ---- ステップ ----
 
     /// <summary>ステップを末尾に追加する。</summary>

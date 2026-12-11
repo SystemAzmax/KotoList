@@ -323,6 +323,28 @@ public sealed partial class MainViewModel(
         await ReloadTasksAsync();
     }
 
+    /// <summary>
+    /// 表示している完了済みのタスクを、すべて削除する。確認は呼び出す側（UI）で行う。
+    /// スマートリストの「完了済み」では、すべてのリストの完了済みのタスクが対象になる。
+    /// </summary>
+    [RelayCommand]
+    private async Task DeleteCompletedTasksAsync()
+    {
+        var ids = CompletedTasks.Select(t => t.Id).ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        await taskService.DeleteTasksAsync(ids);
+        if (SelectedTask is { } selected && ids.Contains(selected.Id))
+        {
+            SelectedTask = null;
+        }
+
+        await ReloadTasksAsync();
+    }
+
     /// <summary>リストを作って、それを選ぶ。</summary>
     [RelayCommand]
     private async Task CreateListAsync(string? name)

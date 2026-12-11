@@ -404,4 +404,34 @@ public class MainViewModelTests
         (await viewModel.MoveTaskToListAsync(item, viewModel.Lists[1])).ShouldBeFalse();
         await items.DidNotReceive().UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task DeleteCompletedTasks_表示している完了済みだけを削除し_詳細も閉じる()
+    {
+        var open = new TaskItem { ListId = workList.Id, Title = "未完了", SortKey = "B" };
+        var done1 = new TaskItem { ListId = workList.Id, Title = "完了1", SortKey = "C", IsCompleted = true };
+        var done2 = new TaskItem { ListId = workList.Id, Title = "完了2", SortKey = "D", IsCompleted = true };
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns([open, done1, done2]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.SelectedTask = viewModel.CompletedTasks[0];
+
+        await viewModel.DeleteCompletedTasksCommand.ExecuteAsync(null);
+
+        await items.Received(1).SoftDeleteAsync(done1.Id, Arg.Any<CancellationToken>());
+        await items.Received(1).SoftDeleteAsync(done2.Id, Arg.Any<CancellationToken>());
+        await items.DidNotReceive().SoftDeleteAsync(open.Id, Arg.Any<CancellationToken>());
+        viewModel.SelectedTask.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task DeleteCompletedTasks_完了済みが無ければ何もしない()
+    {
+        await viewModel.InitializeAsync("タスク");
+
+        await viewModel.DeleteCompletedTasksCommand.ExecuteAsync(null);
+
+        await items.DidNotReceive().SoftDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
 }

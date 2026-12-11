@@ -58,6 +58,7 @@ If you used Microsoft To Do, you can bring over all your lists and tasks at once
 | Action | Description |
 | --- | --- |
 | Complete a task | Select the circle to the left of the task. Completed tasks are grouped under "Completed" at the bottom of the list |
+| Delete all completed tasks | Expand "Completed" at the bottom of the list and select "Delete all completed tasks". All completed tasks shown are deleted (in the "Completed" list, completed tasks from all lists). After you confirm, it can't be undone |
 | Mark as important | Select the ☆ to the right of the task |
 | Reorder tasks | Drag a task and drop it where you want it. This works in your own lists (such as "Tasks"). Tasks can't be reordered in the five lists at the top, such as "My Day", or in search results |
 | Move to another list | Drag a task onto a list on the left, or right-click the task and choose a list under "Move to list". The task goes to the top of that list |

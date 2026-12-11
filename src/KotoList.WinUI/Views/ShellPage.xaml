@@ -381,18 +381,30 @@
                                     HorizontalContentAlignment="Stretch"
                                     Header="{x:Bind local:ShellPage.CompletedHeader(ViewModel.CompletedCount), Mode=OneWay}"
                                     Visibility="{x:Bind local:ShellPage.VisibleIfPositive(ViewModel.CompletedCount), Mode=OneWay}">
-                                    <ListView
-                                        x:Name="CompletedList"
-                                        x:Uid="CompletedList"
-                                        CanDragItems="True"
-                                        ContextRequested="TaskList_ContextRequested"
-                                        DragItemsCompleted="TaskList_DragItemsCompleted"
-                                        DragItemsStarting="TaskList_DragItemsStarting"
-                                        ItemTemplate="{StaticResource TaskItemTemplate}"
-                                        ItemsSource="{x:Bind ViewModel.CompletedTasks}"
-                                        KeyDown="TaskList_KeyDown"
-                                        SelectionChanged="TaskList_SelectionChanged"
-                                        SelectionMode="Single" />
+                                    <StackPanel Spacing="4">
+                                        <!-- 表示している完了済みのタスクを、まとめて削除する（確認あり） -->
+                                        <Button
+                                            x:Uid="DeleteCompletedButton"
+                                            HorizontalAlignment="Right"
+                                            Click="DeleteCompletedButton_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <SymbolIcon Symbol="Delete" />
+                                                <TextBlock x:Uid="DeleteCompletedButtonText" />
+                                            </StackPanel>
+                                        </Button>
+                                        <ListView
+                                            x:Name="CompletedList"
+                                            x:Uid="CompletedList"
+                                            CanDragItems="True"
+                                            ContextRequested="TaskList_ContextRequested"
+                                            DragItemsCompleted="TaskList_DragItemsCompleted"
+                                            DragItemsStarting="TaskList_DragItemsStarting"
+                                            ItemTemplate="{StaticResource TaskItemTemplate}"
+                                            ItemsSource="{x:Bind ViewModel.CompletedTasks}"
+                                            KeyDown="TaskList_KeyDown"
+                                            SelectionChanged="TaskList_SelectionChanged"
+                                            SelectionMode="Single" />
+                                    </StackPanel>
                                 </Expander>
                             </ListView.Footer>
                         </ListView>

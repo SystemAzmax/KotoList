@@ -467,4 +467,18 @@ public class TaskServiceTests
             () => service.MoveTaskToListAsync(item.Id, Guid.NewGuid(), TestContext.Current.CancellationToken));
         await items.DidNotReceive().UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task DeleteTasks_まとめて削除し_リマインダーも取り消す()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+
+        await service.DeleteTasksAsync([a, b, a], TestContext.Current.CancellationToken);
+
+        await items.Received(1).SoftDeleteAsync(a, Arg.Any<CancellationToken>());
+        await items.Received(1).SoftDeleteAsync(b, Arg.Any<CancellationToken>());
+        await reminders.Received(1).CancelAsync(a);
+        await reminders.Received(1).CancelAsync(b);
+    }
 }
