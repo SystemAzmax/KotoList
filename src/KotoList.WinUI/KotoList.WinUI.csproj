@@ -23,6 +23,9 @@
     <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
     <GenerateTestArtifacts>True</GenerateTestArtifacts>
     <AppxBundlePlatforms>x86|x64|arm64</AppxBundlePlatforms>
+    <!-- バンドルを作るとき、ビルドツール（Microsoft.Windows.SDK.BuildTools.MSIX 1.7）の「使っていない言語のリソースを除く」処理が、
+         日本語のリソースのパッケージ（language-ja）まで除いてしまう。分けられる言語は日本語だけなので、この処理を止める -->
+    <AppxFilterOutUnusedLanguagesResourceFileMaps>False</AppxFilterOutUnusedLanguagesResourceFileMaps>
   </PropertyGroup>
 
   <ItemGroup>
@@ -57,11 +60,22 @@
     <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
     <!-- EF Core はトリミングに対応していないため、トリミングしない -->
     <PublishTrimmed>False</PublishTrimmed>
+    <GenerateTemporaryStoreCertificate>True</GenerateTemporaryStoreCertificate>
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Microsoft.Graph.dll（To Do の取り込みでだけ使う）は、ReadyToRun にすると約 100 MB になり、パッケージの作成にも時間がかかる。
+         起動の速さには関係しないので、ReadyToRun の対象から外す -->
+    <PublishReadyToRunExclude Include="Microsoft.Graph.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <!-- Windows App SDK は使う部品だけを参照する（理由は Directory.Packages.props）。
+         Foundation：通知、AppLifecycle、リソース、Globalization、ファイルの選択。WinUI：画面。Runtime：フレームワーク パッケージへの依存 -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
   </ItemGroup>

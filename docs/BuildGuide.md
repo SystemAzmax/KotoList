@@ -57,6 +57,39 @@ Partner Center の値にしてある（手順は「[Partner Center での名前�
 - `AppxAutoIncrementPackageRevision`: `False`（ビルドのたびにリビジョンを上げない。ストアはリビジョンが 0 である必要がある）
 - `GenerateTestArtifacts`: `True`（サイドロード用のテスト パッケージも作る）
 - `AppxBundlePlatforms`: `x86|x64|arm64`
+- `AppxFilterOutUnusedLanguagesResourceFileMaps`: `False`（日本語のリソースのパッケージが除かれないように。下の「ストアに提出するパッケージの作り方」を参照）
+- `PublishReadyToRunExclude`: `Microsoft.Graph.dll`（ReadyToRun にすると約 100 MB になり、パッケージの作成も遅くなるため）
+
+Windows App SDK は、まとめパッケージ（`Microsoft.WindowsAppSDK`）ではなく、使う部品（`Foundation`、`WinUI`、`Runtime`）だけを参照している。
+まとめパッケージを使うと、AI と ML の部品（`onnxruntime.dll`、`DirectML.dll`）も入り、パッケージが大きくなるため。
+Windows App SDK を更新するときは、`Directory.Packages.props` の 3 つのバージョンを同じ値にそろえる。
+アプリで新しい機能（ウィジェット、AI など）を使うときは、その部品のパッケージを足す。
+
+### ストアに提出するパッケージの作り方
+
+Visual Studio 付属の MSBuild で、x86 / x64 / arm64 をまとめたパッケージを作る（PowerShell、リポジトリのフォルダーから）。
+
+```powershell
+$msb = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe'
+& $msb src\KotoList.WinUI\KotoList.WinUI.csproj /restore /m /p:Configuration=Release /p:Platform=x64 `
+    /p:UapAppxPackageBuildMode=StoreUpload /p:AppxBundle=Always "/p:AppxBundlePlatforms=x86|x64|arm64" `
+    "/p:AppxPackageDir=$PWD\artifacts\packages\" /p:GenerateAppxPackageOnBuild=true `
+    /p:GenerateTemporaryStoreCertificate=false /p:AppxPackageSigningEnabled=true /p:PackageCertificateThumbprint=<拇印>
+```
+
+- 出来上がるもの（`artifacts\packages\`。Git の管理外）
+  - `KotoList.WinUI_<バージョン>_x86_x64_arm64_bundle.msixupload`：Partner Center にアップロードするもの
+  - `KotoList.WinUI_<バージョン>_Test\`：サイドロード用のテスト パッケージ（`<拇印>` の証明書で署名される）
+- 作り直すときは、先に `src\KotoList.WinUI\bin\*\Release` と `obj\*\Release` を消す
+- バンドルの中に、日本語のリソースのパッケージ（`KotoList.WinUI_<バージョン>_language-ja.msix`）があることを確かめる。
+  ビルドツールの「使っていない言語のリソースを除く」処理が日本語まで除いてしまうため、
+  csproj で `AppxFilterOutUnusedLanguagesResourceFileMaps` を `False` にしてある。これが無いと、日本語の環境でも英語で表示される
+- `<拇印>` には、発行元（`Package.appxmanifest` の `Publisher`）と同じ名前の、コード署名用の証明書の拇印を指定する。
+  `Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq '<Publisher の値>'` で探す
+- ストアとの関連付けで csproj に足された `GenerateTemporaryStoreCertificate`（使い捨ての証明書でテスト パッケージに署名する設定）は、
+  コマンドラインで 3 つのプラットフォームをまとめると、
+  「`WinAppSdkRemoveDisposableSigningCertificate` タスクは、必要なパラメーター `CertificateThumbprint` に対して値を指定されていませんでした」
+  で失敗する（Microsoft.Windows.SDK.BuildTools.MSIX 1.7.251221100）。そのため、上のコマンドでは使わずに、証明書を指定している
 
 ## アプリ名（日本語名と英語名）
 

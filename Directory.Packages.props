@@ -22,7 +22,12 @@
     <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.93.0" />
 
     <!-- WinUI -->
-    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <!-- Windows App SDK は、まとめパッケージ（Microsoft.WindowsAppSDK）ではなく、使う部品だけを参照する。
+         まとめパッケージは AI と ML の部品（onnxruntime.dll、DirectML.dll）も入れて、アプリのパッケージが大きくなるため。
+         3 つのバージョンは同じにする（Runtime が、ほかの部品のバージョンと合っているかをビルドのときに確かめる） -->
+    <PackageVersion Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
 
     <!-- Tests（アサーションは Shouldly。FluentAssertions 8 以降は商用ライセンスのため使わない） -->
