@@ -30,15 +30,18 @@ public sealed class MsalAccessTokenProvider : IAccessTokenProvider
         var scopes = settings.Scopes;
 
         // 前回サインインしたアカウント、無ければ Windows にサインインしているアカウントで、画面を出さずに取る
-        var account = (await pca.GetAccountsAsync().ConfigureAwait(false)).FirstOrDefault()
-            ?? PublicClientApplication.OperatingSystemAccount;
+        var cachedAccount = (await pca.GetAccountsAsync().ConfigureAwait(false)).FirstOrDefault();
+        var account = cachedAccount ?? PublicClientApplication.OperatingSystemAccount;
         try
         {
             var silent = await pca.AcquireTokenSilent(scopes, account)
                 .ExecuteAsync(cancellationToken).ConfigureAwait(false);
             return silent.AccessToken;
         }
-        catch (MsalUiRequiredException)
+        catch (Exception ex) when (ex is MsalUiRequiredException
+            // Windows のアカウントで試すのは、使えれば画面を省けるというだけなので、
+            // サービスに断られたときも（To Do の無いアカウントなど）サインインの画面で選び直してもらう
+            || (cachedAccount is null && ex is MsalServiceException))
         {
             var builder = pca.AcquireTokenInteractive(scopes);
             if (settings.ParentWindowProvider is { } parent)

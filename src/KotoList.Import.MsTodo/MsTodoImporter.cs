@@ -3,6 +3,7 @@ using KotoList.Core.Domain;
 using KotoList.Core.Import;
 using KotoList.Core.Models;
 using Microsoft.Extensions.Logging;
+using System.Text.RegularExpressions;
 using Microsoft.Graph.Models;
 using Microsoft.Identity.Client;
 using Microsoft.Kiota.Abstractions;
@@ -268,10 +269,45 @@ public sealed partial class MsTodoImporter(
 
     private ImportException Fail(ImportErrorKind kind, Exception ex)
     {
-        // 例外のメッセージにはアカウント名などが入ることがあるので、種類だけを記録する（設計書 11 章）
-        LogFailed(logger, kind, ex.GetType().Name, ex.HResult);
+        // 例外のメッセージにはアカウント名などが入ることがあるので、種類とエラー コードだけを記録する（設計書 11 章）
+        LogFailed(logger, kind, ex.GetType().Name, ex.HResult, DescribeErrorCode(ex));
         return new ImportException(kind, ex);
     }
+
+    /// <summary>
+    /// 原因を調べるためのエラー コード（MSAL の ErrorCode、Entra の AADSTS 番号、HTTP の状態コード）。
+    /// どれもアカウントを特定する情報は含まない。
+    /// </summary>
+    internal static string DescribeErrorCode(Exception ex)
+    {
+        var parts = new List<string>();
+        if (ex is MsalException msal && !string.IsNullOrEmpty(msal.ErrorCode))
+        {
+            parts.Add(msal.ErrorCode);
+        }
+
+        if (ex is MsalServiceException service)
+        {
+            if (AadstsCode().Match(service.Message) is { Success: true } m)
+            {
+                parts.Add(m.Value);
+            }
+
+            if (service.StatusCode != 0)
+            {
+                parts.Add($"HTTP {service.StatusCode}");
+            }
+        }
+        else if (ex is ApiException api && api.ResponseStatusCode != 0)
+        {
+            parts.Add($"HTTP {api.ResponseStatusCode}");
+        }
+
+        return parts.Count == 0 ? "-" : string.Join(", ", parts);
+    }
+
+    [GeneratedRegex(@"AADSTS\d+")]
+    private static partial Regex AadstsCode();
 
     [LoggerMessage(Level = LogLevel.Information, Message = "To Do のプレビュー: リスト {ListCount} 件、タスク {TaskCount} 件（取り込み済み {AlreadyImported} 件）")]
     private static partial void LogPreview(ILogger logger, int listCount, int taskCount, int alreadyImported);
@@ -279,6 +315,6 @@ public sealed partial class MsTodoImporter(
     [LoggerMessage(Level = LogLevel.Information, Message = "To Do から取り込みました: 新しいリスト {ListCount} 件、タスク {TaskCount} 件、スキップ {Skipped} 件、警告 {Warnings} 件")]
     private static partial void LogImported(ILogger logger, int listCount, int taskCount, int skipped, int warnings);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "To Do の取り込みに失敗しました: {Kind}（{ExceptionType}, 0x{HResult:X8}）")]
-    private static partial void LogFailed(ILogger logger, ImportErrorKind kind, string exceptionType, int hResult);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "To Do の取り込みに失敗しました: {Kind}（{ExceptionType}, 0x{HResult:X8}, {ErrorCode}）")]
+    private static partial void LogFailed(ILogger logger, ImportErrorKind kind, string exceptionType, int hResult, string errorCode);
 }

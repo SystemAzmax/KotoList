@@ -19,4 +19,8 @@
     <ProjectReference Include="..\KotoList.Core\KotoList.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="KotoList.Import.MsTodo.Tests" />
+  </ItemGroup>
+
 </Project>

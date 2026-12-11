@@ -206,6 +206,18 @@ public class MsTodoImporterTests
         (await Should.ThrowAsync<ImportException>(() => importer.PreviewAsync(Ct))).Kind.ShouldBe(ImportErrorKind.SignInCanceled);
     }
 
+    [Fact]
+    public void ログに残すエラーコードはアカウントの情報を含まない()
+    {
+        var service = new Microsoft.Identity.Client.MsalServiceException(
+            "unauthorized_client",
+            "AADSTS700016: Application with identifier 'x' was not found in the directory 'user@example.com'.");
+        MsTodoImporter.DescribeErrorCode(service).ShouldBe("unauthorized_client, AADSTS700016");
+
+        MsTodoImporter.DescribeErrorCode(new ODataError { ResponseStatusCode = 503 }).ShouldBe("HTTP 503");
+        MsTodoImporter.DescribeErrorCode(new HttpRequestException("user@example.com")).ShouldBe("-");
+    }
+
     private static TodoTask TodoItem(
         string id,
         bool completed = false,
