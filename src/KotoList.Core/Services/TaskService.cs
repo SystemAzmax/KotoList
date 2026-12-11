@@ -90,15 +90,25 @@ public sealed class TaskService(
             await lists.SoftDeleteAsync(listId, ct).ConfigureAwait(false);
         }, ct);
 
-    /// <summary>リストを並べ替える。</summary>
-    /// <param name="previousSortKey">移動先の直前のリストのキー。先頭なら null。</param>
-    /// <param name="nextSortKey">移動先の直後のリストのキー。末尾なら null。</param>
-    public Task MoveListAsync(Guid listId, string? previousSortKey, string? nextSortKey, CancellationToken ct = default) =>
+    /// <summary>
+    /// リストを並べ替える。ふつうは動かしたリストのキーだけを変える（キーを作れないときは、すべて付け直す。
+    /// <see cref="SortKeyGenerator.Reorder"/>）。
+    /// </summary>
+    /// <param name="movedListId">動かしたリスト。</param>
+    /// <param name="orderedListIds">並べ替えたあとの順番に並べた、リストの ID。削除済みなど、見つからないものは無視する。</param>
+    /// <returns>キーを変えたリスト。</returns>
+    public Task<IReadOnlyList<TaskList>> ReorderListsAsync(Guid movedListId, IReadOnlyList<Guid> orderedListIds, CancellationToken ct = default) =>
         RunExclusiveAsync(async () =>
         {
-            var list = await GetListOrThrowAsync(listId, ct).ConfigureAwait(false);
-            list.SortKey = SortKeyGenerator.Between(previousSortKey, nextSortKey);
-            await lists.UpsertAsync(list, ct).ConfigureAwait(false);
+            ArgumentNullException.ThrowIfNull(orderedListIds);
+            var byId = (await lists.GetAllAsync(ct).ConfigureAwait(false)).ToDictionary(l => l.Id);
+            var ordered = orderedListIds.Select(id => byId.GetValueOrDefault(id)).OfType<TaskList>().ToList();
+            return await ReorderAsync(
+                ordered,
+                ordered.FindIndex(l => l.Id == movedListId),
+                l => l.SortKey,
+                (l, key) => l.SortKey = key,
+                l => lists.UpsertAsync(l, ct)).ConfigureAwait(false);
         }, ct);
 
     // ---- タスク ----
@@ -252,11 +262,30 @@ public sealed class TaskService(
             }
         }, ct);
 
-    /// <summary>リスト内で並べ替える。</summary>
-    /// <param name="previousSortKey">移動先の直前のタスクのキー。先頭なら null。</param>
-    /// <param name="nextSortKey">移動先の直後のタスクのキー。末尾なら null。</param>
-    public Task<TaskItem> ReorderTaskAsync(Guid taskId, string? previousSortKey, string? nextSortKey, CancellationToken ct = default) =>
-        UpdateTaskAsync(taskId, t => t.SortKey = SortKeyGenerator.Between(previousSortKey, nextSortKey), ct);
+    /// <summary>
+    /// リストの中でタスクを並べ替える。ふつうは動かしたタスクのキーだけを変える（キーを作れないときは、並べたタスクをすべて付け直す。
+    /// <see cref="SortKeyGenerator.Reorder"/>）。
+    /// </summary>
+    /// <param name="movedTaskId">動かしたタスク。</param>
+    /// <param name="orderedTaskIds">
+    /// 並べ替えたあとの順番に並べた、同じリストのタスクの ID（画面に並んでいる未完了のタスク）。
+    /// 別のリストのものや削除済みなど、見つからないものは無視する。
+    /// </param>
+    /// <returns>キーを変えたタスク。</returns>
+    public Task<IReadOnlyList<TaskItem>> ReorderTasksAsync(Guid movedTaskId, IReadOnlyList<Guid> orderedTaskIds, CancellationToken ct = default) =>
+        RunExclusiveAsync(async () =>
+        {
+            ArgumentNullException.ThrowIfNull(orderedTaskIds);
+            var moved = await GetTaskOrThrowAsync(movedTaskId, ct).ConfigureAwait(false);
+            var byId = (await items.GetByListAsync(moved.ListId, ct).ConfigureAwait(false)).ToDictionary(t => t.Id);
+            var ordered = orderedTaskIds.Select(id => byId.GetValueOrDefault(id)).OfType<TaskItem>().ToList();
+            return await ReorderAsync(
+                ordered,
+                ordered.FindIndex(t => t.Id == movedTaskId),
+                t => t.SortKey,
+                (t, key) => t.SortKey = key,
+                t => items.UpsertAsync(t, ct)).ConfigureAwait(false);
+        }, ct);
 
     /// <summary>別のリストの先頭へ移動する。</summary>
     public Task MoveTaskToListAsync(Guid taskId, Guid targetListId, CancellationToken ct = default) =>
@@ -391,6 +420,34 @@ public sealed class TaskService(
         !item.IsCompleted && !item.IsDeleted && item.ReminderAt > clock.UtcNow
             ? reminders.ScheduleAsync(item)
             : reminders.CancelAsync(item.Id);
+
+    /// <summary>並べ替えたあとのキーを決めて、キーが変わったものだけを保存する。</summary>
+    private static async Task<IReadOnlyList<T>> ReorderAsync<T>(
+        IReadOnlyList<T> ordered,
+        int movedIndex,
+        Func<T, string?> getKey,
+        Action<T, string> setKey,
+        Func<T, Task> save)
+    {
+        if (movedIndex < 0)
+        {
+            throw new KeyNotFoundException("動かした項目が、並べた項目の中にありません。");
+        }
+
+        var keys = SortKeyGenerator.Reorder(ordered.Select(getKey).ToList(), movedIndex);
+        var changed = new List<T>();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            if (keys[i] != getKey(ordered[i]))
+            {
+                setKey(ordered[i], keys[i]);
+                await save(ordered[i]).ConfigureAwait(false);
+                changed.Add(ordered[i]);
+            }
+        }
+
+        return changed;
+    }
 
     private async Task<string> GetTopSortKeyAsync(Guid listId, CancellationToken ct)
     {

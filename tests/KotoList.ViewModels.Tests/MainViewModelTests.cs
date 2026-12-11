@@ -281,4 +281,77 @@ public class MainViewModelTests
         renamed.ShouldBeFalse();
         await lists.DidNotReceive().UpsertAsync(Arg.Any<TaskList>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task MoveList_並びを変えて_動かしたリストのキーを保存する()
+    {
+        var thirdList = new TaskList { Name = "買い物", SortKey = "X" };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([defaultList, workList, thirdList]);
+        await viewModel.InitializeAsync("タスク");
+        var third = viewModel.Lists[2];
+
+        await viewModel.MoveListAsync(third, 0);
+
+        viewModel.Lists.Select(l => l.Name).ShouldBe(["買い物", "タスク", "仕事"]);
+        string.CompareOrdinal(third.List!.SortKey, defaultList.SortKey).ShouldBeLessThan(0);
+        await lists.Received(1).UpsertAsync(Arg.Is<TaskList>(l => l.Id == thirdList.Id), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task MoveList_同じ位置なら何もしない()
+    {
+        await viewModel.InitializeAsync("タスク");
+
+        await viewModel.MoveListAsync(viewModel.Lists[1], 1);
+
+        viewModel.Lists.Select(l => l.Name).ShouldBe(["タスク", "仕事"]);
+        await lists.DidNotReceive().UpsertAsync(Arg.Any<TaskList>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CanReorderTasks_ユーザーのリストのときだけ()
+    {
+        await viewModel.InitializeAsync("タスク");
+        viewModel.CanReorderTasks.ShouldBeFalse();
+
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        viewModel.CanReorderTasks.ShouldBeTrue();
+
+        await viewModel.SearchCommand.ExecuteAsync("牛乳");
+        viewModel.CanReorderTasks.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SaveTaskOrder_一覧の今の順番を保存する()
+    {
+        var a = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "B" };
+        var b = new TaskItem { ListId = workList.Id, Title = "B", SortKey = "D" };
+        var c = new TaskItem { ListId = workList.Id, Title = "C", SortKey = "F" };
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns([a, b, c]);
+        items.GetAsync(c.Id, Arg.Any<CancellationToken>()).Returns(c);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        // 一覧の部品が C を先頭へ動かしたあと
+        var taskC = viewModel.ActiveTasks[2];
+        viewModel.ActiveTasks.Move(2, 0);
+        await viewModel.SaveTaskOrderAsync(taskC);
+
+        string.CompareOrdinal(taskC.Model.SortKey, a.SortKey).ShouldBeLessThan(0);
+        await items.Received(1).UpsertAsync(Arg.Is<TaskItem>(t => t.Id == c.Id), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SaveTaskOrder_スマートリストでは保存しない()
+    {
+        var a = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "B" };
+        items.GetSmartListAsync(SmartListKind.MyDay, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([a]);
+        await viewModel.InitializeAsync("タスク");
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        await viewModel.SaveTaskOrderAsync(viewModel.ActiveTasks[0]);
+
+        await items.DidNotReceive().UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
+    }
 }

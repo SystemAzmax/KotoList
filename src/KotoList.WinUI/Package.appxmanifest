@@ -1,19 +1,24 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 
-<!-- Identity の Name と Publisher は仮の値。Partner Center で「ことリスト」「KotoList」の名前を予約したら、
-     Visual Studio の「パッケージ化と公開」→「アプリケーションをストアと関連付ける」で書き換わる（設計書 14 章） -->
+<!-- Identity の Name と Publisher は、Visual Studio の「パッケージ化と公開」→「アプリケーションをストアと関連付ける」で
+     Partner Center の値（予約した名前「ことリスト」「KotoList」のアプリ）にしたもの。手で変えない（設計書 14 章） -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-  IgnorableNamespaces="uap rescap com desktop">
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  IgnorableNamespaces="uap rescap com desktop mp">
 
   <Identity
-    Name="KotoList"
-    Publisher="CN=KotoList-Dev"
+    Name="F0C48714.KotoList"
+    Publisher="CN=984901FF-A7B3-415C-B173-06EC90101C99"
     Version="1.0.0.0" />
+
+  <!-- ストアとの関連付けで追加されたもの。PhonePublisherId が無いとマニフェストの検証で登録に失敗するため（DEP0700）、
+       WinUI のテンプレートと同じく 0 の GUID を入れている -->
+  <mp:PhoneIdentity PhoneProductId="b356719a-2e64-4063-9b99-3ecdb0cfbebe" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 
   <Properties>
     <!-- 表示名と説明は Strings\<言語>\Resources.resw にある。日本語は「ことリスト」、それ以外は「KotoList」 -->

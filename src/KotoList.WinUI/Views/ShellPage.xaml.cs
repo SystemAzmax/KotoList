@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.Windows.ApplicationModel.Resources;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 
 namespace KotoList.WinUI.Views;
@@ -31,6 +32,9 @@ public sealed partial class ShellPage : Page
     private TaskDetailViewModel? observedDetail;
 
     private bool updatingDueCalendar;
+
+    /// <summary>ドラッグしているリスト（左のリストの並べ替え）。</summary>
+    private NavItemViewModel? draggingList;
 
     public ShellPage()
     {
@@ -183,6 +187,35 @@ public sealed partial class ShellPage : Page
                 }
 
                 item.ContextFlyout = menu;
+
+                // ドラッグ＆ドロップで並べ替える。ほかのリストの上に落とすと、そのリストの位置に入る
+                item.CanDrag = true;
+                item.AllowDrop = true;
+                item.DragStarting += (_, e) =>
+                {
+                    draggingList = nav;
+                    e.Data.RequestedOperation = DataPackageOperation.Move;
+                };
+                item.DropCompleted += (_, _) => draggingList = null;
+                item.DragOver += (_, e) =>
+                {
+                    if (draggingList is not null && !ReferenceEquals(draggingList, nav))
+                    {
+                        e.AcceptedOperation = DataPackageOperation.Move;
+                    }
+                };
+                item.Drop += (_, e) =>
+                {
+                    var dragged = draggingList;
+                    draggingList = null;
+                    if (dragged is not null && !ReferenceEquals(dragged, nav))
+                    {
+                        e.Handled = true;
+
+                        // 並べ替えるとナビゲーションの項目を作り直すので、この項目のイベントが終わってから行う
+                        DispatcherQueue.TryEnqueue(async () => await ViewModel.MoveListAsync(dragged, ViewModel.Lists.IndexOf(nav)));
+                    }
+                };
 
                 // F2: リストの名前を変える（エクスプローラーと同じキー）
                 item.KeyDown += async (_, e) =>
@@ -400,6 +433,16 @@ public sealed partial class ShellPage : Page
         var other = ReferenceEquals(list, ActiveList) ? CompletedList : ActiveList;
         other.SelectedItem = null;
         ViewModel.SelectedTask = task;
+    }
+
+    private async void ActiveList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        // 一覧の中で並べ替えたら、その順番を保存する
+        if (args.DropResult == DataPackageOperation.Move && args.Items.FirstOrDefault() is TaskItemViewModel task)
+        {
+            await ViewModel.SaveTaskOrderAsync(task);
+            SyncTaskSelection();
+        }
     }
 
     private async void CompleteCheckBox_Click(object sender, RoutedEventArgs e)

@@ -37,9 +37,14 @@ dotnet ef migrations add <名前> --project src/KotoList.Data.Local --output-dir
 
 ## ストア版のパッケージ
 
-`Package.appxmanifest` の Identity（Name / Publisher）は仮の値。
-Partner Center でアプリ名を予約したら、Visual Studio の「パッケージ化と公開」→「アプリケーションをストアと関連付ける」で書き換える
-（手順は「[Partner Center での名前の予約](#partner-center-での名前の予約)」）。
+`Package.appxmanifest` の Identity（Name / Publisher）は、Visual Studio の「パッケージ化と公開」→「アプリケーションをストアと関連付ける」で
+Partner Center の値にしてある（手順は「[Partner Center での名前の予約](#partner-center-での名前の予約)」）。手で変えない。
+
+- 関連付けでは `mp:PhoneIdentity` が `PhonePublisherId` 無しで追加されることがある。そのままだと、配置のときに
+  「DEP0700: アプリケーションの登録に失敗しました。… 必要な属性 'PhonePublisherId' が見つかりません」で失敗するので、
+  `PhonePublisherId="00000000-0000-0000-0000-000000000000"` を付ける（関連付けをやり直したときも確かめる）
+- 関連付けでパッケージ名と発行元が変わると、Windows は別のアプリとして扱うため、前のパッケージのデータは見えなくなる。
+  前のアプリで「エクスポート...」してから、新しいアプリで「インポート...」する
 バージョンは「[バージョンの上げ方](#バージョンの上げ方)」を参照する。
 
 ストアに出すパッケージを作るときの設定は、`KotoList.WinUI.csproj` に入れてある。

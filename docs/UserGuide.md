@@ -50,6 +50,7 @@ If you used Microsoft To Do, you can bring over all your lists and tasks at once
 | Completed | Tasks you have completed |
 | New list | Creates a new list |
 | Rename list | Right-click a list and select "Rename list", or select the list and press F2. You can rename the default list "Tasks" too |
+| Reorder lists | Drag a list and drop it on another list to move it to that list's position |
 | Delete list | Right-click a list and select "Delete list". All tasks in the list are deleted too. The default list "Tasks" can't be deleted |
 
 ### Tasks
@@ -58,6 +59,7 @@ If you used Microsoft To Do, you can bring over all your lists and tasks at once
 | --- | --- |
 | Complete a task | Select the circle to the left of the task. Completed tasks are grouped under "Completed" at the bottom of the list |
 | Mark as important | Select the ☆ to the right of the task |
+| Reorder tasks | Drag a task and drop it where you want it. This works in your own lists (such as "Tasks"). Tasks can't be reordered in the five lists at the top, such as "My Day", or in search results |
 | Open the details | Select a task to open its details on the right. Select "Close" to close them |
 | Search | Type in "Search" at the top and press Enter to search task titles, notes and steps. Clear the search box to return to the list |
 

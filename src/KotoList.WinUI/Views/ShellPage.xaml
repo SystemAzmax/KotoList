@@ -355,10 +355,15 @@
                             </InfoBar>
                         </StackPanel>
 
+                        <!-- ユーザーのリストでは、ドラッグ＆ドロップで並べ替えられる（スマートリストと検索結果ではできない） -->
                         <ListView
                             x:Name="ActiveList"
                             x:Uid="ActiveList"
                             Grid.Row="1"
+                            AllowDrop="{x:Bind ViewModel.CanReorderTasks, Mode=OneWay}"
+                            CanDragItems="{x:Bind ViewModel.CanReorderTasks, Mode=OneWay}"
+                            CanReorderItems="{x:Bind ViewModel.CanReorderTasks, Mode=OneWay}"
+                            DragItemsCompleted="ActiveList_DragItemsCompleted"
                             ItemTemplate="{StaticResource TaskItemTemplate}"
                             ItemsSource="{x:Bind ViewModel.ActiveTasks}"
                             KeyDown="TaskList_KeyDown"

@@ -337,4 +337,92 @@ public class TaskServiceTests
         item.Note.ShouldBe("メモ");
         item.DueDate.ShouldBe(clock.Today);
     }
+
+    [Fact]
+    public async Task ReorderLists_動かしたリストのキーだけを変えて保存する()
+    {
+        var a = new TaskList { Name = "A", SortKey = "B" };
+        var b = new TaskList { Name = "B", SortKey = "D" };
+        var c = new TaskList { Name = "C", SortKey = "F" };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([a, b, c]);
+
+        // C を先頭へ
+        var changed = await service.ReorderListsAsync(c.Id, [c.Id, a.Id, b.Id], TestContext.Current.CancellationToken);
+
+        changed.ShouldBe([c]);
+        string.CompareOrdinal(c.SortKey, a.SortKey).ShouldBeLessThan(0);
+        a.SortKey.ShouldBe("B");
+        b.SortKey.ShouldBe("D");
+        await lists.Received(1).UpsertAsync(c, Arg.Any<CancellationToken>());
+        await lists.Received(1).UpsertAsync(Arg.Any<TaskList>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReorderLists_キーが重複していたらすべて付け直す()
+    {
+        var a = new TaskList { Name = "A", SortKey = "V" };
+        var b = new TaskList { Name = "B", SortKey = "V" };
+        var c = new TaskList { Name = "C", SortKey = "V" };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([a, b, c]);
+
+        await service.ReorderListsAsync(c.Id, [a.Id, c.Id, b.Id], TestContext.Current.CancellationToken);
+
+        new[] { a.SortKey, c.SortKey, b.SortKey }.ShouldBe(["V", "W", "X"]);
+    }
+
+    [Fact]
+    public async Task ReorderLists_見つからないIDは無視する()
+    {
+        var a = new TaskList { Name = "A", SortKey = "B" };
+        var b = new TaskList { Name = "B", SortKey = "D" };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([a, b]);
+
+        await service.ReorderListsAsync(b.Id, [b.Id, Guid.NewGuid(), a.Id], TestContext.Current.CancellationToken);
+
+        string.CompareOrdinal(b.SortKey, a.SortKey).ShouldBeLessThan(0);
+    }
+
+    [Fact]
+    public async Task ReorderLists_動かしたリストが無ければ例外()
+    {
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([new TaskList { SortKey = "V" }]);
+
+        await Should.ThrowAsync<KeyNotFoundException>(
+            () => service.ReorderListsAsync(Guid.NewGuid(), [], TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ReorderTasks_同じリストのタスクの間に入れる()
+    {
+        var listId = Guid.NewGuid();
+        var a = new TaskItem { ListId = listId, Title = "A", SortKey = "B" };
+        var b = new TaskItem { ListId = listId, Title = "B", SortKey = "D" };
+        var c = new TaskItem { ListId = listId, Title = "C", SortKey = "F" };
+        items.GetAsync(a.Id, Arg.Any<CancellationToken>()).Returns(a);
+        items.GetByListAsync(listId, Arg.Any<CancellationToken>()).Returns([a, b, c]);
+
+        // A を B と C の間へ
+        var changed = await service.ReorderTasksAsync(a.Id, [b.Id, a.Id, c.Id], TestContext.Current.CancellationToken);
+
+        changed.ShouldBe([a]);
+        string.CompareOrdinal(b.SortKey, a.SortKey).ShouldBeLessThan(0);
+        string.CompareOrdinal(a.SortKey, c.SortKey).ShouldBeLessThan(0);
+        await items.Received(1).UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReorderTasks_別のリストのタスクは並べる対象にしない()
+    {
+        var listId = Guid.NewGuid();
+        var a = new TaskItem { ListId = listId, Title = "A", SortKey = "B" };
+        var b = new TaskItem { ListId = listId, Title = "B", SortKey = "D" };
+        var other = new TaskItem { ListId = Guid.NewGuid(), Title = "別", SortKey = "C" };
+        items.GetAsync(b.Id, Arg.Any<CancellationToken>()).Returns(b);
+        items.GetByListAsync(listId, Arg.Any<CancellationToken>()).Returns([a, b]);
+
+        await service.ReorderTasksAsync(b.Id, [b.Id, other.Id, a.Id], TestContext.Current.CancellationToken);
+
+        string.CompareOrdinal(b.SortKey, a.SortKey).ShouldBeLessThan(0);
+        other.SortKey.ShouldBe("C");
+    }
 }

@@ -90,6 +90,48 @@ public static class SortKeyGenerator
         return BeforeCore(key);
     }
 
+    /// <summary>
+    /// 項目を並べ替えたあとのキーを決める。
+    /// ふつうは、動かした項目のキーだけを前後のキーの間の値にする。
+    /// 前後のキーが重複している、順番どおりでない、形式が正しくないなどで間の値を作れないときは、
+    /// 並べたすべての項目のキーを付け直す（取り込んだデータや、手で直したバックアップでも並べ替えられるようにするため）。
+    /// </summary>
+    /// <param name="orderedKeys">並べ替えたあとの順番に並べた、今のキー。</param>
+    /// <param name="movedIndex">動かした項目の位置。</param>
+    /// <returns>新しいキー（<paramref name="orderedKeys"/> と同じ順番と数。変えない項目は今のキーのまま）。</returns>
+    public static IReadOnlyList<string> Reorder(IReadOnlyList<string?> orderedKeys, int movedIndex)
+    {
+        ArgumentNullException.ThrowIfNull(orderedKeys);
+        ArgumentOutOfRangeException.ThrowIfNegative(movedIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(movedIndex, orderedKeys.Count);
+
+        var before = movedIndex > 0 ? orderedKeys[movedIndex - 1] : null;
+        var after = movedIndex < orderedKeys.Count - 1 ? orderedKeys[movedIndex + 1] : null;
+        var hasBefore = movedIndex > 0;
+        var hasAfter = movedIndex < orderedKeys.Count - 1;
+
+        var canInsert = (!hasBefore || IsValid(before))
+            && (!hasAfter || IsValid(after))
+            && (!hasBefore || !hasAfter || string.CompareOrdinal(before, after) < 0);
+        if (canInsert)
+        {
+            var keys = orderedKeys.Select(k => k ?? "").ToArray();
+            keys[movedIndex] = Between(before, after);
+            return keys;
+        }
+
+        // すべて付け直す（先頭から 1 つずつ大きくする）
+        var renumbered = new string[orderedKeys.Count];
+        string? previous = null;
+        for (var i = 0; i < renumbered.Length; i++)
+        {
+            previous = After(previous);
+            renumbered[i] = previous;
+        }
+
+        return renumbered;
+    }
+
     /// <summary>キーとして正しい形式か（空でない、使える文字だけ、末尾が '0' でない）。</summary>
     public static bool IsValid(string? key) =>
         !string.IsNullOrEmpty(key)

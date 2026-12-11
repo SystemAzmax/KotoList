@@ -45,6 +45,7 @@ public sealed partial class MainViewModel(
     /// <summary>選んでいるリスト。検索中は null。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanAddTask))]
+    [NotifyPropertyChangedFor(nameof(CanReorderTasks))]
     [NotifyCanExecuteChangedFor(nameof(AddTaskCommand))]
     public partial NavItemViewModel? SelectedNavItem { get; set; }
 
@@ -74,6 +75,12 @@ public sealed partial class MainViewModel(
 
     /// <summary>タスクを追加できるか（完了済みと検索結果には追加できない）。</summary>
     public bool CanAddTask => SelectedNavItem is not null && SelectedNavItem.SmartList != SmartListKind.Completed;
+
+    /// <summary>
+    /// タスクを並べ替えられるか（ユーザーのリストを表示しているときだけ。
+    /// スマートリストと検索結果は、別々のリストのタスクが混ざるので並べ替えない）。
+    /// </summary>
+    public bool CanReorderTasks => SelectedNavItem?.ListId is not null;
 
     /// <summary>詳細ペインを開いているか。false にすると選択を解除する。</summary>
     public bool IsDetailOpen
@@ -350,6 +357,55 @@ public sealed partial class MainViewModel(
         list.Name = renamed.Name;
         nav.Name = renamed.Name;
         return true;
+    }
+
+    /// <summary>リストを並べ替える（ドラッグ＆ドロップ）。スマートリストは動かさない。</summary>
+    /// <param name="nav">動かすリスト。</param>
+    /// <param name="newIndex">移動先の位置（<see cref="Lists"/> の中での位置）。</param>
+    public async Task MoveListAsync(NavItemViewModel nav, int newIndex)
+    {
+        ArgumentNullException.ThrowIfNull(nav);
+
+        var oldIndex = Lists.IndexOf(nav);
+        if (oldIndex < 0 || nav.List is null || Lists.Count == 0)
+        {
+            return;
+        }
+
+        newIndex = Math.Clamp(newIndex, 0, Lists.Count - 1);
+        if (newIndex == oldIndex)
+        {
+            return;
+        }
+
+        Lists.Move(oldIndex, newIndex);
+        var changed = await taskService.ReorderListsAsync(nav.List.Id, [.. Lists.Select(n => n.List!.Id)]);
+        foreach (var list in changed)
+        {
+            if (Lists.FirstOrDefault(n => n.ListId == list.Id)?.List is { } shown)
+            {
+                shown.SortKey = list.SortKey;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 一覧でタスクを並べ替えたあとに呼ぶ（ドラッグ＆ドロップ。並べ替えは一覧の部品が <see cref="ActiveTasks"/> で済ませている）。
+    /// 今の <see cref="ActiveTasks"/> の順番を保存する。
+    /// </summary>
+    public async Task SaveTaskOrderAsync(TaskItemViewModel task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        if (!CanReorderTasks || !ActiveTasks.Contains(task))
+        {
+            return;
+        }
+
+        var changed = await taskService.ReorderTasksAsync(task.Id, [.. ActiveTasks.Select(t => t.Id)]);
+        foreach (var item in changed)
+        {
+            ActiveTasks.FirstOrDefault(t => t.Id == item.Id)?.Update(item, clock.Today);
+        }
     }
 
     /// <summary>選んでいるリストを削除する。確認は呼び出す側（UI）で行う。既定のリストは削除できない。</summary>

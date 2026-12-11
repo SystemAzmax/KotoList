@@ -134,5 +134,70 @@ public class SortKeyGeneratorTests
         keys.ShouldAllBe(k => SortKeyGenerator.IsValid(k));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Reorder_動かした項目のキーだけを前後の間の値にする(int movedIndex)
+    {
+        // 並べ替えたあとの順番。動かした項目のキーは、元の位置のキー（順番どおりでない）
+        var keys = new List<string?> { "B", "D", "F" };
+        keys.Insert(movedIndex, "Z");
+
+        var result = SortKeyGenerator.Reorder(keys, movedIndex);
+
+        result.Count.ShouldBe(4);
+        result.Where((_, i) => i != movedIndex).ShouldBe(["B", "D", "F"]);
+        result.ShouldBe(result.Order(StringComparer.Ordinal).ToList());
+        SortKeyGenerator.IsValid(result[movedIndex]).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Reorder_末尾に動かしたら最後のキーの後ろにする()
+    {
+        var result = SortKeyGenerator.Reorder(["B", "D", "A"], 2);
+
+        result.ShouldBe(["B", "D", "E"]);
+    }
+
+    [Fact]
+    public void Reorder_1件だけなら中央のキーにする()
+    {
+        SortKeyGenerator.Reorder(["X"], 0).ShouldBe(["V"]);
+    }
+
+    [Theory]
+    [InlineData("C", "C")]
+    [InlineData("D", "C")]
+    [InlineData("C0", "D")]
+    [InlineData("", "D")]
+    [InlineData(null, "D")]
+    public void Reorder_前後のキーから作れなければすべて付け直す(string? before, string after)
+    {
+        var result = SortKeyGenerator.Reorder([before, "Z", after], 1);
+
+        result.ShouldBe(["V", "W", "X"]);
+    }
+
+    [Fact]
+    public void Reorder_付け直したキーも順番どおりで正しい形式()
+    {
+        var keys = Enumerable.Repeat<string?>("A", 100).ToList();
+
+        var result = SortKeyGenerator.Reorder(keys, 50);
+
+        result.ShouldBe(result.Order(StringComparer.Ordinal).ToList());
+        result.Distinct().Count().ShouldBe(100);
+        result.ShouldAllBe(k => SortKeyGenerator.IsValid(k));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(2)]
+    public void Reorder_位置が範囲外なら例外(int movedIndex)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => SortKeyGenerator.Reorder(["A", "B"], movedIndex));
+    }
+
     private static bool IsOrdered(string a, string b) => string.CompareOrdinal(a, b) < 0;
 }
