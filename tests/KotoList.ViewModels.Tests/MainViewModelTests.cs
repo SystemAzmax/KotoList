@@ -225,4 +225,60 @@ public class MainViewModelTests
         viewModel.IsSearching.ShouldBeFalse();
         viewModel.SelectedNavItem.ShouldBe(viewModel.SmartLists[0]);
     }
+
+    [Fact]
+    public async Task RenameList_前後の空白を除いた名前で保存し_表示名も変える()
+    {
+        lists.GetAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(new TaskList { Id = workList.Id, Name = "仕事", SortKey = "W" });
+        await viewModel.InitializeAsync("タスク");
+        var nav = viewModel.Lists[1];
+
+        var renamed = await viewModel.RenameListAsync(nav, "  仕事（急ぎ）  ");
+
+        renamed.ShouldBeTrue();
+        nav.Name.ShouldBe("仕事（急ぎ）");
+        nav.List!.Name.ShouldBe("仕事（急ぎ）");
+        await lists.Received(1).UpsertAsync(Arg.Is<TaskList>(l => l.Id == workList.Id && l.Name == "仕事（急ぎ）"), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RenameList_既定のリストも名前を変えられる()
+    {
+        lists.GetAsync(defaultList.Id, Arg.Any<CancellationToken>()).Returns(defaultList);
+        await viewModel.InitializeAsync("タスク");
+
+        var renamed = await viewModel.RenameListAsync(viewModel.Lists[0], "受信箱");
+
+        renamed.ShouldBeTrue();
+        viewModel.Lists[0].Name.ShouldBe("受信箱");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    [InlineData("仕事")]
+    [InlineData(" 仕事 ")]
+    public async Task RenameList_空か今と同じ名前なら何もしない(string? name)
+    {
+        await viewModel.InitializeAsync("タスク");
+        var nav = viewModel.Lists[1];
+
+        var renamed = await viewModel.RenameListAsync(nav, name);
+
+        renamed.ShouldBeFalse();
+        nav.Name.ShouldBe("仕事");
+        await lists.DidNotReceive().UpsertAsync(Arg.Any<TaskList>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RenameList_スマートリストは名前を変えない()
+    {
+        await viewModel.InitializeAsync("タスク");
+
+        var renamed = await viewModel.RenameListAsync(viewModel.SmartLists[0], "今日");
+
+        renamed.ShouldBeFalse();
+        await lists.DidNotReceive().UpsertAsync(Arg.Any<TaskList>(), Arg.Any<CancellationToken>());
+    }
 }

@@ -336,9 +336,10 @@
                         </Grid.RowDefinitions>
 
                         <StackPanel Spacing="12">
+                            <!-- 見出し（リスト名か検索結果）。リストの名前を変えたときも更新するため、コードで設定する（UpdateHeader） -->
                             <TextBlock
+                                x:Name="HeaderText"
                                 Style="{StaticResource TitleTextBlockStyle}"
-                                Text="{x:Bind local:ShellPage.GetHeader(ViewModel.SelectedNavItem, ViewModel.SearchKeyword), Mode=OneWay}"
                                 TextTrimming="CharacterEllipsis" />
 
                             <!-- 「To Do から取り込む」への案内（設計書 8 章：初回起動時の導線）。閉じるか取り込むまで出す -->

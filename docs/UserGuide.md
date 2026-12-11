@@ -48,7 +48,9 @@ If you used Microsoft To Do, you can bring over all your lists and tasks at once
 | Planned | Open tasks with a due date |
 | All | All open tasks |
 | Completed | Tasks you have completed |
-| New list | Creates a new list. To delete a list, right-click it and select "Delete list". The default list "Tasks" can't be deleted |
+| New list | Creates a new list |
+| Rename list | Right-click a list and select "Rename list", or select the list and press F2. You can rename the default list "Tasks" too |
+| Delete list | Right-click a list and select "Delete list". All tasks in the list are deleted too. The default list "Tasks" can't be deleted |
 
 ### Tasks
 
@@ -92,6 +94,7 @@ When a reminder is due, KotoList shows a Windows notification, even if the app i
 | Ctrl + D | Marks the selected task as complete or not complete |
 | Ctrl + T | Adds the selected task to "My Day" or removes it |
 | Delete | Deletes the selected task (when the task list has focus) |
+| F2 | Renames the selected list (when the lists on the left have focus) |
 
 ### Settings
 

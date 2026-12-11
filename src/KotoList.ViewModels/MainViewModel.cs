@@ -331,6 +331,27 @@ public sealed partial class MainViewModel(
         SelectedNavItem = nav;
     }
 
+    /// <summary>
+    /// リストの名前を変える（既定のリストも変えられる）。名前を入れる画面は呼び出す側（UI）で出す。
+    /// スマートリスト、空の名前、今と同じ名前のときは何もしない。
+    /// </summary>
+    /// <returns>名前を変えたか。</returns>
+    public async Task<bool> RenameListAsync(NavItemViewModel nav, string? name)
+    {
+        ArgumentNullException.ThrowIfNull(nav);
+
+        var trimmed = name?.Trim();
+        if (nav.List is not { } list || string.IsNullOrEmpty(trimmed) || trimmed == list.Name)
+        {
+            return false;
+        }
+
+        var renamed = await taskService.RenameListAsync(list.Id, trimmed);
+        list.Name = renamed.Name;
+        nav.Name = renamed.Name;
+        return true;
+    }
+
     /// <summary>選んでいるリストを削除する。確認は呼び出す側（UI）で行う。既定のリストは削除できない。</summary>
     [RelayCommand]
     private async Task DeleteSelectedListAsync()

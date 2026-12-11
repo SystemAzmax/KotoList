@@ -165,12 +165,34 @@ public sealed partial class ShellPage : Page
             foreach (var nav in ViewModel.Lists)
             {
                 var item = CreateNavItem(nav, nav.Name, "");
+
+                // 右クリックのメニュー: 名前の変更（すべてのリスト）と削除（既定のリスト以外）
+                var rename = new MenuFlyoutItem
+                {
+                    Text = Strings.GetString("RenameListMenuItem"),
+                    Icon = new SymbolIcon(Symbol.Rename),
+                    KeyboardAcceleratorTextOverride = "F2",
+                };
+                rename.Click += async (_, _) => await ShowRenameListDialogAsync(nav);
+                var menu = new MenuFlyout { Items = { rename } };
                 if (nav.List is { IsDefault: false })
                 {
                     var delete = new MenuFlyoutItem { Text = Strings.GetString("DeleteListMenuItem"), Icon = new SymbolIcon(Symbol.Delete) };
                     delete.Click += async (_, _) => await ConfirmDeleteListAsync(nav);
-                    item.ContextFlyout = new MenuFlyout { Items = { delete } };
+                    menu.Items.Add(delete);
                 }
+
+                item.ContextFlyout = menu;
+
+                // F2: リストの名前を変える（エクスプローラーと同じキー）
+                item.KeyDown += async (_, e) =>
+                {
+                    if (e.Key == VirtualKey.F2)
+                    {
+                        e.Handled = true;
+                        await ShowRenameListDialogAsync(nav);
+                    }
+                };
 
                 NavView.MenuItems.Add(item);
             }
@@ -288,6 +310,11 @@ public sealed partial class ShellPage : Page
 
                 // 完了済みのスマートリストでは、完了済みを最初から開いておく
                 CompletedExpander.IsExpanded = ViewModel.SelectedNavItem?.SmartList == SmartListKind.Completed;
+                UpdateHeader();
+                break;
+
+            case nameof(MainViewModel.SearchKeyword):
+                UpdateHeader();
                 break;
 
             case nameof(MainViewModel.SelectedTask):
@@ -299,6 +326,9 @@ public sealed partial class ShellPage : Page
                 break;
         }
     }
+
+    /// <summary>一覧の見出し（リスト名か検索結果）を設定する。</summary>
+    private void UpdateHeader() => HeaderText.Text = GetHeader(ViewModel.SelectedNavItem, ViewModel.SearchKeyword);
 
     // ---- 詳細ペインの期限、リマインダー、繰り返しの文字 ----
 
@@ -700,6 +730,42 @@ public sealed partial class ShellPage : Page
         {
             await ViewModel.CreateListCommand.ExecuteAsync(nameBox.Text);
         }
+    }
+
+    /// <summary>リストの名前を変えるダイアログ。名前を変えたら、ナビゲーションと見出しを更新する。</summary>
+    private async Task ShowRenameListDialogAsync(NavItemViewModel nav)
+    {
+        var nameBox = new TextBox { Text = nav.Name, PlaceholderText = Strings.GetString("NewListDialog_Placeholder") };
+        AutomationProperties.SetName(nameBox, Strings.GetString("NewListDialog_Placeholder"));
+
+        // 開いたら名前をすべて選んでおき、そのまま打ち直せるようにする
+        nameBox.Loaded += (_, _) =>
+        {
+            nameBox.Focus(FocusState.Programmatic);
+            nameBox.SelectAll();
+        };
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = Strings.GetString("RenameListDialog_Title"),
+            Content = nameBox,
+            PrimaryButtonText = Strings.GetString("Dialog_Save"),
+            CloseButtonText = Strings.GetString("Dialog_Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+
+        // 名前が空のあいだは保存できないようにする
+        nameBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text);
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary
+            || !await ViewModel.RenameListAsync(nav, nameBox.Text))
+        {
+            return;
+        }
+
+        RebuildNavItems();
+        UpdateHeader();
     }
 
     /// <summary>繰り返しを細かく指定するダイアログ。キャンセルしたら null を返す。</summary>
