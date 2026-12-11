@@ -31,17 +31,20 @@ public sealed partial class MsTodoImportDialog : ContentDialog
 
     // ---- x:Bind で使う関数 ----
 
-    public static string ListLabel(string name, int taskCount, bool isDefault) =>
-        Format(isDefault ? "MsTodo_DefaultListFormat" : "MsTodo_ListFormat", name, taskCount);
+    public static string LoadingText(int loadedCount) => Format("MsTodo_LoadingFormat", loadedCount);
+
+    public static string ListLabel(string name, int openTaskCount, bool isDefault) =>
+        Format(isDefault ? "MsTodo_DefaultListFormat" : "MsTodo_ListFormat", name, openTaskCount);
 
     public static string AlreadyImportedText(int count) => Format("MsTodo_AlreadyImportedFormat", count);
 
-    public static string SummaryText(int count) => Format("MsTodo_SummaryFormat", count);
+    public static string SummaryText(int openCount, bool includeCompleted) =>
+        Format(includeCompleted ? "MsTodo_SummaryWithCompletedFormat" : "MsTodo_SummaryFormat", openCount);
 
-    public static string ImportingText(string? listName, int processed, int total) =>
-        listName is null
-            ? Format("MsTodo_ImportingNoList", processed, total)
-            : Format("MsTodo_ImportingFormat", listName, processed, total);
+    public static string ImportingText(string? listName, int processed, int total, bool isLoading, int loadedCount) =>
+        isLoading ? Format("MsTodo_LoadingCompletedFormat", loadedCount)
+        : listName is null ? Format("MsTodo_ImportingNoList", processed, total)
+        : Format("MsTodo_ImportingFormat", listName, processed, total);
 
     public static double Percent(int processed, int total) => total == 0 ? 0 : 100.0 * processed / total;
 

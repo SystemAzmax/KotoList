@@ -32,40 +32,82 @@ public class MsTodoImporterTests
         store.GetTasksBySourceAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
         store.SaveAsync(Arg.Do<ImportBatch>(saved.Add), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         source.GetListsAsync(Arg.Any<CancellationToken>()).Returns([todoDefault, todoWork]);
-        source.GetTasksAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
+        source.GetTasksAsync(Arg.Any<string>(), Arg.Any<MsTodoTaskFilter>(), Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
 
         importer = new MsTodoImporter(source, store, lists, items, settings, NullLogger<MsTodoImporter>.Instance);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private static IProgress<int>? AnyProgress => Arg.Any<IProgress<int>?>();
+
+    /// <summary>To Do のリストの未完了のタスク。読んだ件数として、タスクの数を知らせる。</summary>
+    private void OpenTasks(string listId, IReadOnlyList<TodoTask> tasks) => SetTasks(listId, MsTodoTaskFilter.Open, tasks);
+
+    /// <summary>To Do のリストの完了済みのタスク。読んだ件数として、タスクの数を知らせる。</summary>
+    private void CompletedTasks(string listId, IReadOnlyList<TodoTask> tasks) => SetTasks(listId, MsTodoTaskFilter.Completed, tasks);
+
+    private void SetTasks(string listId, MsTodoTaskFilter filter, IReadOnlyList<TodoTask> tasks) =>
+        source.GetTasksAsync(listId, filter, Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                call.ArgAt<IProgress<int>?>(2)?.Report(tasks.Count);
+                return tasks;
+            });
+
     [Fact]
     public async Task Preview_リストごとの件数と_取り込み済みの件数を返す()
     {
-        source.GetTasksAsync("L-default", Arg.Any<CancellationToken>()).Returns([TodoItem("a"), TodoItem("b", completed: true)]);
-        source.GetTasksAsync("L-work", Arg.Any<CancellationToken>()).Returns([TodoItem("c")]);
+        OpenTasks("L-default", [TodoItem("a"), TodoItem("b")]);
+        OpenTasks("L-work", [TodoItem("c")]);
         store.GetTasksBySourceAsync(TaskSources.MicrosoftToDo, Arg.Any<CancellationToken>())
-            .Returns([new TaskItem { Title = "c", SourceId = "c", Source = TaskSources.MicrosoftToDo }]);
+            .Returns([new TaskItem { Title = "x", SourceId = "x", Source = TaskSources.MicrosoftToDo }]);
+        var loaded = new List<int>();
 
-        var preview = await importer.PreviewAsync(Ct);
+        var preview = await importer.PreviewAsync(new SyncProgress<int>(loaded.Add), Ct);
 
         preview.Lists.ShouldBe([
-            new ImportListPreview("L-default", "Tasks", 2, 1, IsDefault: true),
-            new ImportListPreview("L-work", "仕事", 1, 0, IsDefault: false),
+            new ImportListPreview("L-default", "Tasks", 2, IsDefault: true),
+            new ImportListPreview("L-work", "仕事", 1, IsDefault: false),
         ]);
-        preview.TotalTaskCount.ShouldBe(3);
+        preview.TotalOpenTaskCount.ShouldBe(3);
+
+        // 前に取り込んだタスクは、ことリストの側で数える（完了済みは読んでいないため）
         preview.AlreadyImportedTaskCount.ShouldBe(1);
+
+        // 読み込んだ件数の合計を知らせる
+        loaded.Max().ShouldBe(3);
+
+        // 完了済みは、取り込むときまで読まない
+        await source.DidNotReceive().GetTasksAsync(Arg.Any<string>(), MsTodoTaskFilter.Completed, AnyProgress, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Preview_リストは並行して読み_並びはTo_Doのままにする()
+    {
+        // 先頭のリストの読み込みが後から終わる
+        var slow = new TaskCompletionSource<IReadOnlyList<TodoTask>>();
+        source.GetTasksAsync("L-default", MsTodoTaskFilter.Open, AnyProgress, Arg.Any<CancellationToken>()).Returns(slow.Task);
+        OpenTasks("L-work", [TodoItem("c")]);
+
+        var previewTask = importer.PreviewAsync(null, Ct);
+        // 先頭のリストを待たずに、次のリストを読み始めている
+        _ = source.Received().GetTasksAsync("L-work", MsTodoTaskFilter.Open, AnyProgress, Arg.Any<CancellationToken>());
+        slow.SetResult([TodoItem("a")]);
+        var preview = await previewTask;
+
+        preview.Lists.Select(l => l.SourceId).ShouldBe(["L-default", "L-work"]);
     }
 
     [Fact]
     public async Task Import_既定のリストは既定のリストへ_ほかは新しいリストを作って取り込む()
     {
-        source.GetTasksAsync("L-default", Arg.Any<CancellationToken>()).Returns([TodoItem("a")]);
-        source.GetTasksAsync("L-work", Arg.Any<CancellationToken>()).Returns([
+        OpenTasks("L-default", [TodoItem("a")]);
+        OpenTasks("L-work", [
             TodoItem("old", created: new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), steps: ["手順1", "手順2"]),
             TodoItem("new", created: new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.Zero)),
         ]);
-        await importer.PreviewAsync(Ct);
+        await importer.PreviewAsync(null, Ct);
 
         var result = await importer.ImportAsync(new ImportOptions(["L-default", "L-work"], IncludeCompleted: false), null, Ct);
 
@@ -91,19 +133,45 @@ public class MsTodoImporterTests
         saved[1].Steps.ShouldAllBe(s => s.TaskId == saved[1].Tasks[1].Id);
 
         // プレビューで読み込んだ内容を使い、もう一度読み込まない
-        await source.Received(1).GetTasksAsync("L-work", Arg.Any<CancellationToken>());
+        await source.Received(1).GetTasksAsync("L-work", MsTodoTaskFilter.Open, AnyProgress, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Import_選んだリストだけを_指定がなければ完了済みを除いて取り込む()
+    public async Task Import_選んだリストだけを_指定がなければ完了済みを読まずに取り込む()
     {
-        source.GetTasksAsync("L-work", Arg.Any<CancellationToken>()).Returns([TodoItem("open"), TodoItem("done", completed: true)]);
+        OpenTasks("L-work", [TodoItem("open")]);
+        CompletedTasks("L-work", [TodoItem("done", completed: true)]);
 
         var result = await importer.ImportAsync(new ImportOptions(["L-work"], IncludeCompleted: false), null, Ct);
 
         result.ImportedTaskCount.ShouldBe(1);
         saved.Single().Tasks.Single().Title.ShouldBe("open");
-        await source.DidNotReceive().GetTasksAsync("L-default", Arg.Any<CancellationToken>());
+        await source.DidNotReceive().GetTasksAsync("L-default", Arg.Any<MsTodoTaskFilter>(), AnyProgress, Arg.Any<CancellationToken>());
+        await source.DidNotReceive().GetTasksAsync(Arg.Any<string>(), MsTodoTaskFilter.Completed, AnyProgress, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Import_完了済みも含めるときは_取り込むときに読み込み_読み込んだ件数を知らせる()
+    {
+        OpenTasks("L-work", [TodoItem("open", created: new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.Zero))]);
+        CompletedTasks("L-work", [
+            TodoItem("done1", completed: true, created: new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero)),
+            TodoItem("done2", completed: true, created: new DateTimeOffset(2026, 12, 9, 0, 0, 0, TimeSpan.Zero)),
+        ]);
+        await importer.PreviewAsync(null, Ct);
+        var reports = new List<ImportProgress>();
+
+        var result = await importer.ImportAsync(new ImportOptions(["L-work"], IncludeCompleted: true), new SyncProgress<ImportProgress>(reports.Add), Ct);
+
+        result.ImportedTaskCount.ShouldBe(3);
+        saved.Single().Tasks.Select(t => t.Title).ShouldBe(["done2", "open", "done1"]);
+
+        // 完了済みを読み込んでいる間は、読み込んだ数を知らせ、そのあと取り込みの進み具合を知らせる
+        reports[0].ShouldBe(new ImportProgress(0, 0, null, LoadedTaskCount: 2));
+        reports[1].ShouldBe(new ImportProgress(0, 3, "仕事"));
+
+        // 未完了はプレビューで読んだものを使う
+        await source.Received(1).GetTasksAsync("L-work", MsTodoTaskFilter.Open, AnyProgress, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -112,7 +180,7 @@ public class MsTodoImporterTests
         var existingList = new TaskList { Name = "仕事（名前を変えた）", SortKey = "W", Source = TaskSources.MicrosoftToDo, SourceId = "L-work" };
         store.GetListsBySourceAsync(TaskSources.MicrosoftToDo, Arg.Any<CancellationToken>()).Returns([existingList]);
         items.GetByListAsync(existingList.Id, Arg.Any<CancellationToken>()).Returns([new TaskItem { ListId = existingList.Id, Title = "x", SortKey = "V" }]);
-        source.GetTasksAsync("L-work", Arg.Any<CancellationToken>()).Returns([TodoItem("a")]);
+        OpenTasks("L-work", [TodoItem("a")]);
 
         var result = await importer.ImportAsync(new ImportOptions(["L-work"], IncludeCompleted: true), null, Ct);
 
@@ -127,7 +195,7 @@ public class MsTodoImporterTests
     {
         store.GetTasksBySourceAsync(TaskSources.MicrosoftToDo, Arg.Any<CancellationToken>())
             .Returns([new TaskItem { Title = "a", SourceId = "a", Source = TaskSources.MicrosoftToDo }]);
-        source.GetTasksAsync("L-work", Arg.Any<CancellationToken>()).Returns([TodoItem("a"), TodoItem("b")]);
+        OpenTasks("L-work", [TodoItem("a"), TodoItem("b")]);
 
         var result = await importer.ImportAsync(new ImportOptions(["L-work"], true, DuplicateHandling.Skip), null, Ct);
 
@@ -150,7 +218,7 @@ public class MsTodoImporterTests
             SourceId = "a",
         };
         store.GetTasksBySourceAsync(TaskSources.MicrosoftToDo, Arg.Any<CancellationToken>()).Returns([existing]);
-        source.GetTasksAsync("L-work", Arg.Any<CancellationToken>()).Returns([TodoItem("a", important: true, steps: ["新しい手順"])]);
+        OpenTasks("L-work", [TodoItem("a", important: true, steps: ["新しい手順"])]);
 
         var result = await importer.ImportAsync(new ImportOptions(["L-work"], true, DuplicateHandling.Overwrite), null, Ct);
 
@@ -172,13 +240,15 @@ public class MsTodoImporterTests
     [Fact]
     public async Task Import_進み具合を知らせる()
     {
-        source.GetTasksAsync("L-work", Arg.Any<CancellationToken>()).Returns([TodoItem("a"), TodoItem("b")]);
+        OpenTasks("L-work", [TodoItem("a"), TodoItem("b")]);
         var reports = new List<ImportProgress>();
 
-        await importer.ImportAsync(new ImportOptions(["L-work"], true), new SyncProgress(reports.Add), Ct);
+        await importer.ImportAsync(new ImportOptions(["L-work"], false), new SyncProgress<ImportProgress>(reports.Add), Ct);
 
-        reports.First().ShouldBe(new ImportProgress(0, 2, "仕事"));
-        reports.Last().ShouldBe(new ImportProgress(2, 2, null));
+        // プレビューをしていないので、まず未完了のタスクを読み込む
+        reports[0].ShouldBe(new ImportProgress(0, 0, null, LoadedTaskCount: 2));
+        reports[1].ShouldBe(new ImportProgress(0, 2, "仕事"));
+        reports[^1].ShouldBe(new ImportProgress(2, 2, null));
     }
 
     [Fact]
@@ -186,7 +256,7 @@ public class MsTodoImporterTests
     {
         settings.ClientId = "";
 
-        var ex = await Should.ThrowAsync<ImportException>(() => importer.PreviewAsync(Ct));
+        var ex = await Should.ThrowAsync<ImportException>(() => importer.PreviewAsync(null, Ct));
 
         ex.Kind.ShouldBe(ImportErrorKind.NotConfigured);
         await source.DidNotReceive().GetListsAsync(Arg.Any<CancellationToken>());
@@ -196,14 +266,14 @@ public class MsTodoImporterTests
     public async Task 通信の失敗は理由ごとに分ける()
     {
         source.GetListsAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("offline"));
-        (await Should.ThrowAsync<ImportException>(() => importer.PreviewAsync(Ct))).Kind.ShouldBe(ImportErrorKind.ConnectionFailed);
+        (await Should.ThrowAsync<ImportException>(() => importer.PreviewAsync(null, Ct))).Kind.ShouldBe(ImportErrorKind.ConnectionFailed);
 
         source.GetListsAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new ODataError { ResponseStatusCode = 503 });
-        (await Should.ThrowAsync<ImportException>(() => importer.PreviewAsync(Ct))).Kind.ShouldBe(ImportErrorKind.ServiceError);
+        (await Should.ThrowAsync<ImportException>(() => importer.PreviewAsync(null, Ct))).Kind.ShouldBe(ImportErrorKind.ServiceError);
 
         source.GetListsAsync(Arg.Any<CancellationToken>()).ThrowsAsync(
             new Microsoft.Identity.Client.MsalClientException(Microsoft.Identity.Client.MsalError.AuthenticationCanceledError, "canceled"));
-        (await Should.ThrowAsync<ImportException>(() => importer.PreviewAsync(Ct))).Kind.ShouldBe(ImportErrorKind.SignInCanceled);
+        (await Should.ThrowAsync<ImportException>(() => importer.PreviewAsync(null, Ct))).Kind.ShouldBe(ImportErrorKind.SignInCanceled);
     }
 
     [Fact]
@@ -234,8 +304,8 @@ public class MsTodoImporterTests
         };
 
     /// <summary>報告をすぐに受け取る <see cref="IProgress{T}"/>（<see cref="Progress{T}"/> は別のスレッドで受け取るため）。</summary>
-    private sealed class SyncProgress(Action<ImportProgress> report) : IProgress<ImportProgress>
+    private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
     {
-        public void Report(ImportProgress value) => report(value);
+        public void Report(T value) => report(value);
     }
 }

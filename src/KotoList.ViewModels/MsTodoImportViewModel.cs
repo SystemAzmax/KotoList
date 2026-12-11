@@ -51,25 +51,31 @@ public sealed partial class MsTodoImportViewModel(
     /// <summary>取り込めるリスト。</summary>
     public ObservableCollection<ImportListChoice> Lists { get; } = [];
 
-    /// <summary>完了済みのタスクも取り込むか。</summary>
+    /// <summary>完了済みのタスクも取り込むか（完了済みは、取り込むときに読み込む）。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedTaskCount))]
     public partial bool IncludeCompleted { get; set; }
 
     /// <summary>前に取り込んだタスクを上書きするか（false ならスキップする）。</summary>
     [ObservableProperty]
     public partial bool OverwriteDuplicates { get; set; }
 
-    /// <summary>前に取り込んだことのあるタスクの数。</summary>
+    /// <summary>ことリストにある、前に To Do から取り込んだタスクの数。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAlreadyImported))]
     public partial int AlreadyImportedCount { get; private set; }
 
     public bool HasAlreadyImported => AlreadyImportedCount > 0;
 
-    /// <summary>選んだリストで取り込むタスクの数。</summary>
-    public int SelectedTaskCount =>
-        Lists.Where(l => l.IsSelected).Sum(l => IncludeCompleted ? l.TaskCount : l.TaskCount - l.CompletedTaskCount);
+    /// <summary>選んだリストの未完了のタスクの数。</summary>
+    public int SelectedTaskCount => Lists.Where(l => l.IsSelected).Sum(l => l.OpenTaskCount);
+
+    /// <summary>読み込んだタスクの数（プレビューの読み込み中と、取り込む前に完了済みを読み込んでいるときの進み具合）。</summary>
+    [ObservableProperty]
+    public partial int LoadedCount { get; private set; }
+
+    /// <summary>取り込む前に、完了済みのタスクを読み込んでいるか（全体の数はまだわからない）。</summary>
+    [ObservableProperty]
+    public partial bool IsLoadingBeforeImport { get; private set; }
 
     /// <summary>取り込んだタスクの数（進み具合）。</summary>
     [ObservableProperty]
@@ -100,9 +106,10 @@ public sealed partial class MsTodoImportViewModel(
     {
         Stage = ImportStage.Loading;
         ErrorKind = null;
+        LoadedCount = 0;
         try
         {
-            var preview = await importer.PreviewAsync(ct);
+            var preview = await importer.PreviewAsync(new Progress<int>(ShowLoadedCount), ct);
 
             foreach (var choice in Lists)
             {
@@ -151,9 +158,19 @@ public sealed partial class MsTodoImportViewModel(
         Stage = ImportStage.Importing;
         ProcessedCount = 0;
         TotalCount = SelectedTaskCount;
+        LoadedCount = 0;
+        IsLoadingBeforeImport = IncludeCompleted;
         HasImported = true;
         var progress = new Progress<ImportProgress>(p =>
         {
+            if (p.LoadedTaskCount is { } loaded)
+            {
+                IsLoadingBeforeImport = true;
+                ShowLoadedCount(loaded);
+                return;
+            }
+
+            IsLoadingBeforeImport = false;
             ProcessedCount = p.ProcessedTaskCount;
             TotalCount = p.TotalTaskCount;
             CurrentListName = p.CurrentListName;
@@ -180,6 +197,8 @@ public sealed partial class MsTodoImportViewModel(
         }
         finally
         {
+            IsLoadingBeforeImport = false;
+
             // 取り込んだタスクのリマインダーを予約する（途中で止まったときも、それまでの分を予約する）
             await taskService.RescheduleRemindersAsync(CancellationToken.None);
         }
@@ -194,6 +213,15 @@ public sealed partial class MsTodoImportViewModel(
         {
             OnPropertyChanged(nameof(SelectedTaskCount));
             ImportCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    /// <summary>読み込んだ数を表示する。並行して読んだ数の知らせは前後して届くことがあるので、減らさない。</summary>
+    private void ShowLoadedCount(int count)
+    {
+        if (count > LoadedCount)
+        {
+            LoadedCount = count;
         }
     }
 
@@ -214,9 +242,8 @@ public sealed partial class ImportListChoice(ImportListPreview preview) : Observ
 
     public string Name => preview.Name;
 
-    public int TaskCount => preview.TaskCount;
-
-    public int CompletedTaskCount => preview.CompletedTaskCount;
+    /// <summary>未完了のタスクの数。</summary>
+    public int OpenTaskCount => preview.OpenTaskCount;
 
     /// <summary>To Do の既定のリスト（「タスク」）か。ことリストの既定のリストに取り込む。</summary>
     public bool IsDefault => preview.IsDefault;

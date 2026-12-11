@@ -17,8 +17,8 @@ public class MsTodoImportViewModelTests
 
     private readonly ImportPreview preview = new(
         [
-            new ImportListPreview("L1", "Tasks", TaskCount: 5, CompletedTaskCount: 2, IsDefault: true),
-            new ImportListPreview("L2", "仕事", TaskCount: 3, CompletedTaskCount: 1),
+            new ImportListPreview("L1", "Tasks", OpenTaskCount: 3, IsDefault: true),
+            new ImportListPreview("L2", "仕事", OpenTaskCount: 2),
         ],
         AlreadyImportedTaskCount: 2);
 
@@ -28,7 +28,7 @@ public class MsTodoImportViewModelTests
         items.GetSmartListAsync(Arg.Any<SmartListKind>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
         var taskService = new TaskService(
             Substitute.For<ITaskListRepository>(), items, Substitute.For<ITaskStepRepository>(), reminders, clock);
-        importer.PreviewAsync(Arg.Any<CancellationToken>()).Returns(preview);
+        importer.PreviewAsync(Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>()).Returns(preview);
         viewModel = new MsTodoImportViewModel(importer, taskService, NullLogger<MsTodoImportViewModel>.Instance);
     }
 
@@ -43,11 +43,34 @@ public class MsTodoImportViewModelTests
         viewModel.HasAlreadyImported.ShouldBeTrue();
 
         // 完了済みは最初は含めない
+        viewModel.IncludeCompleted.ShouldBeFalse();
         viewModel.SelectedTaskCount.ShouldBe(5);
     }
 
     [Fact]
-    public async Task 選ぶリストと完了済みの指定で_取り込む件数が変わる()
+    public async Task LoadPreview_読み込んだ件数を表示し_減らさない()
+    {
+        var loaded = new TaskCompletionSource<ImportPreview>();
+        IProgress<int>? progress = null;
+        importer.PreviewAsync(Arg.Do<IProgress<int>?>(p => progress = p), Arg.Any<CancellationToken>()).Returns(loaded.Task);
+
+        var load = viewModel.LoadPreviewCommand.ExecuteAsync(null);
+        viewModel.Stage.ShouldBe(ImportStage.Loading);
+
+        // Progress<T> は同期コンテキストが無いとスレッド プールで知らせるので、届くまで待つ
+        progress.ShouldNotBeNull().Report(100);
+        await WaitUntilAsync(() => viewModel.LoadedCount == 100);
+        progress.Report(40);
+        progress.Report(150);
+        await WaitUntilAsync(() => viewModel.LoadedCount == 150);
+
+        loaded.SetResult(preview);
+        await load;
+        viewModel.Stage.ShouldBe(ImportStage.Choosing);
+    }
+
+    [Fact]
+    public async Task 選ぶリストで_取り込む件数が変わる()
     {
         await viewModel.LoadPreviewCommand.ExecuteAsync(null);
         var changed = new List<string?>();
@@ -56,9 +79,6 @@ public class MsTodoImportViewModelTests
         viewModel.Lists[0].IsSelected = false;
         viewModel.SelectedTaskCount.ShouldBe(2);
         changed.ShouldContain(nameof(MsTodoImportViewModel.SelectedTaskCount));
-
-        viewModel.IncludeCompleted = true;
-        viewModel.SelectedTaskCount.ShouldBe(3);
 
         viewModel.Lists[1].IsSelected = false;
         viewModel.ImportCommand.CanExecute(null).ShouldBeFalse();
@@ -103,7 +123,7 @@ public class MsTodoImportViewModelTests
     [Fact]
     public async Task LoadPreview_失敗したら理由を残し_もう一度試せる()
     {
-        importer.PreviewAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new ImportException(ImportErrorKind.SignInCanceled));
+        importer.PreviewAsync(Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>()).ThrowsAsync(new ImportException(ImportErrorKind.SignInCanceled));
 
         await viewModel.LoadPreviewCommand.ExecuteAsync(null);
 
@@ -112,10 +132,20 @@ public class MsTodoImportViewModelTests
         viewModel.LoadPreviewCommand.CanExecute(null).ShouldBeTrue();
         viewModel.HasImported.ShouldBeFalse();
 
-        importer.PreviewAsync(Arg.Any<CancellationToken>()).Returns(preview);
+        importer.PreviewAsync(Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>()).Returns(preview);
         await viewModel.LoadPreviewCommand.ExecuteAsync(null);
 
         viewModel.Stage.ShouldBe(ImportStage.Choosing);
         viewModel.ErrorKind.ShouldBeNull();
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            DateTime.UtcNow.ShouldBeLessThan(deadline);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
     }
 }

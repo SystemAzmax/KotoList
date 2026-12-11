@@ -10,6 +10,22 @@ public interface IMsTodoSource
     /// <summary>すべてのリスト（ページングをたどって全件）。</summary>
     Task<IReadOnlyList<TodoTaskList>> GetListsAsync(CancellationToken ct = default);
 
-    /// <summary>リストのすべてのタスク（ステップ＝checklistItems を含む）。</summary>
-    Task<IReadOnlyList<TodoTask>> GetTasksAsync(string listId, CancellationToken ct = default);
+    /// <summary>リストのタスク（ステップ＝checklistItems を含む。ページングをたどって全件）。</summary>
+    /// <param name="filter">未完了と完了済みのどちらを読むか。</param>
+    /// <param name="pageLoaded">ページを 1 つ読むごとに、そのページで読んだタスクの数を知らせる。</param>
+    Task<IReadOnlyList<TodoTask>> GetTasksAsync(
+        string listId,
+        MsTodoTaskFilter filter,
+        IProgress<int>? pageLoaded = null,
+        CancellationToken ct = default);
+}
+
+/// <summary>読むタスクの種類。</summary>
+public enum MsTodoTaskFilter
+{
+    /// <summary>未完了のタスク。</summary>
+    Open,
+
+    /// <summary>完了済みのタスク。</summary>
+    Completed,
 }

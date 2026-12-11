@@ -5,8 +5,12 @@ namespace KotoList.Core.Import;
 /// </summary>
 public interface ITaskImporter
 {
-    /// <summary>取り込めるリストとタスク数を調べる（サインインが必要なら、ここでサインインする）。</summary>
-    Task<ImportPreview> PreviewAsync(CancellationToken ct = default);
+    /// <summary>
+    /// 取り込めるリストと、未完了のタスク数を調べる（サインインが必要なら、ここでサインインする）。
+    /// 完了済みのタスクは何千件にもなることがあるので、ここでは読まず、取り込むときに読む。
+    /// </summary>
+    /// <param name="progress">それまでに読み込んだタスクの数を知らせる。</param>
+    Task<ImportPreview> PreviewAsync(IProgress<int>? progress, CancellationToken ct = default);
 
     /// <summary>取り込みを実行する。</summary>
     Task<ImportResult> ImportAsync(ImportOptions options, IProgress<ImportProgress>? progress, CancellationToken ct = default);
@@ -14,19 +18,18 @@ public interface ITaskImporter
 
 /// <summary>取り込みのプレビュー。</summary>
 /// <param name="Lists">取り込めるリスト。</param>
-/// <param name="AlreadyImportedTaskCount">そのうち、前に取り込んだことのあるタスクの数（完了済みを含む）。</param>
+/// <param name="AlreadyImportedTaskCount">ことリストにある、前に同じ取り込み元から取り込んだタスクの数。</param>
 public sealed record ImportPreview(IReadOnlyList<ImportListPreview> Lists, int AlreadyImportedTaskCount = 0)
 {
-    public int TotalTaskCount => Lists.Sum(l => l.TaskCount);
+    public int TotalOpenTaskCount => Lists.Sum(l => l.OpenTaskCount);
 }
 
 /// <summary>取り込み元の 1 つのリスト。</summary>
 /// <param name="SourceId">取り込み元でのリストの ID。</param>
 /// <param name="Name">リスト名。</param>
-/// <param name="TaskCount">タスク数（完了済みを含む）。</param>
-/// <param name="CompletedTaskCount">そのうち完了済みの数。</param>
+/// <param name="OpenTaskCount">未完了のタスク数。</param>
 /// <param name="IsDefault">取り込み元の既定のリスト（To Do の「タスク」）か。ことリストの既定のリストに取り込む。</param>
-public sealed record ImportListPreview(string SourceId, string Name, int TaskCount, int CompletedTaskCount, bool IsDefault = false);
+public sealed record ImportListPreview(string SourceId, string Name, int OpenTaskCount, bool IsDefault = false);
 
 /// <summary>同じ取り込み元 ID のタスクが既にあるときの扱い。</summary>
 public enum DuplicateHandling
@@ -48,7 +51,13 @@ public sealed record ImportOptions(
     DuplicateHandling OnDuplicate = DuplicateHandling.Skip);
 
 /// <summary>取り込みの進み具合。</summary>
-public sealed record ImportProgress(int ProcessedTaskCount, int TotalTaskCount, string? CurrentListName);
+/// <param name="ProcessedTaskCount">取り込んだタスクの数。</param>
+/// <param name="TotalTaskCount">取り込むタスクの数。</param>
+/// <param name="CurrentListName">取り込んでいるリストの名前。</param>
+/// <param name="LoadedTaskCount">
+/// 取り込む前に、タスク（完了済みなど）を読み込んでいるときだけ、それまでに読み込んだ数。読み込み中は全体の数がまだわからない。
+/// </param>
+public sealed record ImportProgress(int ProcessedTaskCount, int TotalTaskCount, string? CurrentListName, int? LoadedTaskCount = null);
 
 /// <summary>取り込みの結果。</summary>
 public sealed record ImportResult(

@@ -3,11 +3,11 @@ using KotoList.Core.Domain;
 using KotoList.Core.Import;
 using KotoList.Core.Models;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Microsoft.Graph.Models;
 using Microsoft.Identity.Client;
 using Microsoft.Kiota.Abstractions;
-using GraphTaskStatus = Microsoft.Graph.Models.TaskStatus;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace KotoList.Import.MsTodo;
@@ -20,6 +20,7 @@ namespace KotoList.Import.MsTodo;
 /// <item>前に取り込んだタスク（同じ SourceId）は、<see cref="ImportOptions.OnDuplicate"/> に従ってスキップか上書きをする。
 /// 上書きするときは内容（タイトル、メモ、完了、重要、期限、リマインダー、繰り返し、ステップ）だけを変え、
 /// ことリストで変えたリストや並び順、「今日の予定」はそのままにする。</item>
+/// <item>プレビューでは未完了のタスクだけを読み、完了済みは取り込むときに読む（何千件にもなることがあるため）。</item>
 /// <item>リストごとに保存する。キャンセルしたときは、それまでに保存したリストは残る。</item>
 /// <item>リマインダーの予約し直しは、呼び出す側で行う（TaskService.RescheduleRemindersAsync）。</item>
 /// </list>
@@ -32,44 +33,39 @@ public sealed partial class MsTodoImporter(
     MsTodoImportSettings settings,
     ILogger<MsTodoImporter> logger) : ITaskImporter
 {
+    /// <summary>同時に読むリストの数。</summary>
+    private const int MaxParallelLists = 4;
+
     // プレビューで読み込んだ内容。続けて取り込むときに、もう一度読み込まずに使う
     private IReadOnlyList<TodoTaskList>? cachedLists;
-    private Dictionary<string, IReadOnlyList<TodoTask>> cachedTasks = [];
+    private Dictionary<string, IReadOnlyList<TodoTask>> cachedOpenTasks = [];
 
-    public async Task<ImportPreview> PreviewAsync(CancellationToken ct = default)
+    public async Task<ImportPreview> PreviewAsync(IProgress<int>? progress, CancellationToken ct = default)
     {
         EnsureReady();
+        var stopwatch = Stopwatch.StartNew();
 
-        cachedTasks = [];
+        cachedOpenTasks = [];
         cachedLists = await CallSourceAsync(() => source.GetListsAsync(ct)).ConfigureAwait(false);
+        var targetLists = cachedLists.Where(l => !string.IsNullOrEmpty(l.Id)).ToList();
 
-        var previews = new List<ImportListPreview>(cachedLists.Count);
-        var sourceTaskIds = new List<string>();
-        foreach (var list in cachedLists)
+        // 完了済みは何千件にもなることがあるので、ここでは未完了だけを読む（完了済みは取り込むときに読む）
+        var counter = new LoadCounter(count => progress?.Report(count));
+        foreach (var (listId, tasks) in await LoadTasksAsync(targetLists.Select(l => l.Id!), MsTodoTaskFilter.Open, counter, ct).ConfigureAwait(false))
         {
-            if (string.IsNullOrEmpty(list.Id))
-            {
-                continue;
-            }
-
-            var tasks = await GetTasksAsync(list.Id, ct).ConfigureAwait(false);
-            sourceTaskIds.AddRange(tasks.Select(t => t.Id).OfType<string>());
-            previews.Add(new ImportListPreview(
-                list.Id,
-                list.DisplayName ?? "",
-                tasks.Count,
-                tasks.Count(t => t.Status == GraphTaskStatus.Completed),
-                IsDefaultList(list)));
+            cachedOpenTasks[listId] = tasks;
         }
 
-        var imported = (await store.GetTasksBySourceAsync(TaskSources.MicrosoftToDo, ct).ConfigureAwait(false))
-            .Select(t => t.SourceId)
-            .OfType<string>()
-            .ToHashSet(StringComparer.Ordinal);
-        var alreadyImported = sourceTaskIds.Count(imported.Contains);
+        var previews = targetLists
+            .Select(l => new ImportListPreview(l.Id!, l.DisplayName ?? "", cachedOpenTasks[l.Id!].Count, IsDefaultList(l)))
+            .ToList();
+
+        // 前に取り込んだタスクがあれば、重なったときの扱いを選んでもらう（完了済みは読んでいないので、ことリストの側で数える）
+        var alreadyImported = (await store.GetTasksBySourceAsync(TaskSources.MicrosoftToDo, ct).ConfigureAwait(false))
+            .Count(t => t.SourceId is not null);
 
         // タスク本文などの個人情報はログに書かない（設計書 11 章）
-        LogPreview(logger, previews.Count, previews.Sum(p => p.TaskCount), alreadyImported);
+        LogPreview(logger, previews.Count, previews.Sum(p => p.OpenTaskCount), alreadyImported, stopwatch.ElapsedMilliseconds);
         return new ImportPreview(previews, alreadyImported);
     }
 
@@ -83,13 +79,25 @@ public sealed partial class MsTodoImporter(
             .Where(l => !string.IsNullOrEmpty(l.Id) && options.ListSourceIds.Contains(l.Id))
             .ToList();
 
-        // 取り込むタスクを先に読み込んで、全体の件数を出す
+        // まだ読んでいないタスク（完了済み、プレビューで読んでいない未完了）を先に読み込んで、全体の件数を出す
+        var counter = new LoadCounter(count => progress?.Report(new ImportProgress(0, 0, null, count)));
+        var missingOpen = selected.Select(l => l.Id!).Where(id => !cachedOpenTasks.ContainsKey(id)).ToList();
+        foreach (var (listId, tasks) in await LoadTasksAsync(missingOpen, MsTodoTaskFilter.Open, counter, ct).ConfigureAwait(false))
+        {
+            cachedOpenTasks[listId] = tasks;
+        }
+
+        var completed = options.IncludeCompleted
+            ? (await LoadTasksAsync(selected.Select(l => l.Id!), MsTodoTaskFilter.Completed, counter, ct).ConfigureAwait(false))
+                .ToDictionary(x => x.ListId, x => x.Tasks, StringComparer.Ordinal)
+            : [];
+
         var work = new List<(TodoTaskList List, List<TodoTask> Tasks)>();
         foreach (var list in selected)
         {
-            var tasks = (await GetTasksAsync(list.Id!, ct).ConfigureAwait(false))
+            var tasks = cachedOpenTasks[list.Id!]
+                .Concat(completed.GetValueOrDefault(list.Id!) ?? [])
                 .Where(t => !string.IsNullOrEmpty(t.Id))
-                .Where(t => options.IncludeCompleted || t.Status != GraphTaskStatus.Completed)
                 // To Do と同じく、新しいものを上に並べる
                 .OrderByDescending(t => t.CreatedDateTime)
                 .ToList();
@@ -189,7 +197,7 @@ public sealed partial class MsTodoImporter(
 
         // 次の取り込みでは、To Do の最新の内容を読み込み直す
         cachedLists = null;
-        cachedTasks = [];
+        cachedOpenTasks = [];
         return new ImportResult(createdListCount, importedTaskCount, skipped, warnings);
     }
 
@@ -218,15 +226,30 @@ public sealed partial class MsTodoImporter(
         }
     }
 
-    private async Task<IReadOnlyList<TodoTask>> GetTasksAsync(string listId, CancellationToken ct)
+    /// <summary>
+    /// いくつかのリストを並行して読む（サインインは先にリストを読んだときに済んでいる。スロットリングは Graph SDK が再試行する）。
+    /// 結果は、渡したリストの順に返す。
+    /// </summary>
+    private async Task<(string ListId, IReadOnlyList<TodoTask> Tasks)[]> LoadTasksAsync(
+        IEnumerable<string> listIds,
+        MsTodoTaskFilter filter,
+        IProgress<int> pageLoaded,
+        CancellationToken ct)
     {
-        if (!cachedTasks.TryGetValue(listId, out var tasks))
+        using var gate = new SemaphoreSlim(MaxParallelLists);
+        return await Task.WhenAll(listIds.Select(async listId =>
         {
-            tasks = await CallSourceAsync(() => source.GetTasksAsync(listId, ct)).ConfigureAwait(false);
-            cachedTasks[listId] = tasks;
-        }
-
-        return tasks;
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                var tasks = await CallSourceAsync(() => source.GetTasksAsync(listId, filter, pageLoaded, ct)).ConfigureAwait(false);
+                return (listId, tasks);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        })).ConfigureAwait(false);
     }
 
     private void EnsureReady()
@@ -309,12 +332,20 @@ public sealed partial class MsTodoImporter(
     [GeneratedRegex(@"AADSTS\d+")]
     private static partial Regex AadstsCode();
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "To Do のプレビュー: リスト {ListCount} 件、タスク {TaskCount} 件（取り込み済み {AlreadyImported} 件）")]
-    private static partial void LogPreview(ILogger logger, int listCount, int taskCount, int alreadyImported);
+    [LoggerMessage(Level = LogLevel.Information, Message = "To Do のプレビュー: リスト {ListCount} 件、タスク {TaskCount} 件（取り込み済み {AlreadyImported} 件）、{ElapsedMs} ms")]
+    private static partial void LogPreview(ILogger logger, int listCount, int taskCount, int alreadyImported, long elapsedMs);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "To Do から取り込みました: 新しいリスト {ListCount} 件、タスク {TaskCount} 件、スキップ {Skipped} 件、警告 {Warnings} 件")]
     private static partial void LogImported(ILogger logger, int listCount, int taskCount, int skipped, int warnings);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "To Do の取り込みに失敗しました: {Kind}（{ExceptionType}, 0x{HResult:X8}, {ErrorCode}）")]
     private static partial void LogFailed(ILogger logger, ImportErrorKind kind, string exceptionType, int hResult, string errorCode);
+
+    /// <summary>並行して読んだタスクの数を足し合わせて、それまでの合計を知らせる。</summary>
+    private sealed class LoadCounter(Action<int> report) : IProgress<int>
+    {
+        private int total;
+
+        public void Report(int value) => report(Interlocked.Add(ref total, value));
+    }
 }

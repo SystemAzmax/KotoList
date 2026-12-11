@@ -13,12 +13,18 @@
     <Grid MinWidth="420" MaxWidth="520">
 
         <!-- 始める前 -->
-        <TextBlock x:Name="ReadyPanel" x:Uid="MsTodoReadyText" TextWrapping="Wrap" />
+        <StackPanel x:Name="ReadyPanel" Spacing="8">
+            <TextBlock x:Uid="MsTodoReadyText" TextWrapping="Wrap" />
+            <TextBlock x:Uid="MsTodoReadyNote" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+        </StackPanel>
 
-        <!-- 読み込み中 -->
+        <!-- 読み込み中（読み込んだ件数を出して、進んでいることがわかるようにする） -->
         <StackPanel x:Name="LoadingPanel" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
             <ProgressRing Width="24" Height="24" IsActive="True" />
-            <TextBlock x:Uid="MsTodoLoadingText" VerticalAlignment="Center" />
+            <TextBlock
+                VerticalAlignment="Center"
+                Text="{x:Bind local:MsTodoImportDialog.LoadingText(ViewModel.LoadedCount), Mode=OneWay}"
+                TextWrapping="Wrap" />
         </StackPanel>
 
         <!-- 取り込むリストを選ぶ -->
@@ -29,13 +35,21 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ImportListChoice">
                             <CheckBox IsChecked="{x:Bind IsSelected, Mode=TwoWay}">
-                                <TextBlock Text="{x:Bind local:MsTodoImportDialog.ListLabel(Name, TaskCount, IsDefault)}" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Bind local:MsTodoImportDialog.ListLabel(Name, OpenTaskCount, IsDefault)}" TextWrapping="Wrap" />
                             </CheckBox>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
-            <CheckBox x:Uid="MsTodoIncludeCompleted" IsChecked="{x:Bind ViewModel.IncludeCompleted, Mode=TwoWay}" />
+            <StackPanel>
+                <CheckBox x:Uid="MsTodoIncludeCompleted" IsChecked="{x:Bind ViewModel.IncludeCompleted, Mode=TwoWay}" />
+                <TextBlock
+                    x:Uid="MsTodoIncludeCompletedNote"
+                    Margin="28,0,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
 
             <!-- 前に取り込んだタスクがあるときだけ -->
             <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.HasAlreadyImported, Mode=OneWay}">
@@ -46,15 +60,20 @@
 
             <TextBlock
                 Style="{StaticResource BodyStrongTextBlockStyle}"
-                Text="{x:Bind local:MsTodoImportDialog.SummaryText(ViewModel.SelectedTaskCount), Mode=OneWay}" />
+                Text="{x:Bind local:MsTodoImportDialog.SummaryText(ViewModel.SelectedTaskCount, ViewModel.IncludeCompleted), Mode=OneWay}"
+                TextWrapping="Wrap" />
         </StackPanel>
 
         <!-- 取り込み中 -->
         <StackPanel x:Name="ImportingPanel" Spacing="8" Visibility="Collapsed">
             <TextBlock
-                Text="{x:Bind local:MsTodoImportDialog.ImportingText(ViewModel.CurrentListName, ViewModel.ProcessedCount, ViewModel.TotalCount), Mode=OneWay}"
+                Text="{x:Bind local:MsTodoImportDialog.ImportingText(ViewModel.CurrentListName, ViewModel.ProcessedCount, ViewModel.TotalCount, ViewModel.IsLoadingBeforeImport, ViewModel.LoadedCount), Mode=OneWay}"
                 TextWrapping="Wrap" />
-            <ProgressBar Maximum="100" Value="{x:Bind local:MsTodoImportDialog.Percent(ViewModel.ProcessedCount, ViewModel.TotalCount), Mode=OneWay}" />
+            <!-- 完了済みを読み込んでいる間は、全体の数がまだわからない -->
+            <ProgressBar
+                IsIndeterminate="{x:Bind ViewModel.IsLoadingBeforeImport, Mode=OneWay}"
+                Maximum="100"
+                Value="{x:Bind local:MsTodoImportDialog.Percent(ViewModel.ProcessedCount, ViewModel.TotalCount), Mode=OneWay}" />
         </StackPanel>
 
         <!-- 終わった -->

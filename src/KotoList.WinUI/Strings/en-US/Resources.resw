@@ -379,14 +379,20 @@
   <data name="MsTodoReadyText.Text" xml:space="preserve">
     <value>Sign in with your Microsoft account to load your lists and tasks from To Do. KotoList only reads your To Do data and never changes it.</value>
   </data>
-  <data name="MsTodoLoadingText.Text" xml:space="preserve">
-    <value>Loading from To Do...</value>
+  <data name="MsTodoReadyNote.Text" xml:space="preserve">
+    <value>If you have many tasks in To Do, loading may take a while.</value>
+  </data>
+  <data name="MsTodo_LoadingFormat" xml:space="preserve">
+    <value>Loading from To Do... ({0} tasks)</value>
   </data>
   <data name="MsTodoChooseText.Text" xml:space="preserve">
     <value>Choose the lists to import.</value>
   </data>
   <data name="MsTodoIncludeCompleted.Content" xml:space="preserve">
     <value>Include completed tasks</value>
+  </data>
+  <data name="MsTodoIncludeCompletedNote.Text" xml:space="preserve">
+    <value>Completed tasks are loaded when you import. This may take a while if there are many.</value>
   </data>
   <data name="MsTodoSkipDuplicates.Content" xml:space="preserve">
     <value>Skip them</value>
@@ -410,18 +416,24 @@
     <value>Stop</value>
   </data>
   <data name="MsTodo_ListFormat" xml:space="preserve">
-    <value>{0} ({1})</value>
-    <comment>{0} is the list name, {1} is the number of tasks</comment>
+    <value>{0} ({1} open)</value>
+    <comment>{0} is the list name, {1} is the number of open tasks</comment>
   </data>
   <data name="MsTodo_DefaultListFormat" xml:space="preserve">
-    <value>{0} ({1}, goes into your default list)</value>
-    <comment>The To Do default list. {0} is the list name, {1} is the number of tasks</comment>
+    <value>{0} ({1} open, goes into your default list)</value>
+    <comment>The To Do default list. {0} is the list name, {1} is the number of open tasks</comment>
   </data>
   <data name="MsTodo_AlreadyImportedFormat" xml:space="preserve">
-    <value>{0} of these tasks were imported before.</value>
+    <value>{0} tasks were imported from To Do before. If the same task is found:</value>
   </data>
   <data name="MsTodo_SummaryFormat" xml:space="preserve">
     <value>{0} tasks will be imported.</value>
+  </data>
+  <data name="MsTodo_SummaryWithCompletedFormat" xml:space="preserve">
+    <value>{0} open tasks and your completed tasks will be imported.</value>
+  </data>
+  <data name="MsTodo_LoadingCompletedFormat" xml:space="preserve">
+    <value>Loading completed tasks ({0} tasks)</value>
   </data>
   <data name="MsTodo_ImportingFormat" xml:space="preserve">
     <value>Importing "{0}" ({1} of {2})</value>

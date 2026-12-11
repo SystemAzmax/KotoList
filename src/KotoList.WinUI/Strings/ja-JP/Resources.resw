@@ -379,14 +379,20 @@
   <data name="MsTodoReadyText.Text" xml:space="preserve">
     <value>Microsoft アカウントでサインインして、To Do のリストとタスクを読み込みます。To Do のデータは読み取るだけで、変更しません。</value>
   </data>
-  <data name="MsTodoLoadingText.Text" xml:space="preserve">
-    <value>To Do から読み込んでいます...</value>
+  <data name="MsTodoReadyNote.Text" xml:space="preserve">
+    <value>To Do のタスクが多いと、読み込みに時間がかかることがあります。</value>
+  </data>
+  <data name="MsTodo_LoadingFormat" xml:space="preserve">
+    <value>To Do から読み込んでいます...（{0} 件）</value>
   </data>
   <data name="MsTodoChooseText.Text" xml:space="preserve">
     <value>取り込むリストを選んでください。</value>
   </data>
   <data name="MsTodoIncludeCompleted.Content" xml:space="preserve">
     <value>完了済みのタスクも取り込む</value>
+  </data>
+  <data name="MsTodoIncludeCompletedNote.Text" xml:space="preserve">
+    <value>完了済みのタスクは、取り込むときに読み込みます。件数が多いと時間がかかります。</value>
   </data>
   <data name="MsTodoSkipDuplicates.Content" xml:space="preserve">
     <value>取り込まない</value>
@@ -410,18 +416,24 @@
     <value>中止</value>
   </data>
   <data name="MsTodo_ListFormat" xml:space="preserve">
-    <value>{0}（{1} 件）</value>
-    <comment>{0} はリスト名、{1} はタスク数</comment>
+    <value>{0}（未完了 {1} 件）</value>
+    <comment>{0} はリスト名、{1} は未完了のタスク数</comment>
   </data>
   <data name="MsTodo_DefaultListFormat" xml:space="preserve">
-    <value>{0}（{1} 件。既定のリストに入れます）</value>
-    <comment>To Do の既定のリスト。{0} はリスト名、{1} はタスク数</comment>
+    <value>{0}（未完了 {1} 件。既定のリストに入れます）</value>
+    <comment>To Do の既定のリスト。{0} はリスト名、{1} は未完了のタスク数</comment>
   </data>
   <data name="MsTodo_AlreadyImportedFormat" xml:space="preserve">
-    <value>このうち {0} 件は、前に取り込んだタスクです。</value>
+    <value>前に To Do から取り込んだタスクが {0} 件あります。同じタスクがあったときは:</value>
   </data>
   <data name="MsTodo_SummaryFormat" xml:space="preserve">
     <value>{0} 件のタスクを取り込みます。</value>
+  </data>
+  <data name="MsTodo_SummaryWithCompletedFormat" xml:space="preserve">
+    <value>未完了の {0} 件と、完了済みのタスクを取り込みます。</value>
+  </data>
+  <data name="MsTodo_LoadingCompletedFormat" xml:space="preserve">
+    <value>完了済みのタスクを読み込んでいます（{0} 件）</value>
   </data>
   <data name="MsTodo_ImportingFormat" xml:space="preserve">
     <value>「{0}」を取り込んでいます（{1} / {2} 件）</value>
