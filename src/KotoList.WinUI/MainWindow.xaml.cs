@@ -21,6 +21,12 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
 
         AppWindow.Title = new ResourceLoader().GetString("AppDisplayName");
+        // Alt+Tab などに出るウィンドウのアイコン。bin の win-x64 フォルダーから登録したときは Assets が無いので、あるときだけ設定する
+        string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "KotoList.ico");
+        if (File.Exists(iconPath))
+        {
+            AppWindow.SetIcon(iconPath);
+        }
         AppWindow.Resize(new SizeInt32(1200, 780));
 
         ApplyTheme(App.Services.GetRequiredService<IAppSettings>().Theme);

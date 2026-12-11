@@ -11,6 +11,7 @@
     <RootNamespace>KotoList.WinUI</RootNamespace>
     <AssemblyName>KotoList</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\KotoList.ico</ApplicationIcon>
     <Platforms>x86;x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
     <PublishProfile>win-$(Platform).pubxml</PublishProfile>
@@ -21,13 +22,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="Assets\SplashScreen.scale-200.png" />
-    <Content Include="Assets\LockScreenLogo.scale-200.png" />
-    <Content Include="Assets\Square150x150Logo.scale-200.png" />
-    <Content Include="Assets\Square44x44Logo.scale-200.png" />
-    <Content Include="Assets\Square44x44Logo.targetsize-24_altform-unplated.png" />
-    <Content Include="Assets\StoreLogo.png" />
-    <Content Include="Assets\Wide310x150Logo.scale-200.png" />
+    <!-- アプリのアイコン、タイル、スプラッシュ画面の画像（67 枚）と、exe とウィンドウのアイコン。
+         tools\IconGenerator\generate-icons.cs で作る（docs\BuildGuide.md の「アイコンとパッケージ画像の作り直し」） -->
+    <Content Include="Assets\*.png" />
+    <Content Include="Assets\KotoList.ico" />
     <!-- タスクを完了したときの効果音（約 0.4 秒のチャイム。このリポジトリで合成したもの） -->
     <Content Include="Assets\Sounds\TaskCompleted.wav" />
   </ItemGroup>

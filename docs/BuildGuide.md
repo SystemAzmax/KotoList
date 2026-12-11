@@ -41,6 +41,29 @@ dotnet ef migrations add <名前> --project src/KotoList.Data.Local --output-dir
 Partner Center でアプリ名を予約したら、Visual Studio の「パッケージ化と公開」→「アプリケーションをストアと関連付ける」で書き換える。
 リリースのときは `Directory.Build.props` の `Version` と、`Package.appxmanifest` の Identity の `Version` を同じ値にする。
 
+## アイコンとパッケージ画像の作り直し
+
+アプリのアイコン、タイル、スプラッシュ画面の画像（`src\KotoList.WinUI\Assets` の 67 枚の PNG）と、
+exe とウィンドウのアイコン（`src\KotoList.WinUI\Assets\KotoList.ico`）は、
+`tools\IconGenerator\generate-icons.cs` が図形だけで描いている（外部の画像や素材は使っていない）。
+画像の種類と大きさは、StoreReleaseKit の `build-package-images.ps1` と同じ。
+
+1. 絵柄を確かめる。出力先には作業用のフォルダーを指定する。`KotoList.ico`、256px と 1024px の PNG、確認用の `preview.png` ができる
+
+   ```powershell
+   dotnet run tools/IconGenerator/generate-icons.cs -- $env:TEMP\KotoListIcon
+   ```
+
+2. パッケージ画像と `KotoList.ico` を作る。`src\KotoList.WinUI\Assets` の画像が上書きされる。
+   確認用のプレビュー（`%TEMP%\KotoListIcon\preview-package.png`）もできる
+
+   ```powershell
+   dotnet run tools/IconGenerator/generate-icons.cs -- --package src/KotoList.WinUI/Assets
+   ```
+
+- 画像の種類や大きさを変えたときは、`Package.appxmanifest` の指定も合わせて確認する
+- ストアのページの「ストアのロゴ」には、手順 1 の 1024px の PNG を 300 x 300 などに縮小して使う
+
 ## To Do の取り込み
 
 Microsoft Entra ID にアプリを登録し、クライアント ID を `App.xaml.cs` の `MsTodoClientId` に設定する。
