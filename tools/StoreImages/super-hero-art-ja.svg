@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3840" height="2160" viewBox="0 0 3840 2160">
+<!-- 日本語のストアページの宣伝用の画像（16:9 Super hero art、3840 x 2160）。
+     中央の「こ」のマークは、アイコンの候補 D の線をそのまま使った図形（フォントの文字ではない）。
+     まわりのカードは、アプリのアイコン（tools/IconGenerator/generate-icons.cs）と同じ絵柄。
+     ストアの決まり: 文字を入れない、大事なものは中央に置き、下の 3 分の 1（y 1440 から下）には置かない。
+     PNG への変換は docs/BuildGuide.md の「ストアの宣伝用の画像」を参照 -->
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2DD4BF"/>
+    <stop offset="1" stop-color="#0F766E"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+    <feDropShadow dx="0" dy="24" stdDeviation="30" flood-color="#042F2E" flood-opacity="0.35"/>
+  </filter>
+  <!-- チェックリストのカード（アイコンと同じ。576 x 640） -->
+  <g id="card">
+    <rect x="0" y="0" width="576" height="640" rx="84" fill="#FFFFFF"/>
+    <circle cx="126" cy="160" r="58" fill="#14B8A6"/>
+    <path d="M98 162 L118 183 L155 141" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="222" y="138" width="260" height="44" rx="22" fill="#99F6E4"/>
+    <circle cx="126" cy="320" r="58" fill="#14B8A6"/>
+    <path d="M98 322 L118 343 L155 301" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="222" y="298" width="200" height="44" rx="22" fill="#99F6E4"/>
+    <circle cx="126" cy="480" r="50" fill="none" stroke="#94A3B8" stroke-width="16"/>
+    <rect x="222" y="458" width="240" height="44" rx="22" fill="#CBD5E1"/>
+  </g>
+  <!-- チェックの印（半径 100） -->
+  <g id="badge">
+    <circle cx="0" cy="0" r="100" fill="#FFFFFF"/>
+    <path d="M-46 4 L-14 36 L50 -32" fill="none" stroke="#14B8A6" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</defs>
+
+<rect x="0" y="0" width="3840" height="2160" fill="url(#bg)"/>
+
+<!-- 奥の大きな円（奥行き） -->
+<circle cx="380" cy="1900" r="760" fill="#FFFFFF" opacity="0.06"/>
+<circle cx="3560" cy="160" r="640" fill="#FFFFFF" opacity="0.07"/>
+<circle cx="1920" cy="800" r="900" fill="url(#glow)"/>
+
+<!-- まわりのカード -->
+<g filter="url(#shadow)">
+  <use xlink:href="#card" transform="translate(330 330) rotate(-12) scale(1.1)"/>
+  <use xlink:href="#card" transform="translate(2930 420) rotate(9) scale(1)"/>
+  <use xlink:href="#card" transform="translate(3180 1380) rotate(-7) scale(0.62)"/>
+  <use xlink:href="#card" transform="translate(240 1500) rotate(10) scale(0.56)"/>
+</g>
+
+<!-- 散らしたチェックの印と粒 -->
+<g filter="url(#shadow)">
+  <use xlink:href="#badge" transform="translate(1180 330) scale(0.8)"/>
+  <use xlink:href="#badge" transform="translate(2720 1330) scale(1)"/>
+  <use xlink:href="#badge" transform="translate(1040 1330) scale(0.6)"/>
+  <use xlink:href="#badge" transform="translate(2560 260) scale(0.55)"/>
+</g>
+<g>
+  <circle cx="1480" cy="230" r="26" fill="#A3E635"/>
+  <circle cx="2380" cy="1480" r="30" fill="#A3E635"/>
+  <circle cx="860" cy="1120" r="20" fill="#FFFFFF" opacity="0.8"/>
+  <circle cx="3020" cy="1180" r="22" fill="#FFFFFF" opacity="0.8"/>
+  <circle cx="2260" cy="180" r="18" fill="#FFFFFF" opacity="0.7"/>
+  <circle cx="1620" cy="1560" r="16" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="3620" cy="1200" r="26" fill="#A3E635" opacity="0.9"/>
+  <circle cx="700" cy="180" r="22" fill="#A3E635" opacity="0.9"/>
+</g>
+
+<!-- 中央の「こ」のマーク（アイコンの候補 D の線。1024 の下絵を 1.7 倍にして中央に置く） -->
+<g transform="translate(917 0) scale(1.7)">
+  <g fill="none" stroke="#FFFFFF" stroke-width="92" stroke-linecap="round" stroke-linejoin="round" filter="url(#shadow)">
+    <path d="M344 386 C430 372 520 366 604 372 C590 398 572 418 548 438"/>
+    <path d="M300 586 C292 652 330 700 440 706 C560 712 650 704 728 686"/>
+  </g>
+  <circle cx="770" cy="296" r="112" fill="#A3E635" filter="url(#shadow)"/>
+  <path d="M720 298 L756 334 L822 264" fill="none" stroke="#1A2E05" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

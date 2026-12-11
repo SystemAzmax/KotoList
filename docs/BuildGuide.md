@@ -64,6 +64,17 @@ exe とウィンドウのアイコン（`src\KotoList.WinUI\Assets\KotoList.ico`
 - 画像の種類や大きさを変えたときは、`Package.appxmanifest` の指定も合わせて確認する
 - ストアのページの「ストアのロゴ」には、手順 1 の 1024px の PNG を 300 x 300 などに縮小して使う
 
+## ストアの宣伝用の画像
+
+日本語のストアページに載せる宣伝用の画像（16:9 Super hero art、3840 x 2160）は、`tools\StoreImages\super-hero-art-ja.svg` から作る。
+`render.ps1` が Microsoft Edge のヘッドレス モードで SVG を描き、透明な部分の無い 24 ビットの PNG にする（ストアの決まり）。
+
+```powershell
+pwsh tools\StoreImages\render.ps1 -Svg tools\StoreImages\super-hero-art-ja.svg -Out artifacts\store-images\ja-JP\super-hero-art.png
+```
+
+- 画像に載せてよいもの、いけないものは、docs/StoreListing.md の「宣伝用の画像」を参照する
+
 ## To Do の取り込み
 
 Microsoft Entra ID にアプリを登録し、クライアント ID を `App.xaml.cs` の `MsTodoClientId` に設定する。

@@ -59,6 +59,13 @@ Microsoft To Do からの取り込みに対応しています。Microsoft アカ
 
 最初の版です。
 
+### 宣伝用の画像（16:9 Super hero art）
+
+「その他のアート資産」の「Windows 10 または Windows 11 と Xbox の画像」に、`artifacts/store-images/ja-JP/super-hero-art.png`（3840 x 2160）を載せる。アプリ名の頭文字「こ」のマークを中央に置いた、日本語のページだけの画像（英語のページには載せない）。元の画像は `tools/StoreImages/super-hero-art-ja.svg` で、作り方は docs/BuildGuide.md の「ストアの宣伝用の画像」にある
+
+- ストアの決まり：PNG で透明な部分を入れない、アプリ名などの文字を入れない、大事なものは中央に置き下の 3 分の 1 には置かない、アプリの画面を写さない
+- 「こ」はフォントの文字ではなく、線で描いたマークとして入れている。審査で文字と見なされて断られたときは、この画像を外して出し直す（宣伝用の画像は必須ではない）
+
 ## 英語（en-us）
 
 ### Product name
