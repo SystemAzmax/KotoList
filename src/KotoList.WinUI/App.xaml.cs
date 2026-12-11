@@ -23,9 +23,9 @@ public partial class App : Application
 {
     /// <summary>
     /// Microsoft Entra ID に登録したアプリのクライアント ID（To Do の取り込みで使う）。
-    /// TODO(M4): アプリを登録して設定する。
+    /// 秘密の値ではないので、コードに書いてよい（docs/BuildGuide.md「To Do の取り込み」）。
     /// </summary>
-    private const string MsTodoClientId = "";
+    private const string MsTodoClientId = "7c0aadf3-8cd7-4ef3-b5aa-c61d71b9b94f";
 
     /// <summary>
     /// 通知を押して起動したときに、Windows App SDK がコマンド ラインに付ける引数
