@@ -84,7 +84,7 @@ All your data stays on your PC. No account to create, no ads.
 ### Product features
 
 - Import your lists and tasks from Microsoft To Do in one go
-- Create, reorder, and move lists and tasks
+- Create and reorder lists and tasks, and move tasks between lists
 - Add steps, notes, due dates, and repeats
 - Get reminders as Windows notifications, even when the app is closed
 - See your tasks in My Day, Important, Planned, All, and Completed

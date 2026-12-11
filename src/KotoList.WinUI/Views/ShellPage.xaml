@@ -355,15 +355,18 @@
                             </InfoBar>
                         </StackPanel>
 
-                        <!-- ユーザーのリストでは、ドラッグ＆ドロップで並べ替えられる（スマートリストと検索結果ではできない） -->
+                        <!-- ユーザーのリストでは、ドラッグ＆ドロップで並べ替えられる（スマートリストと検索結果ではできない）。
+                             タスクは、どの一覧からでも左のリストへドラッグして移せる。右クリックのメニューからも移せる -->
                         <ListView
                             x:Name="ActiveList"
                             x:Uid="ActiveList"
                             Grid.Row="1"
                             AllowDrop="{x:Bind ViewModel.CanReorderTasks, Mode=OneWay}"
-                            CanDragItems="{x:Bind ViewModel.CanReorderTasks, Mode=OneWay}"
+                            CanDragItems="True"
                             CanReorderItems="{x:Bind ViewModel.CanReorderTasks, Mode=OneWay}"
-                            DragItemsCompleted="ActiveList_DragItemsCompleted"
+                            ContextRequested="TaskList_ContextRequested"
+                            DragItemsCompleted="TaskList_DragItemsCompleted"
+                            DragItemsStarting="TaskList_DragItemsStarting"
                             ItemTemplate="{StaticResource TaskItemTemplate}"
                             ItemsSource="{x:Bind ViewModel.ActiveTasks}"
                             KeyDown="TaskList_KeyDown"
@@ -381,6 +384,10 @@
                                     <ListView
                                         x:Name="CompletedList"
                                         x:Uid="CompletedList"
+                                        CanDragItems="True"
+                                        ContextRequested="TaskList_ContextRequested"
+                                        DragItemsCompleted="TaskList_DragItemsCompleted"
+                                        DragItemsStarting="TaskList_DragItemsStarting"
                                         ItemTemplate="{StaticResource TaskItemTemplate}"
                                         ItemsSource="{x:Bind ViewModel.CompletedTasks}"
                                         KeyDown="TaskList_KeyDown"

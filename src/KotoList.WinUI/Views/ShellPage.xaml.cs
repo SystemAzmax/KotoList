@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.Windows.ApplicationModel.Resources;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Foundation;
 using Windows.System;
 
 namespace KotoList.WinUI.Views;
@@ -33,8 +34,22 @@ public sealed partial class ShellPage : Page
 
     private bool updatingDueCalendar;
 
+    /// <summary>ドラッグを始めるまでに、ポインターを動かす距離（Windows の既定のドラッグの距離と同じ 4 px）。</summary>
+    private const double DragThreshold = 4;
+
     /// <summary>ドラッグしているリスト（左のリストの並べ替え）。</summary>
     private NavItemViewModel? draggingList;
+
+    /// <summary>ドラッグしているタスク（左のリストへの移動と、一覧の中での並べ替え）。</summary>
+    private TaskItemViewModel? draggingTask;
+
+    /// <summary>ドラッグしたタスクを左のリストに落としたか（このときは、一覧の中での並べ替えとして保存しない）。</summary>
+    private bool taskDroppedOnList;
+
+    /// <summary>左ボタンを押しているリストと、押した位置（ここから動かしたらドラッグを始める）。</summary>
+    private NavItemViewModel? pressedList;
+
+    private Point pressedPosition;
 
     public ShellPage()
     {
@@ -188,9 +203,40 @@ public sealed partial class ShellPage : Page
 
                 item.ContextFlyout = menu;
 
-                // ドラッグ＆ドロップで並べ替える。ほかのリストの上に落とすと、そのリストの位置に入る
-                item.CanDrag = true;
+                // ドラッグ＆ドロップで並べ替える。ほかのリストの上に落とすと、そのリストの位置に入る。
+                // NavigationViewItem は押したときにポインターを捕まえるため、CanDrag ではドラッグが始まらない。
+                // 押してから動かしたときに、コードでドラッグを始める（処理済みのイベントも受け取る）
                 item.AllowDrop = true;
+                item.AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
+                {
+                    var point = e.GetCurrentPoint(item);
+                    pressedList = point.Properties.IsLeftButtonPressed ? nav : null;
+                    pressedPosition = point.Position;
+                }), handledEventsToo: true);
+                item.AddHandler(PointerMovedEvent, new PointerEventHandler(async (_, e) =>
+                {
+                    if (!ReferenceEquals(pressedList, nav))
+                    {
+                        return;
+                    }
+
+                    var point = e.GetCurrentPoint(item);
+                    if (!point.Properties.IsLeftButtonPressed)
+                    {
+                        pressedList = null;
+                        return;
+                    }
+
+                    if (Math.Abs(point.Position.X - pressedPosition.X) < DragThreshold
+                        && Math.Abs(point.Position.Y - pressedPosition.Y) < DragThreshold)
+                    {
+                        return;
+                    }
+
+                    pressedList = null;
+                    await item.StartDragAsync(point);
+                }), handledEventsToo: true);
+                item.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => pressedList = null), handledEventsToo: true);
                 item.DragStarting += (_, e) =>
                 {
                     draggingList = nav;
@@ -203,9 +249,26 @@ public sealed partial class ShellPage : Page
                     {
                         e.AcceptedOperation = DataPackageOperation.Move;
                     }
+                    else if (draggingTask is { } task && nav.ListId is { } listId && listId != task.Model.ListId)
+                    {
+                        // タスクを別のリストへ移す
+                        e.AcceptedOperation = DataPackageOperation.Move;
+                        e.DragUIOverride.Caption = Format("DragCaption_MoveToListFormat", nav.Name);
+                    }
                 };
                 item.Drop += (_, e) =>
                 {
+                    if (draggingTask is { } task)
+                    {
+                        draggingTask = null;
+                        taskDroppedOnList = true;
+                        e.Handled = true;
+
+                        // 一覧を読み込み直すので、ドラッグの処理が終わってから行う
+                        DispatcherQueue.TryEnqueue(async () => await ViewModel.MoveTaskToListAsync(task, nav));
+                        return;
+                    }
+
                     var dragged = draggingList;
                     draggingList = null;
                     if (dragged is not null && !ReferenceEquals(dragged, nav))
@@ -435,13 +498,58 @@ public sealed partial class ShellPage : Page
         ViewModel.SelectedTask = task;
     }
 
-    private async void ActiveList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    private void TaskList_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
     {
-        // 一覧の中で並べ替えたら、その順番を保存する
-        if (args.DropResult == DataPackageOperation.Move && args.Items.FirstOrDefault() is TaskItemViewModel task)
+        draggingTask = e.Items.FirstOrDefault() as TaskItemViewModel;
+        taskDroppedOnList = false;
+        e.Data.RequestedOperation = DataPackageOperation.Move;
+    }
+
+    private async void TaskList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        var droppedOnList = taskDroppedOnList;
+        draggingTask = null;
+        taskDroppedOnList = false;
+
+        // 一覧の中で並べ替えたら、その順番を保存する（左のリストに落としたときは、移動として処理済み）
+        if (!droppedOnList && ReferenceEquals(sender, ActiveList)
+            && args.DropResult == DataPackageOperation.Move && args.Items.FirstOrDefault() is TaskItemViewModel task)
         {
             await ViewModel.SaveTaskOrderAsync(task);
             SyncTaskSelection();
+        }
+    }
+
+    /// <summary>タスクの右クリックのメニュー（キーボードのメニュー キーや Shift+F10 でも開く）。</summary>
+    private void TaskList_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        if ((args.OriginalSource as FrameworkElement)?.DataContext is not TaskItemViewModel task
+            || args.OriginalSource is not FrameworkElement target)
+        {
+            return;
+        }
+
+        args.Handled = true;
+
+        // リストへ移動（移動先は、今入っているリスト以外のユーザーのリスト）
+        var moveTo = new MenuFlyoutSubItem { Text = Strings.GetString("TaskMenu_MoveTo"), Icon = new SymbolIcon(Symbol.MoveToFolder) };
+        foreach (var nav in ViewModel.GetMoveTargets(task))
+        {
+            var item = new MenuFlyoutItem { Text = nav.Name };
+            item.Click += async (_, _) => await ViewModel.MoveTaskToListAsync(task, nav);
+            moveTo.Items.Add(item);
+        }
+
+        moveTo.IsEnabled = moveTo.Items.Count > 0;
+
+        var menu = new MenuFlyout { Items = { moveTo } };
+        if (args.TryGetPosition(target, out var position))
+        {
+            menu.ShowAt(target, new FlyoutShowOptions { Position = position });
+        }
+        else
+        {
+            menu.ShowAt(target);
         }
     }
 

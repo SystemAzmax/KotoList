@@ -354,4 +354,54 @@ public class MainViewModelTests
 
         await items.DidNotReceive().UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task GetMoveTargets_今のリスト以外のユーザーのリスト()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V" };
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns([task]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        var targets = viewModel.GetMoveTargets(viewModel.ActiveTasks[0]);
+
+        targets.Select(t => t.Name).ShouldBe(["タスク"]);
+    }
+
+    [Fact]
+    public async Task MoveTaskToList_移したら一覧から消え_詳細も閉じる()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V" };
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>())
+            .Returns(_ => task.ListId == workList.Id ? [task] : Array.Empty<TaskItem>());
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(task);
+        lists.GetAsync(defaultList.Id, Arg.Any<CancellationToken>()).Returns(defaultList);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.SelectedTask = viewModel.ActiveTasks[0];
+
+        var moved = await viewModel.MoveTaskToListAsync(viewModel.ActiveTasks[0], viewModel.Lists[0]);
+
+        moved.ShouldBeTrue();
+        task.ListId.ShouldBe(defaultList.Id);
+        viewModel.ActiveTasks.ShouldBeEmpty();
+        viewModel.SelectedTask.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task MoveTaskToList_スマートリストや今のリストには移さない()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V" };
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns([task]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        var item = viewModel.ActiveTasks[0];
+
+        (await viewModel.MoveTaskToListAsync(item, viewModel.SmartLists[0])).ShouldBeFalse();
+        (await viewModel.MoveTaskToListAsync(item, viewModel.Lists[1])).ShouldBeFalse();
+        await items.DidNotReceive().UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
+    }
 }

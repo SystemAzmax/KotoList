@@ -17,6 +17,11 @@ dotnet build src/KotoList.WinUI -p:Platform=x64
 
 アプリはパッケージ版としてだけ動かす（データの保存先に `ApplicationData.Current.LocalFolder` を使うため）。
 
+- Visual Studio でリビルドした直後のデバッグの開始で、「The project needs to be deployed before we can debug」と出て止まることがある。
+  出力ウィンドウ（配置）には `DEP1000: ファイル "…\resources.pri" をレイアウト "…\AppX\resources.pri" にコピーできません。… ユーザー マップ セクションで開いたファイル [0x800704C8]` が出ている。
+  パッケージの登録が変わったときに、スタートメニューなどが表示名（`ms-resource:AppDisplayName`）を読むために resources.pri を開いていて、上書きできないためと考えられる。
+  もう一度デバッグを開始すれば動く。リビルドではなくビルドを使うと起きにくい
+
 ## テスト
 
 ```

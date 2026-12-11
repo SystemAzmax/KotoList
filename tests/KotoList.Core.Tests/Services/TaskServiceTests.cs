@@ -425,4 +425,46 @@ public class TaskServiceTests
         string.CompareOrdinal(b.SortKey, a.SortKey).ShouldBeLessThan(0);
         other.SortKey.ShouldBe("C");
     }
+
+    [Fact]
+    public async Task MoveTaskToList_移動先のリストの先頭に入れる()
+    {
+        var from = new TaskList { Name = "仕事", SortKey = "V" };
+        var to = new TaskList { Name = "買い物", SortKey = "W" };
+        var item = new TaskItem { ListId = from.Id, Title = "牛乳", SortKey = "V" };
+        var existing = new TaskItem { ListId = to.Id, Title = "パン", SortKey = "M" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        lists.GetAsync(to.Id, Arg.Any<CancellationToken>()).Returns(to);
+        items.GetByListAsync(to.Id, Arg.Any<CancellationToken>()).Returns([existing]);
+
+        await service.MoveTaskToListAsync(item.Id, to.Id, TestContext.Current.CancellationToken);
+
+        item.ListId.ShouldBe(to.Id);
+        string.CompareOrdinal(item.SortKey, existing.SortKey).ShouldBeLessThan(0);
+        await items.Received(1).UpsertAsync(item, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task MoveTaskToList_同じリストなら何もしない()
+    {
+        var listId = Guid.NewGuid();
+        var item = new TaskItem { ListId = listId, Title = "牛乳", SortKey = "V" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.MoveTaskToListAsync(item.Id, listId, TestContext.Current.CancellationToken);
+
+        item.SortKey.ShouldBe("V");
+        await items.DidNotReceive().UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task MoveTaskToList_移動先のリストが無ければ例外()
+    {
+        var item = new TaskItem { ListId = Guid.NewGuid(), Title = "牛乳", SortKey = "V" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await Should.ThrowAsync<KeyNotFoundException>(
+            () => service.MoveTaskToListAsync(item.Id, Guid.NewGuid(), TestContext.Current.CancellationToken));
+        await items.DidNotReceive().UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
+    }
 }

@@ -408,6 +408,34 @@ public sealed partial class MainViewModel(
         }
     }
 
+    /// <summary>タスクの移動先にできるリスト（ユーザーのリストのうち、タスクが今入っているリスト以外）。</summary>
+    public IReadOnlyList<NavItemViewModel> GetMoveTargets(TaskItemViewModel task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        return [.. Lists.Where(n => n.ListId is { } id && id != task.Model.ListId)];
+    }
+
+    /// <summary>
+    /// タスクを別のリストの先頭へ移す（ドラッグ＆ドロップか、右クリックのメニューから）。
+    /// スマートリストや、今と同じリストには移さない。
+    /// </summary>
+    /// <returns>移したか。</returns>
+    public async Task<bool> MoveTaskToListAsync(TaskItemViewModel task, NavItemViewModel target)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.ListId is not { } listId || listId == task.Model.ListId)
+        {
+            return false;
+        }
+
+        await taskService.MoveTaskToListAsync(task.Id, listId);
+
+        // 表示中のリストから出たタスクは一覧から消える（詳細ペインも閉じる）。スマートリストではそのまま残る
+        await ReloadTasksAsync();
+        return true;
+    }
+
     /// <summary>選んでいるリストを削除する。確認は呼び出す側（UI）で行う。既定のリストは削除できない。</summary>
     [RelayCommand]
     private async Task DeleteSelectedListAsync()
