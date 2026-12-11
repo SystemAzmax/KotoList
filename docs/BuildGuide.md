@@ -22,6 +22,24 @@ dotnet build src/KotoList.WinUI -p:Platform=x64
   パッケージの登録が変わったときに、スタートメニューなどが表示名（`ms-resource:AppDisplayName`）を読むために resources.pri を開いていて、上書きできないためと考えられる。
   もう一度デバッグを開始すれば動く。リビルドではなくビルドを使うと起きにくい
 
+### ストア版と開発版を同じ PC で使う
+
+Debug ビルドは、ストア版とは別のアプリ「ことリスト (開発版)」（英語の環境では「KotoList (Dev)」）として登録される。
+ストア版を入れたままデバッグでき、データのフォルダーも分かれるので、デバッグでストア版のデータが変わることはない。
+
+- csproj で、Debug のときだけ `Package.appxmanifest` の代わりに `Package.Debug.appxmanifest` を使う。
+  Release（ストアに出すパッケージ）は `Package.appxmanifest` を使う
+- `Package.Debug.appxmanifest` と `Package.appxmanifest` の違いは、次の 3 つだけにする。
+  それ以外は同じであることを、テスト（`AppInfoFilesTests`）で確かめている。`Package.appxmanifest` を変えたら、Debug 用も同じように変える
+  - `Identity` の `Name`：末尾に `.Dev` を付ける（`F0C48714.KotoList.Dev`）
+  - 表示名：`ms-resource:AppDisplayNameDev`（`Strings\<言語>\Resources.resw` の `AppDisplayNameDev`）
+  - 通知から起動するための GUID（`ToastActivatorCLSID` と `com:Class` の `Id`）：ストア版と別の値にする。
+    同じ値だと、開発版の通知を押したときにストア版が起動することがある
+- Release の構成でデバッグすると、ストア版と同じ名前で登録されるため、ストア版が置き換わる
+- ストア版と同じ名前・同じバージョンの開発版が入っていると、ストアからのインストールが `0x80073CFB`
+  （同じパッケージがすでにインストールされている）で失敗する。
+  `Get-AppxPackage F0C48714.KotoList` で確かめ、`Remove-AppxPackage` で開発版を消してから、ストアで入れ直す
+
 ## テスト
 
 ```
@@ -135,6 +153,7 @@ $msb = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe
 | `src\KotoList.WinUI\Package.appxmanifest` の `Identity` の `Version` | `1.1.0.0` |
 | `Directory.Build.props` の `<Version>` | `1.1.0` |
 
+- `src\KotoList.WinUI\Package.Debug.appxmanifest`（Debug ビルド用）の `Version` も同じ値にする（そろっていないとテストが失敗する）
 - ストアに提出するパッケージは、4 つ目の数字（リビジョン）を 0 にする必要がある
 - 画面では、4 つ目の数字が 0 のときは省いて `1.1.0` のように表示する
 

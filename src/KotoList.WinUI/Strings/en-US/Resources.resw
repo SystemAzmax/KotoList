@@ -38,6 +38,10 @@
   <data name="AppDescription" xml:space="preserve">
     <value>A simple, lightweight task manager</value>
   </data>
+  <data name="AppDisplayNameDev" xml:space="preserve">
+    <value>KotoList (Dev)</value>
+    <comment>App name in the Start menu for Debug builds (Package.Debug.appxmanifest)</comment>
+  </data>
   <data name="AppTitleBar.Title" xml:space="preserve">
     <value>KotoList</value>
   </data>

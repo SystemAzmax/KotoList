@@ -47,6 +47,12 @@
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
 
+  <!-- Debug ビルドは、ストア版と同じ PC に入れておけるように、別のアプリ（ことリスト (開発版)）として登録する。
+       Release ではビルドツールが Package.appxmanifest を自動で使う（docs\BuildGuide.md の「ストア版と開発版を同じ PC で使う」） -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <AppxManifest Include="Package.Debug.appxmanifest" />
+  </ItemGroup>
+
   <!-- Visual Studio の「パッケージ化と公開」メニューと、MSIX としての配置を有効にする -->
   <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <ProjectCapability Include="Msix" />

@@ -1,0 +1,76 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+
+<!-- Debug ビルド用のマニフェスト（csproj で Debug のときだけ Package.appxmanifest の代わりに使う）。
+     ストア版と同じ PC に入れておけるように、別のアプリとして登録する。Package.appxmanifest との違いは次の 3 つだけにする
+     （テストの AppInfoFilesTests で確かめている。Package.appxmanifest を変えたら、こちらも同じように変える）
+     - Identity の Name：末尾に .Dev を付ける（データのフォルダーもストア版と分かれる）
+     - 表示名：ms-resource:AppDisplayNameDevDev（「ことリスト (開発版)」「KotoList (Dev)」）
+     - 通知から起動するための GUID：ストア版と別の値（同じだと、通知を押したときにストア版が起動することがある） -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  IgnorableNamespaces="uap rescap com desktop mp">
+
+  <Identity
+    Name="F0C48714.KotoList.Dev"
+    Publisher="CN=984901FF-A7B3-415C-B173-06EC90101C99"
+    Version="1.0.0.0" />
+
+  <!-- ストアとの関連付けで追加されたもの。PhonePublisherId が無いとマニフェストの検証で登録に失敗するため（DEP0700）、
+       WinUI のテンプレートと同じく 0 の GUID を入れている -->
+  <mp:PhoneIdentity PhoneProductId="b356719a-2e64-4063-9b99-3ecdb0cfbebe" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
+
+  <Properties>
+    <!-- 表示名と説明は Strings\<言語>\Resources.resw にある。日本語は「ことリスト」、それ以外は「KotoList」 -->
+    <DisplayName>ms-resource:AppDisplayNameDev</DisplayName>
+    <PublisherDisplayName>あずま屋</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26226.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="x-generate"/>
+  </Resources>
+
+  <Applications>
+    <Application Id="App"
+      Executable="$targetnametoken$.exe"
+      EntryPoint="$targetentrypoint$">
+      <uap:VisualElements
+        DisplayName="ms-resource:AppDisplayNameDev"
+        Description="ms-resource:AppDescription"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+      </uap:VisualElements>
+
+      <!-- リマインダーの通知を押したときに、アプリを起動して通知の内容を受け取る（設計書 7.4）。
+           2 か所の GUID は同じ値にする。Arguments は Windows App SDK が通知からの起動を見分けるのに使う -->
+      <Extensions>
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="F949F6D8-BF6F-4493-BF4B-F62859E0F285" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="KotoList.exe" DisplayName="KotoList" Arguments="----AppNotificationActivated:">
+              <com:Class Id="F949F6D8-BF6F-4493-BF4B-F62859E0F285" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

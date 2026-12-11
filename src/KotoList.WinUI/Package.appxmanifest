@@ -1,7 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 
 <!-- Identity の Name と Publisher は、Visual Studio の「パッケージ化と公開」→「アプリケーションをストアと関連付ける」で
-     Partner Center の値（予約した名前「ことリスト」「KotoList」のアプリ）にしたもの。手で変えない（設計書 14 章） -->
+     Partner Center の値（予約した名前「ことリスト」「KotoList」のアプリ）にしたもの。手で変えない（設計書 14 章）。
+     Debug ビルドでは、ストア版と別のアプリとして登録する Package.Debug.appxmanifest を使う。
+     このファイルを変えたら、Package.Debug.appxmanifest も同じように変える -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"

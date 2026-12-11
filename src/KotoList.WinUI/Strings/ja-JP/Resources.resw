@@ -38,6 +38,10 @@
   <data name="AppDescription" xml:space="preserve">
     <value>シンプルで軽いタスク管理</value>
   </data>
+  <data name="AppDisplayNameDev" xml:space="preserve">
+    <value>ことリスト (開発版)</value>
+    <comment>Debug ビルドのスタートメニューなどの名前（Package.Debug.appxmanifest）</comment>
+  </data>
   <data name="AppTitleBar.Title" xml:space="preserve">
     <value>ことリスト</value>
   </data>

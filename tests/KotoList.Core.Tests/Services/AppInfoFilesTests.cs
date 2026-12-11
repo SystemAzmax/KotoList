@@ -99,6 +99,74 @@ public class AppInfoFilesTests
         value.ShouldBe(expected);
     }
 
+    /// <summary>
+    /// Debug 用のマニフェストが、ストア版のマニフェストと決まった 3 か所（パッケージ名、表示名、通知の GUID）だけ違うことを検証します。
+    /// </summary>
+    /// <remarks>
+    /// Debug 用は、ストア版と同じ PC に入れておけるように別のアプリとして登録するためのもの。
+    /// ストア版のマニフェストだけを変えて、Debug 用を直し忘れることを防ぎます。
+    /// </remarks>
+    [Fact]
+    public void DebugManifest_ストア版のマニフェスト_決まった所だけ違う()
+    {
+        XNamespace foundation = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
+        var release = LoadManifest("Package.appxmanifest");
+        var debug = LoadManifest("Package.Debug.appxmanifest");
+
+        var releaseName = release.Root!.Element(foundation + "Identity")!.Attribute("Name")!.Value;
+        var debugName = debug.Root!.Element(foundation + "Identity")!.Attribute("Name")!.Value;
+        debugName.ShouldBe(releaseName + ".Dev");
+
+        var releaseClsid = ToastActivatorClsid(release);
+        var debugClsid = ToastActivatorClsid(debug);
+        debugClsid.ShouldNotBe(releaseClsid);
+
+        // 決まった 3 か所をストア版の値に戻すと、ストア版と同じになる
+        var normalized = debug.ToString(SaveOptions.DisableFormatting)
+            .Replace($"\"{debugName}\"", $"\"{releaseName}\"", StringComparison.Ordinal)
+            .Replace("ms-resource:AppDisplayNameDev", "ms-resource:AppDisplayName", StringComparison.Ordinal)
+            .Replace(debugClsid, releaseClsid, StringComparison.Ordinal);
+        normalized.ShouldBe(release.ToString(SaveOptions.DisableFormatting));
+    }
+
+    /// <summary>
+    /// Debug 用のマニフェストの表示名のリソースが、日本語と英語の両方にあることを検証します。
+    /// </summary>
+    [Theory]
+    [InlineData("ja-JP", "ことリスト (開発版)")]
+    [InlineData("en-US", "KotoList (Dev)")]
+    public void AppDisplayNameDev_リソース_開発版の名前がある(string language, string expected)
+    {
+        var resw = XDocument.Load(Path.Combine(AppDir, "Strings", language, "Resources.resw"));
+        var value = resw.Root!.Elements("data")
+            .Single(e => (string?)e.Attribute("name") == "AppDisplayNameDev")
+            .Element("value")!.Value;
+
+        value.ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// マニフェストを、コメントを除いて読み込みます。
+    /// </summary>
+    private static XDocument LoadManifest(string fileName)
+    {
+        var document = XDocument.Load(Path.Combine(AppDir, fileName));
+        document.DescendantNodes().OfType<XComment>().ToList().ForEach(c => c.Remove());
+        return document;
+    }
+
+    /// <summary>
+    /// 通知から起動するための GUID を返します。2 か所（ToastNotificationActivation と ComServer）が同じ値であることも確かめます。
+    /// </summary>
+    private static string ToastActivatorClsid(XDocument manifest)
+    {
+        var activator = manifest.Descendants().Single(e => e.Name.LocalName == "ToastNotificationActivation")
+            .Attribute("ToastActivatorCLSID")!.Value;
+        var comClass = manifest.Descendants().Single(e => e.Name.LocalName == "Class").Attribute("Id")!.Value;
+        comClass.ShouldBe(activator);
+        return activator;
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
