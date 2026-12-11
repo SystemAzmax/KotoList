@@ -38,8 +38,105 @@ dotnet ef migrations add <名前> --project src/KotoList.Data.Local --output-dir
 ## ストア版のパッケージ
 
 `Package.appxmanifest` の Identity（Name / Publisher）は仮の値。
-Partner Center でアプリ名を予約したら、Visual Studio の「パッケージ化と公開」→「アプリケーションをストアと関連付ける」で書き換える。
-リリースのときは `Directory.Build.props` の `Version` と、`Package.appxmanifest` の Identity の `Version` を同じ値にする。
+Partner Center でアプリ名を予約したら、Visual Studio の「パッケージ化と公開」→「アプリケーションをストアと関連付ける」で書き換える
+（手順は「[Partner Center での名前の予約](#partner-center-での名前の予約)」）。
+バージョンは「[バージョンの上げ方](#バージョンの上げ方)」を参照する。
+
+ストアに出すパッケージを作るときの設定は、`KotoList.WinUI.csproj` に入れてある。
+
+- `AppxAutoIncrementPackageRevision`: `False`（ビルドのたびにリビジョンを上げない。ストアはリビジョンが 0 である必要がある）
+- `GenerateTestArtifacts`: `True`（サイドロード用のテスト パッケージも作る）
+- `AppxBundlePlatforms`: `x86|x64|arm64`
+
+## アプリ名（日本語名と英語名）
+
+アプリ名は、表示言語が日本語の場合は **ことリスト**、それ以外の言語では **KotoList**。
+名前を変えるときは、次の 3 か所をそろえる。
+
+| 表示される場所 | 名前を決めているところ | 言語の選び方 |
+| --- | --- | --- |
+| スタートメニュー、タスクバー、設定のアプリ一覧 | `src\KotoList.WinUI\Strings\<言語>\Resources.resw` の `AppDisplayName` | Windows の言語の設定。日本語が無い場合は、既定の言語（en-US）の名前 |
+| ウィンドウのタイトル、「このアプリについて」 | `src\KotoList.Core\Services\AppDisplayName.cs` | 画面の文字列に使っている resw の `DisplayCulture`（ja-JP か en-US）。画面の言語と名前がずれないように、`CurrentUICulture` ではなくこれで選ぶ |
+| 日本語の文章の中の名前（ライセンス表示など） | `AppDisplayName.JAPANESE` と、`tools\notices\build-notices.sh` | 常に日本語名 |
+
+- `AppDisplayName.cs` の名前と resw の `AppDisplayName` が同じであることは、テスト（`AppInfoFilesTests`）で確かめている
+- `Package.appxmanifest` の `DisplayName` と `Description` は、`ms-resource:AppDisplayName` のように
+  リソースを参照している。マニフェストに名前を直接書かない
+- パッケージの既定の言語（csproj の `DefaultLanguage`）は `en-US`。
+  日本語と英語以外の言語では、既定の言語の名前（KotoList）が使われる
+- データの保存先のフォルダー名やパッケージ名などの識別子は、英語名のまま変えない。
+  変えると、既存のデータを読めなくなる
+
+### Partner Center での名前の予約
+
+パッケージに入れた名前は、言語ごとに Partner Center で予約済みの名前である必要がある。
+予約していない名前があると、パッケージのアップロードでエラーになる。
+
+1. Partner Center のアプリの **製品管理** → **アプリ名の管理** で、
+   `ことリスト` と `KotoList` の両方を予約する
+2. Visual Studio で `KotoList.WinUI` を右クリックし、
+   **パッケージ化と公開** → **アプリケーションをストアと関連付ける** を選ぶ（予約を足したときは、やり直す）。
+   `Package.StoreAssociation.xml` の予約済みの名前の一覧が更新される
+   - 関連付けのあとに `Package.appxmanifest` の `DisplayName` が書き換わっていたら、
+     `ms-resource:AppDisplayName` に戻す
+3. 申請の **ストア登録情報** で、言語ごとの **製品名** を選ぶ（日本語はことリスト、英語は KotoList）
+
+## バージョンの上げ方
+
+「このアプリについて」に表示するバージョンは、パッケージとして動いているときは `Package.appxmanifest` から、
+パッケージなしで動いているときはアセンブリから読み取る。
+リリースのときは、次の 2 か所を同じバージョンにそろえる。
+
+| 読み取る場所 | 書き方の例 |
+| --- | --- |
+| `src\KotoList.WinUI\Package.appxmanifest` の `Identity` の `Version` | `1.1.0.0` |
+| `Directory.Build.props` の `<Version>` | `1.1.0` |
+
+- ストアに提出するパッケージは、4 つ目の数字（リビジョン）を 0 にする必要がある
+- 画面では、4 つ目の数字が 0 のときは省いて `1.1.0` のように表示する
+
+## ライセンス表示の更新
+
+「ライセンス情報」ボタンで開く `src\KotoList.WinUI\ThirdPartyNotices.txt` は、
+アプリと一緒に配布するソフトウェアのライセンスを、原文のまま並べたもの。
+NuGet パッケージを追加・更新したときや、.NET のランタイム、Windows App SDK を更新したときは、このファイルも更新する。
+
+ファイルは `tools\notices\build-notices.sh` で作る。
+
+1. スクリプトに書いてあるパッケージのバージョン（フォルダー名と、冒頭の一覧・各節の見出し）を、
+   使っているバージョンに書き換える。パッケージを追加したときは、節も追加する。
+   実際に使っているバージョンは、`src\KotoList.WinUI\obj\project.assets.json` で確かめる
+2. 一度ビルドして、NuGet のキャッシュにパッケージを取得しておく
+3. Git Bash で、リポジトリのフォルダーから次を実行する。
+   `src\KotoList.WinUI\ThirdPartyNotices.txt` が上書きされる
+
+   ```bash
+   bash tools/notices/build-notices.sh
+   ```
+
+4. テスト（`AppInfoFilesTests`）で、文字コード（BOM 付きの UTF-8）、改行（CRLF）、冒頭の一覧と節の番号がそろっていることを確かめる
+
+各節の取り出し元は次のとおり。
+
+- 各節の内容は、`%USERPROFILE%\.nuget\packages\<パッケージ名>\<バージョン>\` にある
+  `LICENSE.txt`、`License.md`、`NOTICE.txt`、`ThirdPartyNotices.txt` などから取っている。
+  .NET の節は `microsoft.netcore.app.runtime.win-x64` の `LICENSE.TXT` と `THIRD-PARTY-NOTICES.TXT`、
+  Windows App SDK の付録は `microsoft.windowsappsdk.base` の `NOTICE.txt`
+- パッケージにライセンスファイルが無いものは、それぞれのリポジトリの LICENSE を
+  `tools\notices\licenses` に置いて、そこから取っている。パッケージを更新したら、そのバージョンのものに置き換える
+
+  | ファイル | 対象のパッケージ | 取り出し元のリポジトリ |
+  | --- | --- | --- |
+  | `efcore-LICENSE.txt` | Microsoft.EntityFrameworkCore.*、Microsoft.Data.Sqlite | dotnet/efcore |
+  | `sqlitepclraw-LICENSE.TXT` | SQLitePCLRaw.* | ericsink/SQLitePCL.raw |
+  | `kiota-dotnet-LICENSE.txt` | Microsoft.Kiota.* | microsoft/kiota-dotnet |
+  | `std-uritemplate-LICENSE.txt` | Std.UriTemplate | std-uritemplate/std-uritemplate |
+  | `azure-sdk-for-net-LICENSE.txt` | Azure.Core | Azure/azure-sdk-for-net |
+  | `msal-dotnet-LICENSE.txt` | Microsoft.Identity.Client.* | AzureAD/microsoft-authentication-library-for-dotnet |
+  | `identitymodel-LICENSE.txt` | Microsoft.IdentityModel.* | AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet |
+  | `recyclablememorystream-LICENSE.txt` | Microsoft.IO.RecyclableMemoryStream | microsoft/Microsoft.IO.RecyclableMemoryStream |
+
+- SQLite（パブリックドメイン）と Windows SDK の .NET プロジェクションの節は、スクリプトに直接書いている
 
 ## アイコンとパッケージ画像の作り直し
 

@@ -1,16 +1,16 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
-using System.Reflection;
 using KotoList.Core.Backup;
 using KotoList.Core.Models;
 using KotoList.ViewModels;
+using KotoList.WinUI.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.ApplicationModel.Resources;
 using Microsoft.Windows.Storage.Pickers;
-using Windows.ApplicationModel;
 
 namespace KotoList.WinUI.Views;
 
@@ -32,19 +32,6 @@ public sealed partial class SettingsView : UserControl
     }
 
     public SettingsViewModel ViewModel { get; }
-
-    /// <summary>アプリ名とバージョン（例: 「ことリスト 0.1.0」）。</summary>
-    public string AppNameAndVersion
-    {
-        get
-        {
-            var v = Package.Current.Id.Version;
-            return $"{Strings.GetString("AppDisplayName")} {v.Major}.{v.Minor}.{v.Build}";
-        }
-    }
-
-    public string Copyright =>
-        typeof(SettingsView).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? "";
 
     public static int ThemeIndex(AppTheme theme) => (int)theme;
 
@@ -211,6 +198,87 @@ public sealed partial class SettingsView : UserControl
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
+    // ---- アプリの情報（StoreReleaseKit の「アプリの情報」の 3 つのボタン） ----
+
+    /// <summary>
+    /// 「このアプリについて」ボタンのクリックイベントを処理します。
+    /// アプリ名・バージョン・著作権表記をダイアログで表示します。
+    /// </summary>
+    private async void AboutButton_Click(object sender, RoutedEventArgs e)
+    {
+        await ShowMessageAsync(
+            Format("AboutDialog_TitleFormat", AppInfoProvider.GetProductName()),
+            AppInfoProvider.CreateAboutMessage());
+    }
+
+    /// <summary>
+    /// 「ライセンス情報」ボタンのクリックイベントを処理します。
+    /// 使用しているソフトウェアのライセンス表示のファイルを、既定のアプリで開きます。
+    /// </summary>
+    private async void LicenseButton_Click(object sender, RoutedEventArgs e)
+    {
+        var path = AppInfoProvider.ThirdPartyNoticesPath;
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            LogOpenFailed(logger, "ThirdPartyNotices.txt", ex);
+            await ShowMessageAsync(
+                Strings.GetString("License_Title"),
+                Strings.GetString("License_OpenFailed")
+                + "\n\n" + Format("OpenFailed_File", path)
+                + "\n" + Format("OpenFailed_Detail", ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// 「使い方」ボタンのクリックイベントを処理します。
+    /// 表示言語の使い方ガイドを、既定のブラウザーで開きます。
+    /// </summary>
+    private async void UserGuideButton_Click(object sender, RoutedEventArgs e)
+    {
+        var url = AppInfoProvider.UserGuideUrl;
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            LogOpenFailed(logger, url, ex);
+            await ShowMessageAsync(
+                Strings.GetString("UserGuide_Title"),
+                Strings.GetString("UserGuide_OpenFailed")
+                + "\n\n" + Format("OpenFailed_Url", url)
+                + "\n" + Format("OpenFailed_Detail", ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// タイトルと本文を設定したダイアログを、OK ボタン付きで表示します。
+    /// </summary>
+    private async Task ShowMessageAsync(string title, string message)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = title,
+            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
+            CloseButtonText = Strings.GetString("Dialog_OK"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        try
+        {
+            await dialog.ShowAsync();
+        }
+        catch (Exception)
+        {
+            // ほかのダイアログを表示中などで表示できないときは、何もしない
+        }
+    }
+
     private void SetBusy(bool busy)
     {
         ExportButton.IsEnabled = !busy;
@@ -243,4 +311,7 @@ public sealed partial class SettingsView : UserControl
 
     [LoggerMessage(Level = LogLevel.Error, Message = "エクスポート・インポートに失敗しました")]
     private static partial void LogFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "開けませんでした: {Target}")]
+    private static partial void LogOpenFailed(ILogger logger, string target, Exception exception);
 }

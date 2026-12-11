@@ -1,19 +1,50 @@
-# ことリスト（KotoList）
+# KotoList
 
-Microsoft To Do からの移行先になる、シンプルで軽いタスク管理アプリ（Windows / Microsoft Store）。
+English | [日本語](README_ja.md)
 
-- 設計書: [docs/KotoList-design.md](docs/KotoList-design.md)
-- ビルド手順: [docs/BuildGuide.md](docs/BuildGuide.md)
+KotoList is a simple, lightweight task manager for Windows, made as a new home for your Microsoft To Do tasks. Its Japanese name is ことリスト, which Windows shows when the display language is Japanese.
 
-## ソリューション構成
+## Features
 
-| プロジェクト | 内容 |
+- Import your lists and tasks from Microsoft To Do in one go (KotoList only reads your To Do data and never changes it)
+- Create lists and tasks, and add steps, notes, due dates, and repeats
+- Get reminders as Windows notifications, even when the app is closed
+- See your tasks in My Day, Important, Planned, All, and Completed
+- Search titles, notes, and steps, and use keyboard shortcuts
+- Back up all your data to a JSON file and restore it
+- All your data stays on your PC. No account to create, no ads
+
+## Usage
+
+Install KotoList from the Microsoft Store and start "KotoList" from the Start menu.
+Type a task in the box and press Enter to add it. Select a task to open its details on the right.
+
+For details on each setting and troubleshooting, see the [User Guide](docs/UserGuide.md).
+
+## Privacy
+
+KotoList does not collect personal information. For details, see the [Privacy Policy](docs/PrivacyPolicy.md#english).
+
+## Contact
+
+Please report bugs and send requests through [GitHub Issues](https://github.com/SystemAzmax/KotoList/issues).
+
+## For Developers
+
+The design document and the build guide are written in Japanese.
+
+- Design document: [docs/KotoList-design.md](docs/KotoList-design.md)
+- Build guide: [docs/BuildGuide.md](docs/BuildGuide.md)
+
+### Solution Structure
+
+| Project | Contents |
 |---|---|
-| `src/KotoList.Core` | ドメインモデル、インターフェース、ドメインロジック（依存なし） |
-| `src/KotoList.Data.Local` | EF Core + SQLite によるリポジトリの実装 |
-| `src/KotoList.Import.MsTodo` | Microsoft To Do からの取り込み（Microsoft Graph + MSAL） |
-| `src/KotoList.ViewModels` | ViewModel（UI 非依存、net10.0） |
-| `src/KotoList.WinUI` | Windows 版の UI（WinUI 3、単一プロジェクト MSIX）、Windows 固有のサービス、DI の構成 |
-| `tests/*` | xUnit v3 + Shouldly + NSubstitute |
+| `src/KotoList.Core` | Domain models, interfaces, and domain logic (no dependencies) |
+| `src/KotoList.Data.Local` | Repositories with EF Core and SQLite |
+| `src/KotoList.Import.MsTodo` | Import from Microsoft To Do (Microsoft Graph and MSAL) |
+| `src/KotoList.ViewModels` | View models (UI-independent, net10.0) |
+| `src/KotoList.WinUI` | Windows UI (WinUI 3, single-project MSIX), Windows-specific services, and DI setup |
+| `tests/*` | xUnit v3, Shouldly, and NSubstitute |
 
-依存の向き: `WinUI → ViewModels → Core`、`WinUI → Data.Local / Import.MsTodo → Core`
+Dependencies: `WinUI → ViewModels → Core`, `WinUI → Data.Local / Import.MsTodo → Core`

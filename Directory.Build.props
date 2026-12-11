@@ -9,7 +9,7 @@
          （日本語は「ことリスト」、それ以外は「KotoList」）を使う -->
     <Product>KotoList</Product>
     <!-- ストア版は Package.appxmanifest の Identity の Version も使うため、リリースのときは両方を同じ値にする -->
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
     <Copyright>© 2026 SystemAzmax</Copyright>
   </PropertyGroup>
 

@@ -12,10 +12,15 @@
     <File Path="dotnet-tools.json" />
     <File Path="global.json" />
     <File Path="README.md" />
+    <File Path="README_ja.md" />
   </Folder>
   <Folder Name="/docs/">
     <File Path="docs/BuildGuide.md" />
     <File Path="docs/KotoList-design.md" />
+    <File Path="docs/PrivacyPolicy.md" />
+    <File Path="docs/StoreListing.md" />
+    <File Path="docs/UserGuide.md" />
+    <File Path="docs/UserGuide_ja.md" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/KotoList.Core/KotoList.Core.csproj" />

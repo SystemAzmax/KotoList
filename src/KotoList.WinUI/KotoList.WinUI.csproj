@@ -19,6 +19,10 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <!-- パッケージの既定の言語。表示名は日本語環境で「ことリスト」、それ以外で「KotoList」（Strings\<言語>\Resources.resw） -->
     <DefaultLanguage>en-US</DefaultLanguage>
+    <!-- 「アプリ パッケージの作成」の設定（StoreReleaseKit の 3.8）。ストアに出すパッケージは、バージョンの 4 つ目を 0 のままにする -->
+    <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
+    <GenerateTestArtifacts>True</GenerateTestArtifacts>
+    <AppxBundlePlatforms>x86|x64|arm64</AppxBundlePlatforms>
   </PropertyGroup>
 
   <ItemGroup>
@@ -31,6 +35,9 @@
     <!-- 開発中に bin の win-x64 フォルダーの AppxManifest.xml から登録して動かすときも、画像と効果音が出るように、
          出力フォルダーにもコピーする（ストアのパッケージには、この設定に関係なく 1 つずつ入る） -->
     <Content Update="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 「ライセンス情報」で開く、使用しているソフトウェアのライセンス表示。
+         パッケージを更新したときの作り直し方は docs\BuildGuide.md の「ライセンス表示の更新」を参照 -->
+    <Content Include="ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

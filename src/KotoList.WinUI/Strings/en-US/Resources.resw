@@ -313,7 +313,7 @@
     <value>Play a sound when a task is completed</value>
   </data>
   <data name="SettingsAboutHeader.Text" xml:space="preserve">
-    <value>About</value>
+    <value>App info</value>
   </data>
   <data name="Toast_Complete" xml:space="preserve">
     <value>Mark as complete</value>
@@ -524,6 +524,60 @@
     <value>Privacy policy</value>
   </data>
   <data name="PrivacyPolicyLink.NavigateUri" xml:space="preserve">
-    <value>https://github.com/SystemAzmax/KotoList/blob/master/docs/privacy-policy.en.md</value>
+    <value>https://github.com/SystemAzmax/KotoList/blob/master/docs/PrivacyPolicy.md#english</value>
+  </data>
+  <data name="AboutButton.Content" xml:space="preserve">
+    <value>About this app</value>
+  </data>
+  <data name="AboutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Shows the app version and other information.</value>
+  </data>
+  <data name="LicenseButton.Content" xml:space="preserve">
+    <value>License information</value>
+  </data>
+  <data name="LicenseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Shows the licenses of the software this app uses.</value>
+  </data>
+  <data name="UserGuideButton.Content" xml:space="preserve">
+    <value>User guide</value>
+  </data>
+  <data name="UserGuideButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Opens the user guide in your web browser.</value>
+  </data>
+  <data name="AboutDialog_TitleFormat" xml:space="preserve">
+    <value>About {0}</value>
+  </data>
+  <data name="About_VersionFormat" xml:space="preserve">
+    <value>Version {0} ({1})</value>
+  </data>
+  <data name="About_EditionStore" xml:space="preserve">
+    <value>Store version</value>
+  </data>
+  <data name="About_EditionExe" xml:space="preserve">
+    <value>exe version</value>
+  </data>
+  <data name="License_Title" xml:space="preserve">
+    <value>License information</value>
+  </data>
+  <data name="License_OpenFailed" xml:space="preserve">
+    <value>Couldn't open the license information file.</value>
+  </data>
+  <data name="UserGuide_Title" xml:space="preserve">
+    <value>User guide</value>
+  </data>
+  <data name="UserGuide_OpenFailed" xml:space="preserve">
+    <value>Couldn't open the user guide.</value>
+  </data>
+  <data name="OpenFailed_File" xml:space="preserve">
+    <value>File: {0}</value>
+  </data>
+  <data name="OpenFailed_Url" xml:space="preserve">
+    <value>URL: {0}</value>
+  </data>
+  <data name="OpenFailed_Detail" xml:space="preserve">
+    <value>Details: {0}</value>
+  </data>
+  <data name="Dialog_OK" xml:space="preserve">
+    <value>OK</value>
   </data>
 </root>

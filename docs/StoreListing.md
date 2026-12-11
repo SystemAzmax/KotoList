@@ -10,7 +10,8 @@ Partner Center の「ストア登録情報」に、言語ごとに入力する�
 | 項目 | 内容 |
 |---|---|
 | カテゴリ | 仕事効率化（Productivity） |
-| プライバシーポリシーの URL | https://github.com/SystemAzmax/KotoList/blob/master/docs/privacy-policy.md |
+| プライバシーポリシーの URL | https://github.com/SystemAzmax/KotoList/blob/master/docs/PrivacyPolicy.md |
+| Web サイト（プロパティのサポート情報） | https://github.com/SystemAzmax/KotoList/blob/master/docs/UserGuide.md |
 | サポートの連絡先 | https://github.com/SystemAzmax/KotoList/issues |
 | 発行元の表示名 | あずま屋（日本語と英語で同じ。Partner Center のアカウントの発行元の表示名、Package.appxmanifest の `PublisherDisplayName` と同じにする） |
 | 開発元 | SystemAzmax（日本語と英語で同じ。プライバシーポリシーでも「開発者」として書く） |

@@ -62,10 +62,11 @@
             </StackPanel>
             <InfoBar x:Name="BackupInfoBar" IsOpen="False" />
 
-            <!-- バージョン情報 -->
+            <!-- アプリの情報（StoreReleaseKit の「アプリの情報」の 3 つのボタン。この順に並べる） -->
             <TextBlock x:Uid="SettingsAboutHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
-            <TextBlock Text="{x:Bind AppNameAndVersion}" />
-            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Copyright}" />
+            <Button x:Uid="AboutButton" Click="AboutButton_Click" />
+            <Button x:Uid="LicenseButton" Click="LicenseButton_Click" />
+            <Button x:Uid="UserGuideButton" Click="UserGuideButton_Click" />
             <!-- プライバシーポリシー（リンク先は表示言語ごとに Resources.resw の NavigateUri で決める） -->
             <HyperlinkButton x:Uid="PrivacyPolicyLink" Margin="-12,0,0,0" />
         </StackPanel>

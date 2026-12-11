@@ -1,11 +1,11 @@
 using KotoList.Core.Abstractions;
 using KotoList.Core.Models;
+using KotoList.WinUI.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.Windows.ApplicationModel.Resources;
 using Windows.Graphics;
 
 namespace KotoList.WinUI;
@@ -20,7 +20,8 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
 
-        AppWindow.Title = new ResourceLoader().GetString("AppDisplayName");
+        // タイトルバーとタスクバーに出るアプリ名。画面の文字列の言語に合わせて日本語名と英語名を切り替える
+        AppWindow.Title = AppInfoProvider.GetProductName();
         // Alt+Tab などに出るウィンドウのアイコン。bin の win-x64 フォルダーから登録したときは Assets が無いので、あるときだけ設定する
         string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "KotoList.ico");
         if (File.Exists(iconPath))
