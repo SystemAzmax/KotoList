@@ -2,7 +2,7 @@
 
 [日本語](privacy-policy.md)
 
-This policy explains how Azumaya ("we") handles information in KotoList ("the app"), a task management app for Windows.
+This policy explains how SystemAzmax ("we"), the developer of KotoList ("the app"), a task management app for Windows, handles information in the app.
 
 ## 1. Information we collect
 

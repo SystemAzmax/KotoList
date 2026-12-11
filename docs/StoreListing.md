@@ -12,6 +12,9 @@ Partner Center の「ストア登録情報」に、言語ごとに入力する�
 | カテゴリ | 仕事効率化（Productivity） |
 | プライバシーポリシーの URL | https://github.com/SystemAzmax/KotoList/blob/master/docs/privacy-policy.md |
 | サポートの連絡先 | https://github.com/SystemAzmax/KotoList/issues |
+| 発行元の表示名 | あずま屋（日本語と英語で同じ。Partner Center のアカウントの発行元の表示名、Package.appxmanifest の `PublisherDisplayName` と同じにする） |
+| 開発元 | SystemAzmax（日本語と英語で同じ。プライバシーポリシーでも「開発者」として書く） |
+| 著作権と商標の情報 | © 2026 SystemAzmax（Directory.Build.props の `<Copyright>` と同じ） |
 | 価格 | 無料 |
 | 年齢区分（IARC の質問） | ユーザー同士のやり取り・位置情報の共有・購入なし。個人情報は集めない |
 
@@ -107,6 +110,6 @@ First release.
 
 ## まだ決めていないこと
 
-- スクリーンショット（日本語と英語。1366x768 以上を 1 枚以上。推奨は 4 枚程度）
+- ~~スクリーンショット（日本語と英語。1366x768 以上を 1 枚以上。推奨は 4 枚程度）~~ → 済み。日本語と英語で 5 枚ずつ、1366x768 で撮った（`artifacts/store-screenshots/ja-JP` と `en-US`。Git の管理外）。ストアに並べる順は 01-myday（今日の予定）、02-list（リスト）、03-planned（予定）、04-import（To Do の取り込み）、05-dark（ダークテーマ）
 - アプリアイコンとストアのロゴ（設計書 14 章）
-- 英語の発行元名（今は「あずま屋」。英語のプライバシーポリシーでは仮に「Azumaya」と書いた）
+- ~~英語の発行元名（今は「あずま屋」。英語のプライバシーポリシーでは仮に「Azumaya」と書いた）~~ → 済み。ほかのアプリ（StoreReleaseKit の「名前と表記」）と同じく、発行元の表示名は日本語と英語とも「あずま屋」、開発元は「SystemAzmax」にした。プライバシーポリシーは、日本語と英語とも「SystemAzmax（開発者）」と書く
