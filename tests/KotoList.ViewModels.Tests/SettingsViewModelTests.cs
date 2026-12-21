@@ -68,12 +68,30 @@ public class SettingsViewModelTests
         var viewModel = new SettingsViewModel(
             settings,
             startupDisplayLanguage: null,
+            startupResourceLanguage: AppDisplayLanguage.Japanese,
             language => language ?? AppDisplayLanguage.Japanese);
 
         viewModel.DisplayLanguage = AppDisplayLanguage.Japanese;
         viewModel.IsLanguageRestartRequired.ShouldBeFalse();
 
         viewModel.DisplayLanguage = AppDisplayLanguage.English;
+        viewModel.IsLanguageRestartRequired.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void 実行中にWindowsの言語が変わっても_起動したときの言語と比べる()
+    {
+        // 日本語で起動したあと、Windows の表示言語を英語に変えた
+        var viewModel = new SettingsViewModel(
+            settings,
+            startupDisplayLanguage: null,
+            startupResourceLanguage: AppDisplayLanguage.Japanese,
+            language => language ?? AppDisplayLanguage.English);
+
+        viewModel.DisplayLanguage = AppDisplayLanguage.Japanese;
+        viewModel.IsLanguageRestartRequired.ShouldBeFalse();
+
+        viewModel.DisplayLanguage = null;
         viewModel.IsLanguageRestartRequired.ShouldBeTrue();
     }
 

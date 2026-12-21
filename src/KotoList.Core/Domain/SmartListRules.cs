@@ -21,6 +21,24 @@ public static class SmartListRules
     };
 
     /// <summary>
+    /// 完了したかどうかを除いて、スマートリストの条件に合うか。
+    /// チェックを入れてその場に残しているタスクを、一覧に戻してよいかを決めるために使う
+    /// （「重要」「計画済み」「すべて」は完了したタスクを読み込まないため）。
+    /// </summary>
+    public static bool MatchesIgnoringCompletion(SmartListKind kind, DateOnly today, TaskItem task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        return !task.IsDeleted && kind switch
+        {
+            SmartListKind.MyDay => task.MyDayDate == today,
+            SmartListKind.Important => task.IsImportant,
+            SmartListKind.Planned => task.DueDate != null,
+            SmartListKind.All => true,
+            _ => false,
+        };
+    }
+
+    /// <summary>
     /// スマートリストでの並び順（データベースへのクエリ用）。
     /// SortKey は序数比較で並べる必要があるため、メモリ上で並べるときは <see cref="StringComparer.Ordinal"/> を使うこと。
     /// </summary>

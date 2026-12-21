@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KotoList.Core.Abstractions;
+using KotoList.Core.Domain;
 using KotoList.Core.Models;
 using KotoList.Core.Services;
 
@@ -183,6 +184,8 @@ public sealed partial class MainViewModel(
             return;
         }
 
+        // 別の一覧を開いたので、読み込みが終わる前に戻ってきても、残しているタスクを戻さない
+        shownViewKey = null;
         SearchKeyword = null;
         SelectedTask = null;
         ReloadTasksCommand.Execute(null);
@@ -252,7 +255,8 @@ public sealed partial class MainViewModel(
         {
             foreach (var (index, id) in keptPositions.Where(p => loaded.All(item => item.Id != p.Id)))
             {
-                if (await items.GetAsync(id) is { IsCompleted: true, IsDeleted: false } item)
+                // 一覧の条件から外れたタスク（重要の印を外した、期限を消したなど）は戻さない
+                if (await items.GetAsync(id) is { IsCompleted: true, IsDeleted: false } item && BelongsToShownView(item, today))
                 {
                     restored.Add((index, item));
                 }
@@ -289,6 +293,17 @@ public sealed partial class MainViewModel(
             ? null
             : ActiveTasks.Concat(CompletedTasks).FirstOrDefault(t => t.Id == selectedId);
     }
+
+    /// <summary>完了したかどうかを除いて、表示している一覧（リストかスマートリスト）に入るタスクか。</summary>
+    private bool BelongsToShownView(TaskItem item, DateOnly today) => SelectedNavItem switch
+    {
+        { SmartList: { } kind } => SmartListRules.MatchesIgnoringCompletion(kind, today, item),
+        { ListId: { } listId } => item.ListId == listId,
+        _ => false,
+    };
+
+    /// <summary>検索を始めた・やめたときは、別の一覧として扱う。</summary>
+    partial void OnSearchKeywordChanged(string? value) => shownViewKey = null;
 
     /// <summary>タスクを追加したとき（画面で、追加したタスクまでスクロールするため）。</summary>
     public event EventHandler<TaskItemViewModel>? TaskAdded;

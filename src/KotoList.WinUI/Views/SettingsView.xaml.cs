@@ -105,7 +105,15 @@ public sealed partial class SettingsView : UserControl
         {
             // 詳細ペインの保存に失敗したときなど。起動し直さずに知らせる
             LogRestartError(logger, ex);
-            await ShowMessageAsync(Strings.GetString("RestartDialog_Title"), Format("Restart_Failed", ex.Message));
+            try
+            {
+                await ShowMessageAsync(Strings.GetString("RestartDialog_Title"), Format("Restart_Failed", ex.Message));
+            }
+            catch (Exception dialogError)
+            {
+                // 知らせるダイアログも出せないとき（ほかのダイアログを表示中など）は、記録だけにする
+                LogRestartError(logger, dialogError);
+            }
         }
         finally
         {

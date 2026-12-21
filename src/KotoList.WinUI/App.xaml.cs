@@ -161,6 +161,9 @@ public partial class App : Application
     /// <summary>起動したときに使った表示の言語（Windows の設定に合わせたときは null）。</summary>
     public static string? StartupDisplayLanguage { get; private set; }
 
+    /// <summary>起動したときに実際に画面に使った言語（ja-JP か en-US）。</summary>
+    public static string StartupResourceLanguage { get; private set; } = AppDisplayLanguage.English;
+
     /// <summary>
     /// 起動時の表示の言語を決める。保存した設定を使う。
     /// 開発用に、Debug ビルドでは起動の引数 <c>--language=en-US</c> があれば、そちらを優先する
@@ -199,6 +202,7 @@ public partial class App : Application
     private static void ApplyDisplayLanguage(string? language)
     {
         var resourceLanguage = AppDisplayLanguage.ResourceLanguage(language, GetWindowsCulture());
+        StartupResourceLanguage = resourceLanguage;
         try
         {
             Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = resourceLanguage;
@@ -288,6 +292,7 @@ public partial class App : Application
         services.AddTransient(sp => new SettingsViewModel(
             sp.GetRequiredService<IAppSettings>(),
             StartupDisplayLanguage,
+            StartupResourceLanguage,
             language => AppDisplayLanguage.ResourceLanguage(language, GetWindowsCulture())));
         services.AddTransient<MsTodoImportViewModel>();
 

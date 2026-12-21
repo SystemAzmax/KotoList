@@ -244,6 +244,107 @@ public class MainViewModelTests
         viewModel.PendingCompletedCount.ShouldBe(0);
     }
 
+    /// <summary>「重要」を開き、未完了のタスクだけを返すようにする。</summary>
+    private async Task OpenImportantAsync(params TaskItem[] tasks)
+    {
+        foreach (var task in tasks)
+        {
+            items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(task);
+        }
+
+        items.GetSmartListAsync(SmartListKind.Important, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(_ => [.. tasks.Where(t => t.IsImportant && !t.IsCompleted)]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.SmartLists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+    }
+
+    [Fact]
+    public async Task ToggleCompleted_スマートリストで複数残すと_それぞれ元の位置に戻す()
+    {
+        TaskItem[] tasks = [.. "ABCD".Select((c, i) => new TaskItem { ListId = workList.Id, Title = c.ToString(), SortKey = "VWXY"[i].ToString(), IsImportant = true })];
+        await OpenImportantAsync(tasks);
+
+        await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.ActiveTasks[1]);
+        await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.ActiveTasks[3]);
+
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["A", "B", "C", "D"]);
+        viewModel.PendingCompletedCount.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ToggleImportant_残しているタスクの重要を外すと_重要の一覧から消す()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V", IsImportant = true };
+        await OpenImportantAsync(task);
+        await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.ActiveTasks[0]);
+
+        await viewModel.ToggleImportantCommand.ExecuteAsync(viewModel.ActiveTasks[0]);
+
+        task.IsImportant.ShouldBeFalse();
+        viewModel.ActiveTasks.ShouldBeEmpty();
+        viewModel.PendingCompletedCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ToggleCompleted_別の一覧を開いて戻ると_スマートリストには戻さない()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V", IsImportant = true };
+        await OpenImportantAsync(task);
+        await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.ActiveTasks[0]);
+
+        // 読み込みが終わる前に戻ってきた場合も同じ（一覧を切り替えた時点で、前の一覧の情報を消す）
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        viewModel.SelectedNavItem = viewModel.SmartLists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        viewModel.ActiveTasks.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ToggleCompleted_完了済みのスマートリストでは_残さない()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V", IsCompleted = true, CompletedAt = DateTimeOffset.UnixEpoch };
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(task);
+        items.GetSmartListAsync(SmartListKind.Completed, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(_ => [.. new[] { task }.Where(t => t.IsCompleted)]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.SmartLists.Single(s => s.SmartList == SmartListKind.Completed);
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        // 未完了に戻してから、もう一度完了にする
+        await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.CompletedTasks[0]);
+        task.IsCompleted.ShouldBeFalse();
+        viewModel.CompletedTasks.ShouldBeEmpty();
+
+        task.IsCompleted = true;
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        viewModel.ActiveTasks.ShouldBeEmpty();
+        viewModel.CompletedTasks.Select(t => t.Id).ShouldBe([task.Id]);
+    }
+
+    [Fact]
+    public async Task AddTask_計画済みでは_期限の順の位置に出して_そこまでスクロールする()
+    {
+        var later = new TaskItem { ListId = defaultList.Id, Title = "後", SortKey = "A", DueDate = clock.Today.AddDays(3) };
+        List<TaskItem> saved = [later];
+        await items.UpsertAsync(Arg.Do<TaskItem>(saved.Add), Arg.Any<CancellationToken>());
+        items.GetSmartListAsync(SmartListKind.Planned, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(_ => [.. saved.OrderBy(t => t.DueDate)]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.SmartLists.Single(s => s.SmartList == SmartListKind.Planned);
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        TaskItemViewModel? scrolled = null;
+        viewModel.TaskAdded += (_, task) => scrolled = task;
+        viewModel.NewTaskTitle = "今日";
+
+        await viewModel.AddTaskCommand.ExecuteAsync(null);
+
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["今日", "後"]);
+        scrolled.ShouldBe(viewModel.ActiveTasks[0]);
+    }
+
     [Fact]
     public async Task Reload_未完了と完了済みに分ける()
     {
