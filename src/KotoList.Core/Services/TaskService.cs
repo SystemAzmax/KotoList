@@ -113,7 +113,7 @@ public sealed class TaskService(
 
     // ---- タスク ----
 
-    /// <summary>タスクをリストの先頭に追加する。</summary>
+    /// <summary>タスクをリストの末尾に追加する。</summary>
     public Task<TaskItem> AddTaskAsync(
         Guid listId,
         string title,
@@ -287,7 +287,7 @@ public sealed class TaskService(
                 t => items.UpsertAsync(t, ct)).ConfigureAwait(false);
         }, ct);
 
-    /// <summary>別のリストの先頭へ移動する。</summary>
+    /// <summary>別のリストの末尾へ移動する。</summary>
     public Task MoveTaskToListAsync(Guid taskId, Guid targetListId, CancellationToken ct = default) =>
         RunExclusiveAsync(async () =>
         {

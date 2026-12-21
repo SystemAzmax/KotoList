@@ -11,6 +11,7 @@ namespace KotoList.ViewModels;
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IAppSettings settings;
+    private readonly Func<string?, string> resolveLanguage;
     private bool loadingChoices;
 
     public SettingsViewModel(IAppSettings settings)
@@ -21,9 +22,22 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <param name="settings">設定。</param>
     /// <param name="startupDisplayLanguage">起動したときに使った表示の言語（Windows に合わせたときは null）。</param>
     public SettingsViewModel(IAppSettings settings, string? startupDisplayLanguage)
+        : this(settings, startupDisplayLanguage, language => language ?? "")
+    {
+    }
+
+    /// <param name="settings">設定。</param>
+    /// <param name="startupDisplayLanguage">起動したときに使った表示の言語（Windows に合わせたときは null）。</param>
+    /// <param name="resolveLanguage">
+    /// 選んだ言語から、実際に画面に使う言語を出す（Windows に合わせるときは Windows の表示言語で決まる）。
+    /// 再起動しても画面が変わらないときに、案内を出さないため。
+    /// </param>
+    public SettingsViewModel(IAppSettings settings, string? startupDisplayLanguage, Func<string?, string> resolveLanguage)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(resolveLanguage);
         this.settings = settings;
+        this.resolveLanguage = resolveLanguage;
         StartupDisplayLanguage = AppDisplayLanguage.Normalize(startupDisplayLanguage);
         Theme = settings.Theme;
         DisplayLanguage = settings.DisplayLanguage;
@@ -43,8 +57,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsLanguageRestartRequired))]
     public partial string? DisplayLanguage { get; set; }
 
-    /// <summary>選んだ表示の言語が、起動したときと違う（起動し直すと切り替わる）か。</summary>
-    public bool IsLanguageRestartRequired => DisplayLanguage != StartupDisplayLanguage;
+    /// <summary>選んだ表示の言語で実際に使う言語が、起動したときと違う（起動し直すと切り替わる）か。</summary>
+    public bool IsLanguageRestartRequired => resolveLanguage(DisplayLanguage) != resolveLanguage(StartupDisplayLanguage);
 
     /// <summary>タスクを完了したときに効果音を鳴らすか。</summary>
     [ObservableProperty]

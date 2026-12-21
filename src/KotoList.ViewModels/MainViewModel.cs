@@ -84,6 +84,9 @@ public sealed partial class MainViewModel(
     /// </summary>
     private readonly HashSet<Guid> pendingCompletedIds = [];
 
+    /// <summary>今表示している一覧（リストやスマートリストのキー、検索のキーワード）。</summary>
+    private string? shownViewKey;
+
     public bool IsSearching => SearchKeyword is not null;
 
     /// <summary>タスクを追加できるか（完了済みと検索結果には追加できない）。</summary>
@@ -214,6 +217,16 @@ public sealed partial class MainViewModel(
         var version = ++loadVersion;
         var today = clock.Today;
 
+        // 同じ一覧を読み込み直すときは、その場に残しているタスクの位置を覚えておく。
+        // スマートリスト（重要・計画済み・すべて）は完了したタスクを読み込まないので、あとで同じ位置に戻す
+        var viewKey = SearchKeyword is { } searching ? "search:" + searching : SelectedNavItem?.Key;
+        var keptPositions = viewKey == shownViewKey
+            ? ActiveTasks
+                .Select((t, index) => (Index: index, t.Id))
+                .Where(p => pendingCompletedIds.Contains(p.Id))
+                .ToList()
+            : [];
+
         IReadOnlyList<TaskItem> loaded;
         if (SearchKeyword is { } keyword)
         {
@@ -232,23 +245,42 @@ public sealed partial class MainViewModel(
             loaded = [];
         }
 
+        // スマートリストの「完了済み」では、すべて完了済みの側に出す
+        var keepPending = SelectedNavItem?.SmartList != SmartListKind.Completed || SearchKeyword is not null;
+        List<(int Index, TaskItem Item)> restored = [];
+        if (keepPending)
+        {
+            foreach (var (index, id) in keptPositions.Where(p => loaded.All(item => item.Id != p.Id)))
+            {
+                if (await items.GetAsync(id) is { IsCompleted: true, IsDeleted: false } item)
+                {
+                    restored.Add((index, item));
+                }
+            }
+        }
+
         // 読み込み中に別のリストが選ばれたら、古い結果は捨てる
         if (version != loadVersion)
         {
             return;
         }
 
+        shownViewKey = viewKey;
+
         var selectedId = SelectedTask?.Id;
         ActiveTasks.Clear();
         CompletedTasks.Clear();
-        // スマートリストの「完了済み」では、すべて完了済みの側に出す
-        var keepPending = SelectedNavItem?.SmartList != SmartListKind.Completed || SearchKeyword is not null;
-        var pending = 0;
+        var pending = restored.Count;
         foreach (var item in loaded)
         {
             var stays = item.IsCompleted && keepPending && pendingCompletedIds.Contains(item.Id);
             pending += stays ? 1 : 0;
             (item.IsCompleted && !stays ? CompletedTasks : ActiveTasks).Add(new TaskItemViewModel(item, today));
+        }
+
+        foreach (var (index, item) in restored)
+        {
+            ActiveTasks.Insert(Math.Min(index, ActiveTasks.Count), new TaskItemViewModel(item, today));
         }
 
         CompletedCount = CompletedTasks.Count;
@@ -281,6 +313,18 @@ public sealed partial class MainViewModel(
 
         NewTaskTitle = "";
         // 入力欄が一覧の下にあるので、末尾に足す（TaskService も末尾のキーにしている）
+        // スマートリストは期限やリストをまたいだ順に並べるので、読み込み直して本来の位置に出す
+        if (nav.SmartList is not null)
+        {
+            await ReloadTasksAsync();
+            if (ActiveTasks.FirstOrDefault(t => t.Id == item.Id) is { } shown)
+            {
+                TaskAdded?.Invoke(this, shown);
+            }
+
+            return;
+        }
+
         var added = new TaskItemViewModel(item, clock.Today);
         ActiveTasks.Add(added);
         TaskAdded?.Invoke(this, added);
@@ -483,7 +527,7 @@ public sealed partial class MainViewModel(
     }
 
     /// <summary>
-    /// タスクを別のリストの先頭へ移す（ドラッグ＆ドロップか、右クリックのメニューから）。
+    /// タスクを別のリストの末尾へ移す（ドラッグ＆ドロップか、右クリックのメニューから）。
     /// スマートリストや、今と同じリストには移さない。
     /// </summary>
     /// <returns>移したか。</returns>

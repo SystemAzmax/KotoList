@@ -220,6 +220,31 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task ToggleCompleted_完了を読み込まないスマートリストでも_表示している間はその場に残す()
+    {
+        var first = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V", IsImportant = true };
+        var second = new TaskItem { ListId = workList.Id, Title = "B", SortKey = "W", IsImportant = true };
+        items.GetAsync(first.Id, Arg.Any<CancellationToken>()).Returns(first);
+
+        // 「重要」は未完了のタスクだけを返す
+        items.GetSmartListAsync(SmartListKind.Important, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(_ => [.. new[] { first, second }.Where(t => !t.IsCompleted)]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.SmartLists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.ActiveTasks[0]);
+
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["A", "B"]);
+        viewModel.PendingCompletedCount.ShouldBe(1);
+
+        await viewModel.MovePendingCompletedTasksCommand.ExecuteAsync(null);
+
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["B"]);
+        viewModel.PendingCompletedCount.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task Reload_未完了と完了済みに分ける()
     {
         items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(
@@ -240,6 +265,11 @@ public class MainViewModelTests
     [Fact]
     public async Task AddTask_今日の予定では既定のリストに入れて今日の予定に追加する()
     {
+        // スマートリストでは追加したあとに読み込み直すので、保存したタスクを返す
+        List<TaskItem> saved = [];
+        await items.UpsertAsync(Arg.Do<TaskItem>(saved.Add), Arg.Any<CancellationToken>());
+        items.GetSmartListAsync(SmartListKind.MyDay, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(_ => [.. saved]);
         await viewModel.InitializeAsync("タスク");
         viewModel.NewTaskTitle = "牛乳を買う";
 

@@ -60,7 +60,7 @@ v2 に入れないもの：iOS 版（Uno Platform。設計書 2.2）、Android �
 **WinUI**
 - [x] `LocalAppSettings` で `DisplayLanguage` を保存する（Windows に合わせるときは空の文字）
 - [x] 起動時の言語の設定：今の `App.ApplyLanguageArgument` を、引数 `--language=` があれば引数、無ければ保存した設定を使う形に変える
-  - `System` のときは上書きを消す。`Microsoft.Windows.Globalization` の API は空の文字列で落ちるので、今のコードと同じく `Windows.Globalization` の API で消す
+  - `Windows.Globalization` の `PrimaryLanguageOverride` に、毎回 `ja-JP` か `en-US` を指定する（「Windows の設定に合わせる」も、Windows の表示言語から決めた言語を指定する。上書きを消す形はやめた。`Microsoft.Windows.Globalization` の API は空の文字列で落ちるため使わない）
   - `CultureInfo` の 4 つ（`DefaultThread*`、`Current*`）も今のコードと同じように設定する
 - [x] 設定画面に「言語」の項目を足す（テーマと起動時に表示するリストの間など、見た目の設定の近く）
   - 選択肢は「Windows の設定に合わせる」と、その言語自身の名前で書いた「日本語」「English」

@@ -101,6 +101,12 @@ public sealed partial class SettingsView : UserControl
             LogRestartFailed(logger, reason);
             await ShowMessageAsync(Strings.GetString("RestartDialog_Title"), Format("Restart_Failed", reason));
         }
+        catch (Exception ex)
+        {
+            // 詳細ペインの保存に失敗したときなど。起動し直さずに知らせる
+            LogRestartError(logger, ex);
+            await ShowMessageAsync(Strings.GetString("RestartDialog_Title"), Format("Restart_Failed", ex.Message));
+        }
         finally
         {
             RestartButton.IsEnabled = true;
@@ -382,6 +388,9 @@ public sealed partial class SettingsView : UserControl
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "起動し直せませんでした: {Reason}")]
     private static partial void LogRestartFailed(ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "起動し直す前の処理に失敗しました")]
+    private static partial void LogRestartError(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "開けませんでした: {Target}")]
     private static partial void LogOpenFailed(ILogger logger, string target, Exception exception);

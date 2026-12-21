@@ -62,6 +62,22 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void 実際に使う言語が変わらないときは_再起動が必要と出さない()
+    {
+        // 日本語の Windows で「Windows の設定に合わせる」から「日本語」に変えたとき
+        var viewModel = new SettingsViewModel(
+            settings,
+            startupDisplayLanguage: null,
+            language => language ?? AppDisplayLanguage.Japanese);
+
+        viewModel.DisplayLanguage = AppDisplayLanguage.Japanese;
+        viewModel.IsLanguageRestartRequired.ShouldBeFalse();
+
+        viewModel.DisplayLanguage = AppDisplayLanguage.English;
+        viewModel.IsLanguageRestartRequired.ShouldBeTrue();
+    }
+
+    [Fact]
     public void 起動時と設定が違うまま開くと_再起動が必要と出す()
     {
         // 設定を変えたあと、起動し直さずに設定画面を開き直したとき

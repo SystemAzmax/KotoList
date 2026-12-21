@@ -285,7 +285,10 @@ public partial class App : Application
 
         // ViewModel
         services.AddTransient<MainViewModel>();
-        services.AddTransient(sp => new SettingsViewModel(sp.GetRequiredService<IAppSettings>(), StartupDisplayLanguage));
+        services.AddTransient(sp => new SettingsViewModel(
+            sp.GetRequiredService<IAppSettings>(),
+            StartupDisplayLanguage,
+            language => AppDisplayLanguage.ResourceLanguage(language, GetWindowsCulture())));
         services.AddTransient<MsTodoImportViewModel>();
 
         return builder.Build();
