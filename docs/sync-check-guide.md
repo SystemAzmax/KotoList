@@ -25,17 +25,43 @@
 
 - Windows の PC を 2 台（この手順書では **PC-A**、**PC-B** と呼ぶ）
 - 2 台とも、**同じ Microsoft アカウント**で OneDrive にサインインしておく。エクスプローラーに OneDrive のフォルダーがあり、タスクバーの OneDrive のアイコンが「最新の状態」になっていることを確かめる
-- 2 台とも、このリポジトリの**同じコミット**を取り出しておく
+- PC-A には Visual Studio とこのリポジトリを用意する。PC-B には要らない（PC-A で作ったパッケージを入れる。下の「PC-B に入れる」）
 - To Do の取り込み（8）を行うなら、Microsoft To Do にリストとタスクがいくつかあるアカウント
 
 ### アプリを入れる
 
-同期の画面は、まだ機能フラグで Debug ビルドだけに出している。2 台とも開発版を入れる。
+同期の画面は、まだ機能フラグで Debug ビルドだけに出している。2 台とも、**同じコミット**から作った開発版を入れる。
+
+#### PC-A に入れる（Visual Studio から）
 
 1. Visual Studio で `KotoList.slnx` を開く
 2. 構成を `Debug`、プラットフォームを `x64` にする（ARM の PC なら `ARM64`）
 3. スタートアップ プロジェクトを `KotoList.WinUI` にして、デバッグなしで開始（Ctrl+F5）
 4. 「ことリスト (開発版)」が起動すれば入っている。以後はスタートメニューから起動してよい
+
+#### PC-B に入れる（Visual Studio なしで）
+
+PC-B のスペックが低く、Visual Studio を入れられないときは、PC-A で開発版のパッケージ（署名した msix）を作り、PC-B に入れる。
+PC-B に要るのは Windows 10 1809 以降だけ（.NET はパッケージに入っていて、Windows App Runtime も同じフォルダーにある）。
+
+1. PC-B の CPU を確かめる：設定 →「システム」→「バージョン情報」の「システムの種類」。x64 なら下のコマンドのまま、ARM64 なら `Platform=ARM64` にする
+2. PC-A で、リポジトリのフォルダーから次を実行する（PowerShell）。`<拇印>` には、発行元（`Package.Debug.appxmanifest` の `Publisher`）と同じ名前の証明書の拇印を指定する（探し方は `docs/BuildGuide.md` の「ストアに提出するパッケージの作り方」）
+
+   ```powershell
+   $msb = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe'
+   & $msb src\KotoList.WinUI\KotoList.WinUI.csproj /restore /m /p:Configuration=Debug /p:Platform=x64 `
+       /p:UapAppxPackageBuildMode=SideloadOnly /p:AppxBundle=Never `
+       "/p:AppxPackageDir=$PWD\artifacts\sync-check-pc-b\" /p:GenerateAppxPackageOnBuild=true `
+       /p:GenerateTemporaryStoreCertificate=false /p:AppxPackageSigningEnabled=true /p:PackageCertificateThumbprint=<拇印>
+   ```
+
+3. できた `artifacts\sync-check-pc-b\KotoList.WinUI_<バージョン>_x64_Debug_Test\` フォルダーを、フォルダーごと PC-B にコピーする（USB メモリ、または OneDrive の `Apps\KotoList` 以外の場所）。
+   `Dependencies` の中は、PC-B の CPU のフォルダー（`x64` など）だけあればよい
+4. PC-B で、コピーしたフォルダーの `Install.ps1` を右クリック →「PowerShell で実行」
+   - 証明書を入れるかを聞かれたら `Y` で進める（管理者の確認が出る）。Windows App Runtime も一緒に入る
+   - 「ことリスト (開発版)」がスタートメニューに出れば入っている
+5. 直したものを PC-B に入れ直すときは、2〜4 をもう一度行う。バージョンが同じままだと入れ直せないので、そのときは先に PC-B で
+   `Get-AppxPackage F0C48714.KotoList.Dev | Remove-AppxPackage` で消す（PC-B の開発版のデータも消える。同期をオンにすれば同期フォルダーから受け取れる）
 
 開発版のデータは、ストア版と別のフォルダーにある。この確認でストア版のデータは変わらない。
 
