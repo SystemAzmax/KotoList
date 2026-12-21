@@ -1,3 +1,4 @@
+using KotoList.Core.Domain;
 using KotoList.Core.Import;
 using KotoList.Core.Models;
 using Microsoft.Graph.Models;
@@ -70,6 +71,9 @@ public class MsTodoMapperTests
         item.SortKey.ShouldBe("V");
         item.Source.ShouldBe(TaskSources.MicrosoftToDo);
         item.SourceId.ShouldBe("AAMkAGUzY5QKjAAA=");
+
+        // 2 台の PC で取り込んでも同じ ID になるよう、To Do の ID から決める（同期の形式 3.7）
+        item.Id.ShouldBe(DeterministicId.ForImportedTask(TaskSources.MicrosoftToDo, "AAMkAGUzY5QKjAAA="));
         item.CreatedAt.ShouldBe(new DateTimeOffset(2026, 12, 1, 1, 23, 45, 678, TimeSpan.Zero).AddTicks(9012));
         warnings.ShouldBeEmpty();
     }

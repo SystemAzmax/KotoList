@@ -15,6 +15,12 @@ public sealed class KotoListDbContext(DbContextOptions<KotoListDbContext> option
 
     public DbSet<TaskStep> Steps => Set<TaskStep>();
 
+    /// <summary>
+    /// true のあいだは、保存するときに作成日時・更新日時・最後に変えた端末を書き換えない
+    /// （ほかの端末から受け取った変更を、値のまま保存するとき。<see cref="Repositories.SyncRepository"/>）。
+    /// </summary>
+    internal bool PreserveSyncStamps { get; set; }
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         StampTimestamps();
@@ -88,9 +94,16 @@ public sealed class KotoListDbContext(DbContextOptions<KotoListDbContext> option
         });
     }
 
-    /// <summary>追加・変更したエンティティの作成日時・更新日時を設定する（設計書 5.1）。</summary>
+    /// <summary>
+    /// 追加・変更したエンティティの作成日時・更新日時を設定し、最後に変えた端末を「この端末」（null）にする（設計書 5.1）。
+    /// </summary>
     private void StampTimestamps()
     {
+        if (PreserveSyncStamps)
+        {
+            return;
+        }
+
         var now = clock.UtcNow;
         foreach (var entry in ChangeTracker.Entries<SyncEntity>())
         {
@@ -103,10 +116,19 @@ public sealed class KotoListDbContext(DbContextOptions<KotoListDbContext> option
                     }
 
                     entry.Entity.UpdatedAt = now;
+                    entry.Entity.UpdatedBy = null;
                     break;
 
                 case EntityState.Modified:
+                    // 新しく作ったオブジェクトで既存のレコードを上書きするとき（削除したものを作り直すときなど）は、
+                    // 作成日時が入っていないので、データベースの値を残す
+                    if (entry.Entity.CreatedAt == default)
+                    {
+                        entry.Property(x => x.CreatedAt).IsModified = false;
+                    }
+
                     entry.Entity.UpdatedAt = now;
+                    entry.Entity.UpdatedBy = null;
                     break;
             }
         }

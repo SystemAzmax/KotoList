@@ -117,11 +117,14 @@ KotoList.sln
 │  ├─ KotoList.Core/            # ドメインモデル、インターフェース、ドメインロジック（依存なし）
 │  ├─ KotoList.Data.Local/      # EF Core + SQLite によるリポジトリ実装
 │  ├─ KotoList.Import.MsTodo/   # Microsoft To Do 取り込み（Graph API）
+│  ├─ KotoList.Sync/            # 端末間の同期（ファイルの形と合わせ方。net10.0。10 章）
 │  ├─ KotoList.ViewModels/      # ViewModel（UI 非依存、net10.0）
 │  └─ KotoList.WinUI/           # Windows 版 UI、Windows 固有サービス実装、DI 構成
 └─ tests/
    ├─ KotoList.Core.Tests/
    ├─ KotoList.Data.Local.Tests/
+   ├─ KotoList.Import.MsTodo.Tests/
+   ├─ KotoList.Sync.Tests/
    └─ KotoList.ViewModels.Tests/
 ```
 
@@ -130,7 +133,8 @@ KotoList.sln
 WinUI ──▶ ViewModels ──▶ Core
   │                      ▲
   ├──▶ Data.Local ───────┤
-  └──▶ Import.MsTodo ────┘
+  ├──▶ Import.MsTodo ────┤
+  └──▶ Sync ─────────────┘
 ```
 - `Core` は他のどのプロジェクトにも依存しない
 - `ViewModels` は `Core` のみに依存する（WinUI 型を参照しない。`net10.0` で作る）
@@ -150,12 +154,14 @@ public abstract class SyncEntity
     public Guid Id { get; set; }                 // 連番は使わない（端末間で ID が衝突しないように）
     public DateTimeOffset CreatedAt { get; set; } // UTC
     public DateTimeOffset UpdatedAt { get; set; } // UTC。変更のたびに更新
+    public Guid? UpdatedBy { get; set; }          // 最後に変えた端末。この端末で変えたら null（同期の形式 3.12）
     public bool IsDeleted { get; set; }           // 論理削除（削除も同期対象）
     public DateTimeOffset? DeletedAt { get; set; }
 }
 ```
 - 現在時刻は `IClock` 経由で取得する（テストのため `DateTimeOffset.Now` を直接使わない）
 - 物理削除は「ゴミ箱を空にする」と、同期済みの古い論理削除レコードの掃除だけで行う
+- ほかの端末と同じものを別々に作ることがある ID（繰り返しの次の回、To Do から取り込んだリストとタスク）は、元の ID から決まる値（UUID v5）にする（`Domain.DeterministicId`。同期の形式 3.6、3.7）
 
 ### 5.2 エンティティ
 
@@ -262,6 +268,14 @@ public interface ITaskImporter                // 実装は Import.MsTodo
 public interface IEntitlementService          // v1 では常に「無料」を返すスタブ。1.1.0 でストアのアドオンを確かめる実装に替える
 {
     Task<bool> HasSyncSubscriptionAsync();
+}
+
+// 同期のための読み書き（実装は Data.Local）。削除の記録も扱い、受け取った値を日時を書き換えずに保存する
+public interface ISyncRepository
+{
+    Task<SyncSnapshot> ReadAllAsync(CancellationToken ct = default);
+    Task ApplyAsync(IReadOnlyList<TaskList> lists, IReadOnlyList<SyncTaskRecord> tasks, CancellationToken ct = default);
+    Task PurgeAsync(IReadOnlyCollection<Guid> listIds, IReadOnlyCollection<Guid> taskIds, CancellationToken ct = default);
 }
 
 // v2 で実装

@@ -74,6 +74,9 @@ namespace KotoList.Data.Local.Migrations
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("TEXT");
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Recurrence", "KotoList.Core.Models.TaskItem.Recurrence#RecurrenceRule", b1 =>
                         {
                             b1.Property<int>("DaysOfWeek")
@@ -143,6 +146,9 @@ namespace KotoList.Data.Local.Migrations
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("SortKey");
@@ -183,6 +189,9 @@ namespace KotoList.Data.Local.Migrations
 
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 

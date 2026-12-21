@@ -141,6 +141,8 @@ public sealed partial class MsTodoImporter(
                 lastListKey = SortKeyGenerator.After(lastListKey);
                 target = new TaskList
                 {
+                    // 2 台の PC で同じリストを取り込んでも同じ ID になるよう、To Do の ID から決める（同期の形式 3.7）
+                    Id = DeterministicId.ForImportedList(TaskSources.MicrosoftToDo, sourceList.Id!),
                     Name = string.IsNullOrWhiteSpace(sourceList.DisplayName) ? "To Do" : sourceList.DisplayName.Trim(),
                     SortKey = lastListKey,
                     Source = TaskSources.MicrosoftToDo,

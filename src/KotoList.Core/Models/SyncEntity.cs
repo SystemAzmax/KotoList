@@ -14,6 +14,13 @@ public abstract class SyncEntity
     /// <summary>更新日時（UTC）。保存のたびに自動で更新される。</summary>
     public DateTimeOffset UpdatedAt { get; set; }
 
+    /// <summary>
+    /// 最後に変えた端末の ID（同期の形式 2.5。<c>UpdatedAt</c> が同じときの決め手に使う）。
+    /// この端末で変えたときは null にする（同期のファイルに書くときに、この端末の ID を入れる）。
+    /// ほかの端末から受け取った変更だけが、その端末の ID を持つ。ステップは使わない（親のタスクで判断する）。
+    /// </summary>
+    public Guid? UpdatedBy { get; set; }
+
     /// <summary>論理削除。削除も同期の対象にするため、通常の削除では物理削除しない。</summary>
     public bool IsDeleted { get; set; }
 

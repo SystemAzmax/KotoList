@@ -1,4 +1,5 @@
 using KotoList.Core.Abstractions;
+using KotoList.Core.Domain;
 using KotoList.Core.Models;
 using KotoList.Core.Services;
 using NSubstitute;
@@ -125,6 +126,47 @@ public class TaskServiceTests
 
         // 次の回のリマインダーを予約する
         await reminders.Received(1).ScheduleAsync(next);
+    }
+
+    [Fact]
+    public async Task SetCompleted_繰り返しの次の回のIDは_完了したタスクのIDから決まる()
+    {
+        var item = new TaskItem
+        {
+            Title = "ゴミ出し",
+            SortKey = "V",
+            DueDate = new DateOnly(2026, 12, 10),
+            Recurrence = new RecurrenceRule(RecurrenceFrequency.Weekly),
+        };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        var next = await service.SetCompletedAsync(item.Id, true, TestContext.Current.CancellationToken);
+
+        next.ShouldNotBeNull();
+        next.Id.ShouldBe(DeterministicId.ForNextOccurrence(item.Id));
+    }
+
+    [Fact]
+    public async Task SetCompleted_次の回がもうあれば作らない()
+    {
+        var item = new TaskItem
+        {
+            Title = "ゴミ出し",
+            SortKey = "V",
+            DueDate = new DateOnly(2026, 12, 10),
+            Recurrence = new RecurrenceRule(RecurrenceFrequency.Weekly),
+        };
+        var existing = new TaskItem { Id = DeterministicId.ForNextOccurrence(item.Id), Title = "ゴミ出し" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        items.GetAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var next = await service.SetCompletedAsync(item.Id, true, TestContext.Current.CancellationToken);
+
+        next.ShouldBeNull();
+        item.IsCompleted.ShouldBeTrue();
+        await items.Received(1).UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
+        await items.DidNotReceive().UpsertAsync(Arg.Is<TaskItem>(t => t.Id == existing.Id), Arg.Any<CancellationToken>());
+        await steps.DidNotReceive().UpsertAsync(Arg.Any<TaskStep>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

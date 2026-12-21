@@ -1,4 +1,5 @@
 using KotoList.Core.Abstractions;
+using KotoList.Core.Domain;
 using KotoList.Core.Import;
 using KotoList.Core.Models;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -123,6 +124,7 @@ public class MsTodoImporterTests
         work.Name.ShouldBe("仕事");
         work.Source.ShouldBe(TaskSources.MicrosoftToDo);
         work.SourceId.ShouldBe("L-work");
+        work.Id.ShouldBe(DeterministicId.ForImportedList(TaskSources.MicrosoftToDo, "L-work"));
         string.CompareOrdinal(work.SortKey, defaultList.SortKey).ShouldBeGreaterThan(0);
 
         // To Do と同じく、新しいものを上にする

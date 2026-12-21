@@ -19,6 +19,7 @@
     <File Path="docs/KotoList-design.md" />
     <File Path="docs/PrivacyPolicy.md" />
     <File Path="docs/StoreListing.md" />
+    <File Path="docs/sync-format.md" />
     <File Path="docs/UserGuide.md" />
     <File Path="docs/UserGuide_ja.md" />
   </Folder>
@@ -26,6 +27,7 @@
     <Project Path="src/KotoList.Core/KotoList.Core.csproj" />
     <Project Path="src/KotoList.Data.Local/KotoList.Data.Local.csproj" />
     <Project Path="src/KotoList.Import.MsTodo/KotoList.Import.MsTodo.csproj" />
+    <Project Path="src/KotoList.Sync/KotoList.Sync.csproj" />
     <Project Path="src/KotoList.ViewModels/KotoList.ViewModels.csproj" />
     <Project Path="src/KotoList.WinUI/KotoList.WinUI.csproj">
       <Platform Solution="*|Any CPU" Project="x64" />
@@ -39,6 +41,7 @@
     <Project Path="tests/KotoList.Core.Tests/KotoList.Core.Tests.csproj" />
     <Project Path="tests/KotoList.Data.Local.Tests/KotoList.Data.Local.Tests.csproj" />
     <Project Path="tests/KotoList.Import.MsTodo.Tests/KotoList.Import.MsTodo.Tests.csproj" />
+    <Project Path="tests/KotoList.Sync.Tests/KotoList.Sync.Tests.csproj" />
     <Project Path="tests/KotoList.ViewModels.Tests/KotoList.ViewModels.Tests.csproj" />
   </Folder>
 </Solution>

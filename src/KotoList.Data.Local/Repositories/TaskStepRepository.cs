@@ -26,12 +26,24 @@ public sealed class TaskStepRepository(IDbContextFactory<KotoListDbContext> fact
     {
         ArgumentNullException.ThrowIfNull(step);
         await using var db = await factory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+
         await db.UpsertAsync(db.Steps, step, ct).ConfigureAwait(false);
+        await db.Tasks.Where(t => t.Id == step.TaskId).TouchAsync(clock.UtcNow, ct).ConfigureAwait(false);
+
+        await tx.CommitAsync(ct).ConfigureAwait(false);
     }
 
     public async Task SoftDeleteAsync(Guid id, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct).ConfigureAwait(false);
-        await db.Steps.Where(s => s.Id == id).SoftDeleteAsync(clock.UtcNow, ct).ConfigureAwait(false);
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        var now = clock.UtcNow;
+
+        var taskIds = db.Steps.Where(s => s.Id == id).Select(s => s.TaskId);
+        await db.Tasks.Where(t => taskIds.Contains(t.Id)).TouchAsync(now, ct).ConfigureAwait(false);
+        await db.Steps.Where(s => s.Id == id).SoftDeleteAsync(now, ct).ConfigureAwait(false);
+
+        await tx.CommitAsync(ct).ConfigureAwait(false);
     }
 }

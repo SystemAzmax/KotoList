@@ -26,13 +26,24 @@ internal static class RepositoryExtensions
     }
 
     /// <summary>
-    /// まとめて論理削除する。ExecuteUpdate は SaveChanges を通らないので、UpdatedAt もここで設定する。
+    /// まとめて論理削除する。ExecuteUpdate は SaveChanges を通らないので、UpdatedAt と UpdatedBy もここで設定する。
     /// </summary>
     public static Task<int> SoftDeleteAsync<T>(this IQueryable<T> query, DateTimeOffset now, CancellationToken ct)
         where T : SyncEntity =>
         query.ExecuteUpdateAsync(
             s => s.SetProperty(x => x.IsDeleted, true)
                   .SetProperty(x => x.DeletedAt, now)
-                  .SetProperty(x => x.UpdatedAt, now),
+                  .SetProperty(x => x.UpdatedAt, now)
+                  .SetProperty(x => x.UpdatedBy, (Guid?)null),
+            ct);
+
+    /// <summary>
+    /// タスクの更新日時を今にし、最後に変えた端末を「この端末」にする（ステップを変えたとき。
+    /// 同期ではステップをタスクのファイルに入れるので、タスクが変わったことにする）。
+    /// </summary>
+    public static Task<int> TouchAsync(this IQueryable<TaskItem> query, DateTimeOffset now, CancellationToken ct) =>
+        query.ExecuteUpdateAsync(
+            s => s.SetProperty(x => x.UpdatedAt, now)
+                  .SetProperty(x => x.UpdatedBy, (Guid?)null),
             ct);
 }

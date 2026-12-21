@@ -3,8 +3,9 @@ using KotoList.Core.Models;
 namespace KotoList.Core.Abstractions;
 
 // リポジトリ（設計書 6 章）。実装は KotoList.Data.Local。
-// 論理削除したレコードは、どのメソッドでも返さない。
-// 保存時に CreatedAt / UpdatedAt は実装側で自動的に設定する。
+// 論理削除したレコードは、どのメソッドでも返さない（ISyncRepository を除く）。
+// 保存時に CreatedAt / UpdatedAt / UpdatedBy は実装側で自動的に設定する（ISyncRepository を除く）。
+// ステップを保存・削除すると、親のタスクの UpdatedAt も変わる（同期ではステップをタスクと一緒に扱うため）。
 
 /// <summary>リストのリポジトリ。</summary>
 public interface ITaskListRepository
@@ -68,4 +69,31 @@ public interface IBackupRepository
     /// 同じ ID のレコードがあれば、それを上書きして復活させる。作成日時は <paramref name="snapshot"/> の値を残す。
     /// </summary>
     Task ReplaceAllAsync(BackupSnapshot snapshot, CancellationToken ct = default);
+}
+
+/// <summary>
+/// 同期のための読み書き（同期の形式 3 章）。ほかのリポジトリと違い、論理削除したもの（削除の記録）も扱い、
+/// 保存するときに作成日時・更新日時・最後に変えた端末を書き換えない。
+/// </summary>
+public interface ISyncRepository
+{
+    /// <summary>
+    /// すべてのリストとタスクを返す。論理削除したものも含む。
+    /// タスクのステップは論理削除していないものだけ（論理削除したタスクなら空）。
+    /// </summary>
+    Task<SyncSnapshot> ReadAllAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// ほかの端末から受け取ったリストとタスクを、値のまま保存する（1 つのトランザクションで行う）。
+    /// 作成日時・更新日時・最後に変えた端末・論理削除の状態は、渡した値をそのまま保存する。
+    /// タスクのステップは、渡したステップに置き換える（無くなったステップは消す）。ステップの更新日時はタスクに合わせる。
+    /// </summary>
+    /// <remarks>タスクの <see cref="TaskItem.ListId"/> のリストは、端末の中か <paramref name="lists"/> に無ければならない。</remarks>
+    Task ApplyAsync(IReadOnlyList<TaskList> lists, IReadOnlyList<SyncTaskRecord> tasks, CancellationToken ct = default);
+
+    /// <summary>
+    /// 削除の記録を、データベースから消す（削除から 90 日たったもの。同期の形式 2.4）。
+    /// 論理削除していないものは消さない。まだタスクが属しているリストも消さない。
+    /// </summary>
+    Task PurgeAsync(IReadOnlyCollection<Guid> listIds, IReadOnlyCollection<Guid> taskIds, CancellationToken ct = default);
 }

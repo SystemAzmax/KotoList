@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
+using KotoList.Core.Domain;
 using KotoList.Core.Import;
 using KotoList.Core.Models;
 using Microsoft.Graph.Models;
@@ -33,6 +34,8 @@ public static partial class MsTodoMapper
         var title = source.Title ?? "";
         var item = new TaskItem
         {
+            // 2 台の PC で同じタスクを取り込んでも同じ ID になるよう、To Do の ID から決める（同期の形式 3.7）
+            Id = source.Id is null ? Guid.CreateVersion7() : DeterministicId.ForImportedTask(TaskSources.MicrosoftToDo, source.Id),
             ListId = listId,
             Title = title,
             Note = ToNote(source.Body),

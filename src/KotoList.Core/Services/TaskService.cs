@@ -151,6 +151,8 @@ public sealed class TaskService(
     /// <summary>
     /// 完了／未完了を切り替える。
     /// 繰り返しのタスクを完了したときは、次の回のタスクを作って返す（元のタスクは完了のまま残す）。
+    /// 次の回の ID は完了したタスクの ID から決まるので、次の回がもうあれば作らない
+    /// （完了を外してもう一度完了にしたときと、ほかの端末で作られて同期で届いたとき。同期の形式 3.6）。
     /// </summary>
     /// <returns>作った次の回のタスク。作らなかったときは null。</returns>
     public Task<TaskItem?> SetCompletedAsync(Guid taskId, bool completed, CancellationToken ct = default) =>
@@ -173,8 +175,12 @@ public sealed class TaskService(
             }
 
             var next = await CreateNextOccurrenceAsync(item, ct).ConfigureAwait(false);
-            await UpdateReminderAsync(next).ConfigureAwait(false);
-            return (TaskItem?)next;
+            if (next is not null)
+            {
+                await UpdateReminderAsync(next).ConfigureAwait(false);
+            }
+
+            return next;
         }, ct);
 
     /// <summary>タイトルを変える。通知にはタイトルを出すので、リマインダーも予約し直す。</summary>
@@ -379,14 +385,25 @@ public sealed class TaskService(
             },
             ct);
 
-    private async Task<TaskItem> CreateNextOccurrenceAsync(TaskItem completed, CancellationToken ct)
+    /// <summary>
+    /// 繰り返しの次の回を作る。同じ ID の次の回がもうあれば作らずに null を返す。
+    /// 削除してあれば、作り直して戻す（同じ ID のレコードを上書きする）。
+    /// </summary>
+    private async Task<TaskItem?> CreateNextOccurrenceAsync(TaskItem completed, CancellationToken ct)
     {
+        var nextId = DeterministicId.ForNextOccurrence(completed.Id);
+        if (await items.GetAsync(nextId, ct).ConfigureAwait(false) is not null)
+        {
+            return null;
+        }
+
         var baseDate = completed.DueDate ?? clock.Today;
         var nextDate = RecurrenceCalculator.GetNextDate(completed.Recurrence!, baseDate);
         var shift = TimeSpan.FromDays(nextDate.DayNumber - baseDate.DayNumber);
 
         var next = new TaskItem
         {
+            Id = nextId,
             ListId = completed.ListId,
             Title = completed.Title,
             Note = completed.Note,
