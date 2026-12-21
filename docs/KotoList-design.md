@@ -21,7 +21,7 @@
 ### 1.1 コンセプト
 - To Do から移ってきても迷わない、シンプルで軽いタスク管理
 - 目玉機能は **To Do からのワンクリック取り込み**
-- ローカル利用は無料、端末間の同期は有料（v2）
+- ローカル利用は無料、端末間の同期は有料（v2。1.1.0 で出す買い切りのアドオン）
 
 ### 1.2 アプリ名に関する注意
 - 「To Do」「Microsoft」はアプリ名・アイコンに使わない（商標）。ストアの説明文で「Microsoft To Do からの取り込みに対応」と書くことは可
@@ -34,8 +34,8 @@
 | フェーズ | 内容 | 課金 |
 |---|---|---|
 | **v1** | Windows 版。ローカル保存のみ。To Do 取り込み | 無料 |
-| **v2** | 最優先で設定画面の改善（2.3）。そのあと端末間同期（Windows 同士から） | 同期は有料（サブスク） |
-| **将来** | Android / iOS / Mac 展開（UI は Uno Platform。2.2 を参照） | 同期は有料 |
+| **v2（1.1.0）** | 設定画面の改善（2.3）と、OneDrive のフォルダーを使った端末間同期（Windows 同士） | 同期は有料（買い切りのアドオン） |
+| **将来** | Android / iOS / Mac 展開（UI は Uno Platform。2.2 を参照）。同期先に iCloud Drive を足す | 同期は有料（OS ごとのストアで売る） |
 
 **v1 の目標公開時期：2027年春**（To Do の提供終了より十分前）
 
@@ -135,7 +135,7 @@ WinUI ──▶ ViewModels ──▶ Core
 - `Core` は他のどのプロジェクトにも依存しない
 - `ViewModels` は `Core` のみに依存する（WinUI 型を参照しない。`net10.0` で作る）
 - 具象実装の組み立て（DI 登録）は `WinUI` だけで行う
-- v2 では `KotoList.Sync` を追加し、`Core` のインターフェースを実装する
+- v2 では `KotoList.Sync`（同期のファイルの形と合わせ方。`net10.0`）を追加し、`Core` のインターフェースを実装する
 
 ---
 
@@ -259,7 +259,7 @@ public interface ITaskImporter                // 実装は Import.MsTodo
     Task<ImportResult> ImportAsync(ImportOptions options, IProgress<ImportProgress>? progress, CancellationToken ct = default);
 }
 
-public interface IEntitlementService          // v1 では常に「無料」を返すスタブ
+public interface IEntitlementService          // v1 では常に「無料」を返すスタブ。1.1.0 でストアのアドオンを確かめる実装に替える
 {
     Task<bool> HasSyncSubscriptionAsync();
 }
@@ -339,6 +339,7 @@ public interface ISyncService
 - 起動時に表示するリスト（削除されていたら「今日の予定」）
 - 完了時の効果音 ON/OFF（既定は ON）
 - 表示言語（Windows の設定に合わせる／日本語／English）：v2 で最優先で足す（2.3.2）
+- 同期（1.1.0）：オン・オフ、最後に同期した日時、「今すぐ同期」、購入（10 章）
 - データのエクスポート・インポート
 - アプリの情報（StoreReleaseKit の決まりの「このアプリについて」「ライセンス情報」「使い方」の 3 つのボタン）と、プライバシーポリシーへのリンク（本文は `docs/PrivacyPolicy.md` に日本語と英語を書く。英語の画面からは英語の節にリンクする）
 
@@ -432,55 +433,33 @@ public interface ISyncService
 
 ---
 
-## 10. v2：同期と課金（概要。詳細は v2 着手時に設計）
+## 10. v2：同期と課金（1.1.0 で出す）
 
-### 10.1 同期
-- 第一候補：Supabase（認証＋ PostgreSQL）
-- 方式：ローカルを主とするオフラインファースト。`UpdatedAt` を使った差分同期
-- 衝突の解決：まずはレコード単位の「後勝ち」。必要ならフィールド単位に細かくする
-- ローカル DB に「未送信の変更」を管理する仕組みを追加する（`SyncState` テーブルなど）
+作業の順番は [v2 実装計画書](KotoList-v2-plan.md)、ファイルの形と合わせ方は [同期の形式](sync-format.md) に書く。
 
-### 10.2 課金
-- 「ローカル利用は無料、同期は有料（月額／年額）」
-- 将来 iOS 等にも広げるため、**有料会員かどうかはサーバー側で管理する**
-- v1 から `IEntitlementService` を通して判定する形にしておく
+### 10.1 同期（2026-12-21 に決定）
+- 利用者自身の **OneDrive のフォルダー**（`%OneDrive%\Apps\KotoList\sync\`）にファイルを置いて同期する。開発者のサーバーとアカウントは使わない
+  - かんたんルーレットの同期（形式、合わせ方、C# の実装）を流用する
+  - 理由：サーバーの運用の費用と手間が無い。Windows では OneDrive のクライアントが同期するので、サインインもトークンも要らない。データが開発者に渡らないので、プライバシーの説明も簡単になる
+  - 当初の案だった Supabase（認証＋ PostgreSQL）は見送った
+- 同期先は、まず OneDrive だけ。iCloud Drive は iOS 版と一緒に足す（iCloud for Windows から見えるフォルダーは、iOS 版のアプリが先に作る必要があるため）
+- 方式：ローカルを主とするオフラインファースト。リスト 1 件、タスク 1 件（ステップを含む）を 1 ファイルにし、`UpdatedAt` の新しいほうを採る（後勝ち）
+- 削除は、ファイルを消さずに削除の記録として伝え、90 日で消す
+- 処理は `KotoList.Sync`（Windows に依存しない `net10.0`）に置き、ファイルの読み書きは `ISyncFileSystem` の裏に隠す
 
-#### 決めたこと（2026 年 12 月）
-- Windows 版の同期は、**Microsoft Store のサブスクリプション型アドオン**として売る
-  - 理由
-    - 各国の税、返金、カードの処理をストアに任せられる（個人で海外の VAT などに対応するのは難しい）
-    - 購入がアプリの中で終わる
-    - 手数料（15%）は、モバイルのストア（10〜15% 程度）と同じくらい
-    - モバイル版でもストアごとの購入を受ける仕組みが要るので、サーバーの形をそろえられる
-  - 独自決済（Stripe など）は手数料が安いが、税を自分で処理する必要があるため見送った
-- 購入は、OS ではなく**アカウント（Supabase）に結びつける**。Windows で買った同期を iOS で使うことも、その逆もできるようにする
-- iOS 版（予定）では、**同じ同期のプランを Apple の自動更新サブスクリプションとしても売る**。Android 版を作る場合は、Google Play の課金で同じようにする
+### 10.2 課金（2026-12-21 に決定）
+- 「ローカル利用は無料、同期は有料」は変えない
+- 同期は、Microsoft Store の**買い切りのアドオン**（持続型、無期限）として売る
+  - サーバーを置かず、続けて費用がかからないので、サブスクにしない
+  - 各国の税、返金、カードの処理をストアに任せられる
+- 購入は Windows のストアのアカウントに結びつく。アプリは `Windows.Services.Store` の `StoreContext` でアドオンのライセンスを確かめる（`IEntitlementService` の実装を WinUI 側に置く）
+- オフラインのときは Windows が持っているライセンスの情報で判断する。返金などでライセンスが無くなったら同期を止め、端末の中のデータと同期フォルダーのファイルは残す
+- 当初の案（サブスクリプション型アドオン、購入をサーバーでアカウントに結びつけ、iOS でも同じプランを売る）は、サーバーをやめたので見送った
 
-#### ストアの規約で守ること（2026 年 12 月時点。v2 の着手時に確かめ直す）
-- Microsoft Store：ゲームでない PC 向けのアプリは、ストアの課金と独自決済のどちらも使える（ポリシー 10.8）
-- Apple
-  - 3.1.3(b)：ほかの OS で買ったサブスクを iOS で使わせてよいが、同じものを iOS のアプリ内課金でも売る必要がある
-  - 3.1.3：iOS のアプリの中で、Windows など別の買い方を勧めない（例外は米国のストアだけ）。「購入済みのプランを使う」のは問題ない
-  - 5.1.1(v)：アカウントを作れるアプリは、アプリの中でアカウントを削除できるようにする（Windows 版にも同じ機能を付ける）
-  - 4.8：Google などのソーシャルログインを使う場合は、集める情報が少ないログイン（Sign in with Apple など）も用意する。メールアドレスだけのサインインなら、この条件はかからない
-
-#### サーバーでの管理
-- 有料の期限を、たとえば次のような表で管理する
-  - `entitlements(user_id, source, product_id, expires_at, original_transaction_id)`
-  - `source` は `msstore`、`appstore`（Android を作る場合は `googleplay`）
-- `IEntitlementService` は、端末のストアの購入情報ではなく、この表を読む。オフラインのときに備えて、結果をしばらく手元に保存しておく
-- 1 つのストアの購入（Microsoft の定期購入 ID、Apple の元の取引 ID）は、1 つのアカウントにだけ結びつける（不正な共有を防ぐ）
-
-| 項目 | Microsoft Store | App Store |
-|---|---|---|
-| アカウントとの結びつけ | Store ID キーの `publisherUserId` に Supabase のユーザー ID を渡し、サーバーが Collections API と Recurrence API で確かめる | 購入時の `appAccountToken` に Supabase のユーザー ID を渡す |
-| 更新と解約の検知 | Webhook が無いので、サーバーから定期的に問い合わせる。Store ID キーには有効期限（90 日）があるので更新する。購入がサーバーから見えるまで数時間かかることがある | App Store Server Notifications V2 でサーバーに通知が来る |
-
-- Microsoft Store の購入をサーバーで確かめる処理は手間がかかるので、v2 の着手時に、まずここを小さく試作して確かめる
-
-#### 画面での扱い
-- 別のストアで購入済みの人には、「Microsoft Store で購入済み」のように表示し、購入のボタンを出さない（二重の購入を防ぐ）
-- 解約と返金は、買ったストアでしかできない。どこで管理するかを表示する
+### 10.3 将来の iOS 版
+- iOS 版も Uno Platform で同じ C# のコード（`KotoList.Sync`）を使い、同じ形式のファイルを読み書きする
+- 同期先：OneDrive は Microsoft Graph でアプリ専用フォルダーを直接読み書きする（`Files.ReadWrite.AppFolder`。To Do の取り込みと同じアプリの登録に足す）。iCloud Drive はアプリの iCloud のコンテナを使う。やり方は StoreReleaseKit の `templates/reference/クラウドのフォルダーで同期する（OneDrive と iCloud Drive）.md` に従う
+- 課金：アカウントが無いので、Windows で買った同期を iOS で使うことはできない。iOS では App Store で別に売る（Apple 3.1.3(b) の、ほかの OS で買ったものを使わせる場合の条件はかからない）。扱いは iOS 版の着手時に決める
 
 ---
 
@@ -493,7 +472,7 @@ public interface ISyncService
 | DB 移行 | EF Core のマイグレーションで管理。起動時に自動適用 |
 | ローカライズ | 日本語・英語（`.resw`）。表示名は日本語環境で「ことリスト」、それ以外で「KotoList」 |
 | アクセシビリティ | キーボードだけで全操作が可能、AutomationProperties を設定（アイコンだけのボタン、中身がアイコンと文字のボタン、一覧、入力欄に読み上げ用の名前を付ける） |
-| プライバシー | v1 はデータを外部に送らない。To Do 取り込み時のみ Microsoft Graph と通信する |
+| プライバシー | データを開発者に送らない。To Do 取り込み時のみ Microsoft Graph と通信する。1.1.0 の同期では、利用者の OneDrive のフォルダーにファイルを書く（OneDrive への送信は OneDrive のクライアントが行う） |
 | ログ | ローカルにファイル出力（個人情報やタスク本文は記録しない）。`LocalFolder\Logs\kotolist-yyyyMMdd.log` に 1 日 1 ファイルで、7 日分を残す。アプリは Information 以上、ライブラリ（`Microsoft.*`）は Warning 以上を記録する |
 
 ---
@@ -527,4 +506,5 @@ public interface ISyncService
 - [x] リマインダーの予約方式の検証（アプリ未起動時の通知）→ 予約トーストで、アプリを終了したあとも予約が残り、時刻に通知が届くことを確認した
 - [x] Graph API で「今日の予定」の状態が取れるかの確認 → 取れない（todoTask に該当するプロパティが無い）。期限の日付は、実際の To Do のデータで 1 日ずれずに取り込めることを確認した
 - [x] v2 の課金方法（ストアのサブスクか独自決済か）→ Microsoft Store のサブスクリプション型アドオン。購入はアカウントに結びつけ、iOS ではアプリ内課金でも売る（10.2）
+  - 2026-12-21 に見直し：同期をサーバーでなく OneDrive のフォルダーで行うことにしたので、買い切りのアドオンにした（10.1、10.2）
 - [x] 将来のモバイル版の UI 技術（MAUI／Uno Platform など）→ Uno Platform。WinUI の XAML と ViewModel をそのまま使えるため（2.2）
