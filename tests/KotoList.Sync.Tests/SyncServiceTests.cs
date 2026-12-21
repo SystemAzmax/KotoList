@@ -222,6 +222,8 @@ public sealed class SyncServiceTests : IAsyncLifetime
     {
         var shopping = await a.Tasks.CreateListAsync("買い物", Ct);
         var task = await a.Tasks.AddTaskAsync(shopping.Id, "牛乳", ct: Ct);
+        await a.Tasks.SetReminderAsync(task.Id, clock.UtcNow.AddDays(1), Ct);
+        var noReminder = await a.Tasks.AddTaskAsync(shopping.Id, "パン", ct: Ct);
         await a.EnableAndSyncAsync();
         Later();
         await b.EnableAndSyncAsync();
@@ -234,6 +236,9 @@ public sealed class SyncServiceTests : IAsyncLifetime
         (await b.GetListsAsync()).ShouldNotContain(l => l.Id == shopping.Id);
         (await b.GetTasksAsync()).ShouldBeEmpty();
         b.Reminders.Cancelled.ShouldContain(task.Id);
+
+        // リマインダーが無かったタスクは、取り消さない
+        b.Reminders.Cancelled.ShouldNotContain(noReminder.Id);
     }
 
     [Fact]

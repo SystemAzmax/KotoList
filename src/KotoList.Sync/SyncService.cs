@@ -167,10 +167,12 @@ public sealed partial class SyncService(
 
         // 合わせる直前の端末の中を使い、保存し終えるまで利用者の操作を待たせる（読んでから保存するまでの変更を上書きしないため）
         var now = clock.UtcNow;
+        HashSet<Guid> hadReminders = [];
         var result = await gate.RunExclusiveAsync(
             async () =>
             {
                 var snapshot = await repository.ReadAllAsync(ct).ConfigureAwait(false);
+                hadReminders = snapshot.Tasks.Where(r => r.Task.ReminderAt is not null).Select(r => r.Task.Id).ToHashSet();
                 var merged = SyncMerge.Merge(
                     snapshot, remote, bookkeeping, current.DeviceId, now, startMode, request.PendingDecision);
                 await repository.ApplyAsync(merged.ListsToApply, merged.TasksToApply, ct).ConfigureAwait(false);
@@ -179,7 +181,7 @@ public sealed partial class SyncService(
             },
             ct).ConfigureAwait(false);
 
-        await RescheduleRemindersAsync(result, now).ConfigureAwait(false);
+        await RescheduleRemindersAsync(result, hadReminders, now).ConfigureAwait(false);
 
         foreach (var list in result.ListWrites)
         {
@@ -233,7 +235,8 @@ public sealed partial class SyncService(
         && s.PendingTaskIds.Count == 0;
 
     /// <summary>受け取ったタスクの通知を予約し直す（完了・削除なら取り消す。同期の形式 3.10）。失敗しても同期は続ける。</summary>
-    private async Task RescheduleRemindersAsync(SyncMergeResult result, DateTimeOffset now)
+    /// <param name="hadReminders">合わせる前に、端末の中でリマインダーがあったタスクの ID（無かったタスクは取り消さなくてよい）。</param>
+    private async Task RescheduleRemindersAsync(SyncMergeResult result, HashSet<Guid> hadReminders, DateTimeOffset now)
     {
         var purged = result.TasksToPurge.ToHashSet();
         foreach (var record in result.TasksToApply)
@@ -245,7 +248,7 @@ public sealed partial class SyncService(
                 {
                     await reminders.ScheduleAsync(task).ConfigureAwait(false);
                 }
-                else
+                else if (hadReminders.Contains(task.Id))
                 {
                     await reminders.CancelAsync(task.Id).ConfigureAwait(false);
                 }
