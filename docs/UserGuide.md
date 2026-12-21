@@ -57,7 +57,7 @@ If you used Microsoft To Do, you can bring over all your lists and tasks at once
 
 | Action | Description |
 | --- | --- |
-| Complete a task | Select the circle to the left of the task. Completed tasks are grouped under "Completed" at the bottom of the list |
+| Complete a task | Select the circle to the left of the task. The task stays where it is. Select "Clear completed tasks" below the list to group completed tasks under "Completed". You can also have them move right away in Settings. Repeating tasks move right away because the next one is created |
 | Delete all completed tasks | Expand "Completed" at the bottom of the list and select "Delete all completed tasks". All completed tasks shown are deleted (in the "Completed" list, completed tasks from all lists). After you confirm, it can't be undone |
 | Mark as important | Select the ☆ to the right of the task |
 | Reorder tasks | Drag a task and drop it where you want it. This works in your own lists (such as "Tasks"). Tasks can't be reordered in the five lists at the top, such as "My Day", or in search results |
@@ -110,6 +110,7 @@ Open "Settings" at the bottom left.
 | Display language | Choose "Use Windows setting", "日本語" (Japanese) or "English". The default is "Use Windows setting", which shows the app in Japanese if Windows is in Japanese and in English otherwise. After you change it, select "Restart now" to switch. The app name shown in places such as the Start menu stays in the Windows display language |
 | List to show at startup | The list that opens when you start KotoList. The default is "My Day" |
 | Sound | Turns "Play a sound when a task is completed" on or off. The default is on |
+| Completed tasks | Turn on "Move tasks to Completed as soon as they are checked" to move completed tasks to "Completed" right away. The default is off: they stay where they are until you select "Clear completed tasks" |
 | Import from Microsoft To Do | Imports your lists and tasks from To Do (see [Import from Microsoft To Do](#import-from-microsoft-to-do)) |
 | Backup | Exports all your lists and tasks to a file, or restores them from an exported file (see [Backup](#backup)) |
 | Privacy policy | Opens the privacy policy in your web browser |

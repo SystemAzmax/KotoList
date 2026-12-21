@@ -72,6 +72,14 @@
             <TextBlock x:Uid="SettingsSoundHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <ToggleSwitch x:Uid="CompletionSoundToggle" IsOn="{x:Bind ViewModel.PlayCompletionSound, Mode=TwoWay}" />
 
+            <!-- 完了したタスク（オフのときは「完了したタスクを片付ける」を押すまで、その場に残す） -->
+            <TextBlock x:Uid="SettingsCompletedTasksHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ToggleSwitch x:Uid="MoveCompletedImmediatelyToggle" IsOn="{x:Bind ViewModel.MoveCompletedTasksImmediately, Mode=TwoWay}" />
+            <TextBlock
+                x:Uid="SettingsCompletedTasksDescription"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap" />
+
             <!-- Microsoft To Do からの取り込み（設計書 9 章）。機能フラグが off なら出さない -->
             <StackPanel Spacing="8" Visibility="{x:Bind local:ShellPage.IsMsTodoImportEnabled}">
                 <TextBlock x:Uid="SettingsMsTodoHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />

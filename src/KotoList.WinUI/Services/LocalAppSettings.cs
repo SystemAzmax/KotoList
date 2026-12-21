@@ -38,6 +38,13 @@ public sealed class LocalAppSettings : IAppSettings
         set => values[nameof(PlayCompletionSound)] = value;
     }
 
+    /// <summary>既定では移さない（その場に残す）。</summary>
+    public bool MoveCompletedTasksImmediately
+    {
+        get => values[nameof(MoveCompletedTasksImmediately)] as bool? ?? false;
+        set => values[nameof(MoveCompletedTasksImmediately)] = value;
+    }
+
     /// <summary>既定では出す（初めて起動したとき）。</summary>
     public bool ShowImportSuggestion
     {

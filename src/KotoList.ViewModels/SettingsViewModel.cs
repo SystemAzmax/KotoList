@@ -28,6 +28,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Theme = settings.Theme;
         DisplayLanguage = settings.DisplayLanguage;
         PlayCompletionSound = settings.PlayCompletionSound;
+        MoveCompletedTasksImmediately = settings.MoveCompletedTasksImmediately;
     }
 
     /// <summary>テーマ。画面への反映は UI 側で行う。</summary>
@@ -48,6 +49,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>タスクを完了したときに効果音を鳴らすか。</summary>
     [ObservableProperty]
     public partial bool PlayCompletionSound { get; set; }
+
+    /// <summary>チェックを入れたタスクを、すぐに完了済みに移すか。</summary>
+    [ObservableProperty]
+    public partial bool MoveCompletedTasksImmediately { get; set; }
 
     /// <summary>「起動時に表示するリスト」の選択肢（スマートリストとユーザーのリスト）。</summary>
     public ObservableCollection<NavItemViewModel> StartupChoices { get; } = [];
@@ -87,6 +92,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnDisplayLanguageChanged(string? value) => settings.DisplayLanguage = value;
 
     partial void OnPlayCompletionSoundChanged(bool value) => settings.PlayCompletionSound = value;
+
+    partial void OnMoveCompletedTasksImmediatelyChanged(bool value) => settings.MoveCompletedTasksImmediately = value;
 
     partial void OnStartupListChanged(NavItemViewModel? value)
     {

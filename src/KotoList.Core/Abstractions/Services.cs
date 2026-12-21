@@ -52,6 +52,12 @@ public interface IAppSettings
     bool PlayCompletionSound { get; set; }
 
     /// <summary>
+    /// チェックを入れたタスクを、すぐに完了済みに移すか。false（既定）のときは、
+    /// 「完了したタスクを片付ける」を押すまで、その場に残す（繰り返しのタスクは常にすぐ移す）。
+    /// </summary>
+    bool MoveCompletedTasksImmediately { get; set; }
+
+    /// <summary>
     /// 「To Do から取り込む」への案内を出すか（設計書 8 章：初回起動時の導線）。
     /// 案内を閉じたときと、取り込んだときに false にする。
     /// </summary>

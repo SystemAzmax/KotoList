@@ -167,6 +167,58 @@ public class MainViewModelTests
         sounds.Received(expectedPlays).PlayTaskCompleted();
     }
 
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task ToggleCompleted_設定と繰り返しに従って_その場に残すかすぐ移すかを決める(
+        bool moveImmediately, bool recurring, bool staysInPlace)
+    {
+        settings.MoveCompletedTasksImmediately.Returns(moveImmediately);
+        var item = new TaskItem
+        {
+            ListId = workList.Id,
+            Title = "A",
+            SortKey = "V",
+            DueDate = clock.Today,
+            Recurrence = recurring ? new RecurrenceRule(RecurrenceFrequency.Daily) : null,
+        };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [item]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.ActiveTasks[0]);
+
+        item.IsCompleted.ShouldBeTrue();
+        viewModel.ActiveTasks.Any(t => t.Id == item.Id).ShouldBe(staysInPlace);
+        viewModel.CompletedTasks.Any(t => t.Id == item.Id).ShouldBe(!staysInPlace);
+        viewModel.PendingCompletedCount.ShouldBe(staysInPlace ? 1 : 0);
+    }
+
+    [Fact]
+    public async Task MovePendingCompletedTasks_その場に残したタスクを完了済みに移す()
+    {
+        var item = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [item]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.ActiveTasks[0]);
+
+        // ほかの操作で読み込み直しても、その場に残る
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.ActiveTasks.Select(t => t.Id).ShouldBe([item.Id]);
+
+        await viewModel.MovePendingCompletedTasksCommand.ExecuteAsync(null);
+
+        viewModel.ActiveTasks.ShouldBeEmpty();
+        viewModel.CompletedTasks.Select(t => t.Id).ShouldBe([item.Id]);
+        viewModel.PendingCompletedCount.ShouldBe(0);
+    }
+
     [Fact]
     public async Task Reload_未完了と完了済みに分ける()
     {

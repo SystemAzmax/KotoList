@@ -71,6 +71,19 @@ public sealed partial class MainViewModel(
     [ObservableProperty]
     public partial int CompletedCount { get; set; }
 
+    /// <summary>
+    /// チェックを入れたが、まだ完了済みに移していないタスクの数（表示中の一覧の中で）。
+    /// 1 以上のとき「完了したタスクを片付ける」を出す。
+    /// </summary>
+    [ObservableProperty]
+    public partial int PendingCompletedCount { get; set; }
+
+    /// <summary>
+    /// チェックを入れたが、まだ完了済みに移していないタスクの ID。アプリを閉じるまで覚えておく
+    /// （別のリストを開いて戻っても、その場に残す）。
+    /// </summary>
+    private readonly HashSet<Guid> pendingCompletedIds = [];
+
     public bool IsSearching => SearchKeyword is not null;
 
     /// <summary>タスクを追加できるか（完了済みと検索結果には追加できない）。</summary>
@@ -228,12 +241,18 @@ public sealed partial class MainViewModel(
         var selectedId = SelectedTask?.Id;
         ActiveTasks.Clear();
         CompletedTasks.Clear();
+        // スマートリストの「完了済み」では、すべて完了済みの側に出す
+        var keepPending = SelectedNavItem?.SmartList != SmartListKind.Completed || SearchKeyword is not null;
+        var pending = 0;
         foreach (var item in loaded)
         {
-            (item.IsCompleted ? CompletedTasks : ActiveTasks).Add(new TaskItemViewModel(item, today));
+            var stays = item.IsCompleted && keepPending && pendingCompletedIds.Contains(item.Id);
+            pending += stays ? 1 : 0;
+            (item.IsCompleted && !stays ? CompletedTasks : ActiveTasks).Add(new TaskItemViewModel(item, today));
         }
 
         CompletedCount = CompletedTasks.Count;
+        PendingCompletedCount = pending;
         SelectedTask = selectedId is null
             ? null
             : ActiveTasks.Concat(CompletedTasks).FirstOrDefault(t => t.Id == selectedId);
@@ -283,7 +302,27 @@ public sealed partial class MainViewModel(
             sounds.PlayTaskCompleted();
         }
 
+        // 繰り返しのタスクは、次の回をその場所に作るので、すぐに完了済みに移す
+        if (completed && task.Model.Recurrence is null && !settings.MoveCompletedTasksImmediately)
+        {
+            pendingCompletedIds.Add(task.Id);
+        }
+        else
+        {
+            pendingCompletedIds.Remove(task.Id);
+        }
+
         await taskService.SetCompletedAsync(task.Id, completed);
+        await ReloadTasksAsync();
+    }
+
+    /// <summary>
+    /// 「完了したタスクを片付ける」。チェックを入れてその場に残しているタスクを、すべて完了済みに移す。
+    /// </summary>
+    [RelayCommand]
+    private async Task MovePendingCompletedTasksAsync()
+    {
+        pendingCompletedIds.Clear();
         await ReloadTasksAsync();
     }
 

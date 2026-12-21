@@ -361,6 +361,21 @@
   <data name="Restart_Failed" xml:space="preserve">
     <value>Couldn't restart ({0}). Close the app and open it again.</value>
   </data>
+  <data name="MovePendingCompletedButtonText.Text" xml:space="preserve">
+    <value>Clear completed tasks</value>
+  </data>
+  <data name="MovePendingCompletedButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Clear completed tasks</value>
+  </data>
+  <data name="SettingsCompletedTasksHeader.Text" xml:space="preserve">
+    <value>Completed tasks</value>
+  </data>
+  <data name="MoveCompletedImmediatelyToggle.Header" xml:space="preserve">
+    <value>Move tasks to Completed as soon as they are checked</value>
+  </data>
+  <data name="SettingsCompletedTasksDescription.Text" xml:space="preserve">
+    <value>When this is off, checked tasks stay where they are until you select "Clear completed tasks" below the list. Repeating tasks move right away because the next one is created.</value>
+  </data>
   <data name="SettingsStartupHeader.Text" xml:space="preserve">
     <value>List to show at startup</value>
   </data>

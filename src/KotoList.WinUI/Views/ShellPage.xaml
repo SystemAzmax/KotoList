@@ -373,6 +373,18 @@
                             SelectionMode="Single">
                             <!-- 完了済みは一覧の下に折りたたんで表示する -->
                             <ListView.Footer>
+                                <StackPanel>
+                                <!-- チェックを入れてその場に残しているタスクを、完了済みに移す -->
+                                <Button
+                                    x:Uid="MovePendingCompletedButton"
+                                    Margin="0,8,0,0"
+                                    Command="{x:Bind ViewModel.MovePendingCompletedTasksCommand}"
+                                    Visibility="{x:Bind local:ShellPage.VisibleIfPositive(ViewModel.PendingCompletedCount), Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <SymbolIcon Symbol="Accept" />
+                                        <TextBlock x:Uid="MovePendingCompletedButtonText" />
+                                    </StackPanel>
+                                </Button>
                                 <Expander
                                     x:Name="CompletedExpander"
                                     Margin="0,8,0,0"
@@ -405,6 +417,7 @@
                                             SelectionMode="Single" />
                                     </StackPanel>
                                 </Expander>
+                                </StackPanel>
                             </ListView.Footer>
                         </ListView>
 

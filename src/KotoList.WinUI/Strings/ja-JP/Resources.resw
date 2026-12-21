@@ -361,6 +361,21 @@
   <data name="Restart_Failed" xml:space="preserve">
     <value>再起動できませんでした（{0}）。アプリを閉じて、もう一度開いてください。</value>
   </data>
+  <data name="MovePendingCompletedButtonText.Text" xml:space="preserve">
+    <value>完了したタスクを片付ける</value>
+  </data>
+  <data name="MovePendingCompletedButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>完了したタスクを片付ける</value>
+  </data>
+  <data name="SettingsCompletedTasksHeader.Text" xml:space="preserve">
+    <value>完了したタスク</value>
+  </data>
+  <data name="MoveCompletedImmediatelyToggle.Header" xml:space="preserve">
+    <value>チェックを入れたら、すぐに完了済みに移す</value>
+  </data>
+  <data name="SettingsCompletedTasksDescription.Text" xml:space="preserve">
+    <value>オフのときは、チェックを入れたタスクをその場に残し、一覧の下の「完了したタスクを片付ける」を押すと完了済みに移します。繰り返しのタスクは、次の回を作るので、すぐに移します。</value>
+  </data>
   <data name="SettingsStartupHeader.Text" xml:space="preserve">
     <value>起動時に表示するリスト</value>
   </data>
