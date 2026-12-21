@@ -4,6 +4,7 @@ using KotoList.Core.Models;
 using KotoList.Core.Services;
 using KotoList.Data.Local;
 using KotoList.Import.MsTodo;
+using KotoList.Sync;
 using KotoList.ViewModels;
 using KotoList.WinUI.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -272,12 +273,28 @@ public partial class App : Application
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IEntitlementService, FreeEntitlementService>();
         services.AddSingleton<TaskService>();
+        services.AddSingleton<ILocalChangeGate>(sp => sp.GetRequiredService<TaskService>());
+        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ReminderNotificationActions>();
         services.AddSingleton<BackupService>();
 
         // 保存先はパッケージ版アプリのローカル フォルダー（設計書 11 章）
         var databasePath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "kotolist.db");
         services.AddKotoListLocalData(databasePath);
+
+        // 端末間の同期（同期の形式。設計書 10 章）。端末の ID などは、バックアップに入らないよう別のファイルに置く
+        services.AddSingleton<ISyncDeviceStateStore>(sp => new SyncDeviceStateStore(
+            Path.Combine(ApplicationData.Current.LocalFolder.Path, SyncDeviceStateStore.FileName),
+            MachineKey.GetCurrent,
+            sp.GetRequiredService<ILogger<SyncDeviceStateStore>>()));
+        services.AddSingleton<ISyncService>(sp => new SyncService(
+            sp.GetRequiredService<ISyncRepository>(),
+            sp.GetRequiredService<ISyncDeviceStateStore>(),
+            sp.GetRequiredService<ILocalChangeGate>(),
+            sp.GetRequiredService<IReminderScheduler>(),
+            sp.GetRequiredService<IClock>(),
+            OneDriveSyncLocation.Detect,
+            logger: sp.GetRequiredService<ILogger<SyncService>>()));
 
         // To Do の取り込み
         services.AddKotoListMsTodoImport(o =>
@@ -290,6 +307,7 @@ public partial class App : Application
         services.AddSingleton<IReminderScheduler, ToastReminderScheduler>();
         services.AddSingleton<IAppSettings, LocalAppSettings>();
         services.AddSingleton<ISoundEffects, MediaSoundEffects>();
+        services.AddSingleton<ISyncPrompts, SyncPrompts>();
 
         // ViewModel
         services.AddTransient<MainViewModel>();
@@ -299,6 +317,9 @@ public partial class App : Application
             StartupResourceLanguage,
             language => AppDisplayLanguage.ResourceLanguage(language, GetWindowsCulture())));
         services.AddTransient<MsTodoImportViewModel>();
+
+        // 同期のきっかけは、アプリに 1 つだけ（画面のスレッドで作る）
+        services.AddSingleton<SyncViewModel>();
 
         return builder.Build();
     }

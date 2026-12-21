@@ -13,7 +13,7 @@ public sealed class TaskItemRepository(IDbContextFactory<KotoListDbContext> fact
         await using var db = await factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         return await db.Tasks.AsNoTracking()
             .Where(t => t.ListId == listId)
-            .OrderBy(t => t.SortKey)
+            .OrderBy(t => t.SortKey).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id)
             .ToListAsync(ct).ConfigureAwait(false);
     }
 

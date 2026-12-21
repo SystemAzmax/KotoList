@@ -656,4 +656,128 @@
   <data name="Dialog_OK" xml:space="preserve">
     <value>OK</value>
   </data>
+  <data name="SettingsSyncHeader.Text" xml:space="preserve">
+    <value>同期</value>
+  </data>
+  <data name="SettingsSyncDescription.Text" xml:space="preserve">
+    <value>OneDrive の同期フォルダーを使って、この PC とほかの Windows の PC のリストとタスクをそろえます。データはあなたの OneDrive に保存され、開発者には送られません。テーマや言語などの設定は同期しません。同期をオフにしても、この PC のデータと同期フォルダーのファイルは消えません。</value>
+  </data>
+  <data name="SyncToggle.Header" xml:space="preserve">
+    <value>OneDrive で同期する</value>
+  </data>
+  <data name="SyncNowButton.Content" xml:space="preserve">
+    <value>今すぐ同期</value>
+  </data>
+  <data name="Sync_FolderFormat" xml:space="preserve">
+    <value>同期フォルダー：{0}</value>
+    <comment>{0} は同期フォルダーのパス</comment>
+  </data>
+  <data name="Sync_LastSyncedFormat" xml:space="preserve">
+    <value>最後に同期した日時：{0}</value>
+    <comment>{0} は日時</comment>
+  </data>
+  <data name="Sync_UnreadableFormat" xml:space="preserve">
+    <value>読めなかったファイルが {0} 件あったので、飛ばしました。</value>
+    <comment>{0} はファイルの数</comment>
+  </data>
+  <data name="SyncStatus_Off" xml:space="preserve">
+    <value>同期はオフです。</value>
+  </data>
+  <data name="SyncStatus_Ready" xml:space="preserve">
+    <value>まだ同期していません。</value>
+  </data>
+  <data name="SyncStatus_Syncing" xml:space="preserve">
+    <value>同期しています…</value>
+  </data>
+  <data name="SyncStatus_Synced" xml:space="preserve">
+    <value>同期しました。</value>
+  </data>
+  <data name="SyncStatus_OneDriveNotFound" xml:space="preserve">
+    <value>OneDrive が見つかりません。OneDrive をインストールして、Microsoft アカウントでサインインしてください。</value>
+  </data>
+  <data name="SyncStatus_NeedsAppUpdate" xml:space="preserve">
+    <value>同期フォルダーが新しい版のことリストで作られているため、同期できません。アプリを更新してください。</value>
+  </data>
+  <data name="SyncStatus_NotKotoListFolder" xml:space="preserve">
+    <value>同期フォルダーにほかのアプリのファイルがあるため、同期できません。</value>
+  </data>
+  <data name="SyncStatus_StartPostponed" xml:space="preserve">
+    <value>同期を始めるのを待っています。「今すぐ同期」を押すと、データの合わせ方を選べます。</value>
+  </data>
+  <data name="SyncStatus_Failed" xml:space="preserve">
+    <value>同期できませんでした。次の同期でもう一度試します。</value>
+  </data>
+  <data name="SyncDialog_Later" xml:space="preserve">
+    <value>あとで</value>
+  </data>
+  <data name="SyncStartDialog_Title" xml:space="preserve">
+    <value>同期の始め方</value>
+  </data>
+  <data name="SyncStartDialog_MessageFormat" xml:space="preserve">
+    <value>この PC と同期フォルダーの両方にデータがあります。どのように合わせるか選んでください。
+
+この PC：リスト {0} 件、タスク {1} 件
+同期フォルダー：リスト {2} 件、タスク {3} 件</value>
+    <comment>{0}、{1} はこの PC のリストとタスクの数、{2}、{3} は同期フォルダーのリストとタスクの数</comment>
+  </data>
+  <data name="SyncStart_Merge" xml:space="preserve">
+    <value>両方のデータを合わせる（同じタスクを両方で変えていたら、後で変えたほうになります）</value>
+  </data>
+  <data name="SyncStart_UseRemote" xml:space="preserve">
+    <value>同期フォルダーのデータを使う（この PC のリストとタスクは消えます）</value>
+  </data>
+  <data name="SyncStart_UseLocal" xml:space="preserve">
+    <value>この PC のデータを使う（ほかの PC のリストとタスクは消えます）</value>
+  </data>
+  <data name="SyncStartDialog_Start" xml:space="preserve">
+    <value>同期を始める</value>
+  </data>
+  <data name="SyncStartConfirm_UseRemoteTitle" xml:space="preserve">
+    <value>この PC のデータを消しますか？</value>
+  </data>
+  <data name="SyncStartConfirm_UseRemoteMessageFormat" xml:space="preserve">
+    <value>この PC のリスト {0} 件とタスク {1} 件を消して、同期フォルダーのデータに置き換えます。元に戻せないので、必要なら先にバックアップをエクスポートしてください。</value>
+    <comment>{0}、{1} はこの PC のリストとタスクの数</comment>
+  </data>
+  <data name="SyncStartConfirm_UseLocalTitle" xml:space="preserve">
+    <value>ほかの PC のデータを消しますか？</value>
+  </data>
+  <data name="SyncStartConfirm_UseLocalMessageFormat" xml:space="preserve">
+    <value>同期フォルダーのリスト {0} 件とタスク {1} 件を消して、この PC のデータに置き換えます。ほかの PC でも、次に同期したときに消えます。元に戻せません。</value>
+    <comment>{0}、{1} は同期フォルダーのリストとタスクの数</comment>
+  </data>
+  <data name="SyncStartConfirm_Continue" xml:space="preserve">
+    <value>続ける</value>
+  </data>
+  <data name="SyncPendingDialog_Title" xml:space="preserve">
+    <value>ほかの PC で削除された可能性があるデータ</value>
+  </data>
+  <data name="SyncPendingDialog_MessageFormat" xml:space="preserve">
+    <value>この PC はしばらく同期していなかったため、ほかの PC で削除されたかもしれないリスト {0} 件とタスク {1} 件があります。どうするか選んでください。</value>
+    <comment>{0}、{1} はリストとタスクの数</comment>
+  </data>
+  <data name="SyncPendingGroup_ListFormat" xml:space="preserve">
+    <value>・{0}（リストと、タスク {1} 件）</value>
+    <comment>{0} はリストの名前、{1} はタスクの数</comment>
+  </data>
+  <data name="SyncPendingGroup_TasksFormat" xml:space="preserve">
+    <value>・{0}（タスク {1} 件）</value>
+    <comment>{0} はリストの名前、{1} はタスクの数</comment>
+  </data>
+  <data name="SyncPending_MoreFormat" xml:space="preserve">
+    <value>ほか {0} 件</value>
+    <comment>{0} は書ききれなかったリストの数</comment>
+  </data>
+  <data name="SyncPending_NoName" xml:space="preserve">
+    <value>（名前のないリスト）</value>
+  </data>
+  <data name="SyncPendingDialog_DeleteAll" xml:space="preserve">
+    <value>すべて削除する</value>
+  </data>
+  <data name="SyncPendingDialog_RestoreAll" xml:space="preserve">
+    <value>すべて戻す</value>
+  </data>
+  <data name="ImportDialog_SyncNote" xml:space="preserve">
+    <value>同期がオンなので、読み込んだあとの同期で、ほかの PC のデータもこの内容に置き換わります。</value>
+  </data>
 </root>

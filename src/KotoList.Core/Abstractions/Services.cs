@@ -78,8 +78,40 @@ public interface IEntitlementService
     Task<bool> HasSyncSubscriptionAsync();
 }
 
-/// <summary>端末間の同期（v2 で実装。KotoList.Sync）。</summary>
+/// <summary>
+/// 端末間の同期（同期の形式 3 章。実装は KotoList.Sync の <c>SyncService</c>）。
+/// 同期は同時に 1 つだけ行う（重なって呼ばれたら、前のものが終わるのを待つ）。
+/// </summary>
 public interface ISyncService
 {
-    Task SyncAsync(CancellationToken ct = default);
+    /// <summary>同期の設定と状態を返す。</summary>
+    Task<SyncSettings> GetSettingsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// 同期をオンにする。前の同期で覚えたことは忘れ、はじめての同期として始める（同期の形式 3.8）。
+    /// 同期そのものは行わない。
+    /// </summary>
+    Task EnableAsync(CancellationToken ct = default);
+
+    /// <summary>同期をオフにする。端末の中のデータと同期フォルダーのファイルはそのまま残す。</summary>
+    Task DisableAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// 次の同期を「この端末のデータを使う」として行うようにする（同期しているときにバックアップを読み込んだあと。同期の形式 3.8）。
+    /// 同期をオンにしていなければ何もしない。
+    /// </summary>
+    Task UseLocalDataOnNextSyncAsync(CancellationToken ct = default);
+
+    /// <summary>同期を 1 回行う。失敗しても例外にせず、結果の種類で返す（取り消したときだけ例外）。</summary>
+    Task<SyncOutcome> SyncAsync(SyncRequest request, CancellationToken ct = default);
+}
+
+/// <summary>
+/// 端末の中のデータを変える処理を、1 つずつ順に行うための門（実装は <see cref="Services.TaskService"/>）。
+/// 同期で受け取った変更を保存するときに、利用者の操作と重ならないようにする（重なると、後から保存したほうが先の変更を上書きするため）。
+/// </summary>
+public interface ILocalChangeGate
+{
+    /// <summary>ほかの変更が終わるのを待ってから <paramref name="action"/> を行う。</summary>
+    Task<T> RunExclusiveAsync<T>(Func<Task<T>> action, CancellationToken ct = default);
 }

@@ -10,7 +10,10 @@ public sealed class TaskListRepository(IDbContextFactory<KotoListDbContext> fact
     public async Task<IReadOnlyList<TaskList>> GetAllAsync(CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct).ConfigureAwait(false);
-        return await db.Lists.AsNoTracking().OrderBy(x => x.SortKey).ToListAsync(ct).ConfigureAwait(false);
+        // 並び順のキーが同じ（2 台で同じ位置に入れた）ときは、作成日時、ID の順（同期の形式 3.3）
+        return await db.Lists.AsNoTracking()
+            .OrderBy(x => x.SortKey).ThenBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            .ToListAsync(ct).ConfigureAwait(false);
     }
 
     public async Task<TaskList?> GetAsync(Guid id, CancellationToken ct = default)

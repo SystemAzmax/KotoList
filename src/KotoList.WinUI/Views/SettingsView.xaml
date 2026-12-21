@@ -80,6 +80,33 @@
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 TextWrapping="Wrap" />
 
+            <!-- 同期（設計書 10 章、同期の形式）。機能フラグが off なら出さない -->
+            <StackPanel Spacing="8" Visibility="{x:Bind local:SettingsView.IsSyncEnabled}">
+                <TextBlock x:Uid="SettingsSyncHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock
+                    x:Uid="SettingsSyncDescription"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
+                <ToggleSwitch x:Uid="SyncToggle" IsOn="{x:Bind Sync.IsEnabled, Mode=TwoWay}" />
+                <TextBlock
+                    IsTextSelectionEnabled="True"
+                    Text="{x:Bind local:SettingsView.SyncFolderText(Sync.FolderPath), Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind local:SettingsView.VisibleIfText(Sync.FolderPath), Mode=OneWay}" />
+                <TextBlock
+                    Text="{x:Bind local:SettingsView.SyncStatusText(Sync.Status), Mode=OneWay}"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    Text="{x:Bind local:SettingsView.LastSyncedText(Sync.LastSyncedAt), Mode=OneWay}"
+                    Visibility="{x:Bind local:SettingsView.VisibleIfLastSynced(Sync.IsEnabled, Sync.LastSyncedAt), Mode=OneWay}" />
+                <TextBlock
+                    Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                    Text="{x:Bind local:SettingsView.UnreadableText(Sync.UnreadableFileCount), Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind local:SettingsView.VisibleIfPositive(Sync.UnreadableFileCount), Mode=OneWay}" />
+                <Button x:Uid="SyncNowButton" Command="{x:Bind Sync.SyncNowCommand}" Style="{StaticResource SettingsButtonStyle}" />
+            </StackPanel>
+
             <!-- Microsoft To Do からの取り込み（設計書 9 章）。機能フラグが off なら出さない -->
             <StackPanel Spacing="8" Visibility="{x:Bind local:ShellPage.IsMsTodoImportEnabled}">
                 <TextBlock x:Uid="SettingsMsTodoHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />

@@ -17,12 +17,18 @@ public sealed class TaskService(
     ITaskItemRepository items,
     ITaskStepRepository steps,
     IReminderScheduler reminders,
-    IClock clock)
+    IClock clock) : ILocalChangeGate
 {
     /// <summary>通知の「後で再通知」で、次に知らせるまでの時間。</summary>
     public static readonly TimeSpan SnoozeDelay = TimeSpan.FromMinutes(10);
 
     private readonly SemaphoreSlim gate = new(1, 1);
+
+    /// <summary>
+    /// リスト・タスク・ステップを変える操作が終わったとき（同期の「変えたとき」に使う。同期の形式 4 章）。
+    /// 操作を行ったスレッドで呼ばれる。同期で受け取った変更の保存（<see cref="ILocalChangeGate"/>）では呼ばない。
+    /// </summary>
+    public event EventHandler? DataChanged;
 
     // ---- リスト ----
 
@@ -45,8 +51,9 @@ public sealed class TaskService(
                 SortKey = SortKeyGenerator.Before(MinSortKey(all.Select(l => l.SortKey))),
             };
             await lists.UpsertAsync(list, ct).ConfigureAwait(false);
+            DataChanged?.Invoke(this, EventArgs.Empty);
             return list;
-        }, ct);
+        }, ct, changesData: false);
 
     /// <summary>リストを末尾に作る。</summary>
     public Task<TaskList> CreateListAsync(string name, CancellationToken ct = default) =>
@@ -252,7 +259,7 @@ public sealed class TaskService(
             var pending = await items.GetSmartListAsync(SmartListKind.All, clock.Today, ct).ConfigureAwait(false);
             await reminders.RescheduleAllAsync(pending.Where(t => !t.IsCompleted && t.ReminderAt > now).ToList())
                 .ConfigureAwait(false);
-        }, ct);
+        }, ct, changesData: false);
 
     /// <summary>
     /// 繰り返しを変える。null なら繰り返しを外す。
@@ -363,27 +370,42 @@ public sealed class TaskService(
 
     // ---- 内部 ----
 
-    private async Task<T> RunExclusiveAsync<T>(Func<Task<T>> action, CancellationToken ct)
+    /// <summary>同期で受け取った変更を保存するときに使う。<see cref="DataChanged"/> は呼ばない。</summary>
+    Task<T> ILocalChangeGate.RunExclusiveAsync<T>(Func<Task<T>> action, CancellationToken ct) =>
+        RunExclusiveAsync(action, ct, changesData: false);
+
+    /// <summary>ほかの操作が終わるのを待ってから行う。</summary>
+    /// <param name="changesData">データを変える操作か（終わったら <see cref="DataChanged"/> を呼ぶ）。</param>
+    private async Task<T> RunExclusiveAsync<T>(Func<Task<T>> action, CancellationToken ct, bool changesData = true)
     {
+        T result;
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            return await action().ConfigureAwait(false);
+            result = await action().ConfigureAwait(false);
         }
         finally
         {
             gate.Release();
         }
+
+        if (changesData)
+        {
+            DataChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        return result;
     }
 
-    private Task RunExclusiveAsync(Func<Task> action, CancellationToken ct) =>
+    private Task RunExclusiveAsync(Func<Task> action, CancellationToken ct, bool changesData = true) =>
         RunExclusiveAsync(
             async () =>
             {
                 await action().ConfigureAwait(false);
                 return true;
             },
-            ct);
+            ct,
+            changesData);
 
     /// <summary>
     /// 繰り返しの次の回を作る。同じ ID の次の回がもうあれば作らずに null を返す。

@@ -95,6 +95,7 @@
     <ProjectReference Include="..\KotoList.Core\KotoList.Core.csproj" />
     <ProjectReference Include="..\KotoList.Data.Local\KotoList.Data.Local.csproj" />
     <ProjectReference Include="..\KotoList.Import.MsTodo\KotoList.Import.MsTodo.csproj" />
+    <ProjectReference Include="..\KotoList.Sync\KotoList.Sync.csproj" />
     <ProjectReference Include="..\KotoList.ViewModels\KotoList.ViewModels.csproj" />
   </ItemGroup>
 

@@ -14,7 +14,7 @@ using Microsoft.Windows.Storage.Pickers;
 
 namespace KotoList.WinUI.Views;
 
-/// <summary>設定画面（テーマ、表示の言語、起動時に表示するリスト、効果音、バックアップ、バージョン情報。設計書 7.6、7.7）。</summary>
+/// <summary>設定画面（テーマ、表示の言語、起動時に表示するリスト、効果音、同期、バックアップ、バージョン情報。設計書 7.6、7.7、10 章）。</summary>
 public sealed partial class SettingsView : UserControl
 {
     private static readonly ResourceLoader Strings = new();
@@ -25,6 +25,7 @@ public sealed partial class SettingsView : UserControl
     public SettingsView()
     {
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
+        Sync = App.Services.GetRequiredService<SyncViewModel>();
         backup = App.Services.GetRequiredService<BackupService>();
         logger = App.Services.GetRequiredService<ILogger<SettingsView>>();
         InitializeComponent();
@@ -36,6 +37,50 @@ public sealed partial class SettingsView : UserControl
     }
 
     public SettingsViewModel ViewModel { get; }
+
+    /// <summary>同期の状態（アプリに 1 つだけのもの）。</summary>
+    public SyncViewModel Sync { get; }
+
+    // ---- 同期（設計書 10 章、同期の形式） ----
+
+    /// <summary>同期の項目を出すか（機能フラグ）。</summary>
+    public static bool IsSyncEnabled => FeatureFlags.IsSyncEnabled;
+
+    /// <summary>同期の設定を読み直す（設定画面を開いたとき）。</summary>
+    public async void RefreshSync()
+    {
+        if (!IsSyncEnabled)
+        {
+            return;
+        }
+
+        try
+        {
+            await Sync.LoadSettingsAsync();
+        }
+        catch (Exception ex)
+        {
+            LogSyncSettingsFailed(logger, ex);
+        }
+    }
+
+    public static string SyncFolderText(string? folderPath) => Format("Sync_FolderFormat", folderPath ?? "");
+
+    public static Visibility VisibleIfText(string? text) =>
+        string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+
+    public static string SyncStatusText(SyncStatus status) => Strings.GetString($"SyncStatus_{status}");
+
+    public static string LastSyncedText(DateTimeOffset? lastSyncedAt) =>
+        lastSyncedAt is { } at ? Format("Sync_LastSyncedFormat", at.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)) : "";
+
+    /// <summary>最後に同期した日時を出すか（オンにしていて、同期したことがあるとき）。</summary>
+    public static Visibility VisibleIfLastSynced(bool isEnabled, DateTimeOffset? lastSyncedAt) =>
+        isEnabled && lastSyncedAt is not null ? Visibility.Visible : Visibility.Collapsed;
+
+    public static string UnreadableText(int count) => Format("Sync_UnreadableFormat", count);
+
+    public static Visibility VisibleIfPositive(int count) => count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public static int ThemeIndex(AppTheme theme) => (int)theme;
 
@@ -85,7 +130,7 @@ public sealed partial class SettingsView : UserControl
             CloseButtonText = Strings.GetString("Dialog_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await DialogQueue.ShowAsync(dialog) != ContentDialogResult.Primary)
         {
             return;
         }
@@ -230,26 +275,57 @@ public sealed partial class SettingsView : UserControl
                 return;
             }
 
-            try
+            // 読み込みと同期が重ならないよう、読み込み終わるまで同期を止める。読み込めたら、
+            // 次の同期を「この端末のデータを使う」として行う（同期の形式 3.8）
+            var restored = false;
+            if (IsSyncEnabled)
             {
-                // 詳細ペインの編集中の内容が、置き換えたデータを上書きしないよう、先に保存して閉じる
-                await window.CloseDetailAsync();
-                await backup.RestoreAsync(file);
-            }
-            catch (Exception ex)
-            {
-                LogFailed(logger, ex);
-                ShowResult(InfoBarSeverity.Error, Strings.GetString("Backup_ImportFailed"));
-                return;
+                await Sync.BeginBackupRestoreAsync();
             }
 
-            LogImported(logger, file.ListCount, file.TaskCount);
-            await window.ReloadAllAsync();
-            ShowResult(InfoBarSeverity.Success, Format("Backup_Imported", file.ListCount, file.TaskCount));
+            try
+            {
+                try
+                {
+                    // 詳細ペインの編集中の内容が、置き換えたデータを上書きしないよう、先に保存して閉じる
+                    await window.CloseDetailAsync();
+                    await backup.RestoreAsync(file);
+                    restored = true;
+                }
+                catch (Exception ex)
+                {
+                    LogFailed(logger, ex);
+                    ShowResult(InfoBarSeverity.Error, Strings.GetString("Backup_ImportFailed"));
+                    return;
+                }
+
+                LogImported(logger, file.ListCount, file.TaskCount);
+                await window.ReloadAllAsync();
+                ShowResult(InfoBarSeverity.Success, Format("Backup_Imported", file.ListCount, file.TaskCount));
+            }
+            finally
+            {
+                if (IsSyncEnabled)
+                {
+                    await EndBackupRestoreAsync(restored);
+                }
+            }
         }
         finally
         {
             SetBusy(false);
+        }
+    }
+
+    private async Task EndBackupRestoreAsync(bool restored)
+    {
+        try
+        {
+            await Sync.EndBackupRestoreAsync(restored);
+        }
+        catch (Exception ex)
+        {
+            LogSyncSettingsFailed(logger, ex);
         }
     }
 
@@ -266,14 +342,15 @@ public sealed partial class SettingsView : UserControl
                     "ImportDialog_Content",
                     file.ExportedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture),
                     file.ListCount,
-                    file.TaskCount),
+                    file.TaskCount)
+                    + (IsSyncEnabled && Sync.IsEnabled ? "\n\n" + Strings.GetString("ImportDialog_SyncNote") : ""),
                 TextWrapping = TextWrapping.Wrap,
             },
             PrimaryButtonText = Strings.GetString("Dialog_Replace"),
             CloseButtonText = Strings.GetString("Dialog_Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        return await DialogQueue.ShowAsync(dialog) == ContentDialogResult.Primary;
     }
 
     // ---- アプリの情報（StoreReleaseKit の「アプリの情報」の 3 つのボタン） ----
@@ -350,7 +427,7 @@ public sealed partial class SettingsView : UserControl
 
         try
         {
-            await dialog.ShowAsync();
+            await DialogQueue.ShowAsync(dialog);
         }
         catch (Exception)
         {
@@ -399,6 +476,9 @@ public sealed partial class SettingsView : UserControl
 
     [LoggerMessage(Level = LogLevel.Error, Message = "起動し直す前の処理に失敗しました")]
     private static partial void LogRestartError(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "同期の設定を読み書きできませんでした")]
+    private static partial void LogSyncSettingsFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "開けませんでした: {Target}")]
     private static partial void LogOpenFailed(ILogger logger, string target, Exception exception);

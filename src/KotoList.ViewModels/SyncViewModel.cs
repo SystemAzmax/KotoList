@@ -1,0 +1,469 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using KotoList.Core.Abstractions;
+using KotoList.Core.Models;
+using KotoList.Core.Services;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace KotoList.ViewModels;
+
+/// <summary>同期の状態（設定画面に出す。文は UI 側で決める）。</summary>
+public enum SyncStatus
+{
+    /// <summary>同期をオンにしていない。</summary>
+    Off,
+
+    /// <summary>オンにしているが、まだ同期していない。</summary>
+    Ready,
+
+    /// <summary>同期している。</summary>
+    Syncing,
+
+    /// <summary>同期した。</summary>
+    Synced,
+
+    /// <summary>OneDrive が無い。OneDrive を入れてサインインするよう案内する。</summary>
+    OneDriveNotFound,
+
+    /// <summary>同期フォルダーの形式が新しい。アプリの更新を求める。</summary>
+    NeedsAppUpdate,
+
+    /// <summary>同期フォルダーがほかのアプリのもの。</summary>
+    NotKotoListFolder,
+
+    /// <summary>はじめての同期の合わせ方を「あとで」にした。「今すぐ同期」でまた聞く。</summary>
+    StartPostponed,
+
+    /// <summary>失敗した。次の同期でまたやる。</summary>
+    Failed,
+}
+
+/// <summary>同期で利用者に選んでもらうこと（実装は UI 側のダイアログ）。</summary>
+public interface ISyncPrompts
+{
+    /// <summary>はじめての同期の合わせ方を選んでもらう（同期の形式 3.8）。どちらかのデータが消える合わせ方は、もう一度確かめる。</summary>
+    /// <returns>選んだ合わせ方。「あとで」なら null。</returns>
+    Task<SyncStartMode?> ChooseStartModeAsync(SyncStartPrompt prompt);
+
+    /// <summary>「ほかの端末で消された可能性がある」ものをどうするか選んでもらう（同期の形式 3.9）。</summary>
+    /// <returns>選んだこと。「あとで」なら null。</returns>
+    Task<SyncPendingDecision?> ChoosePendingDecisionAsync(SyncPendingSummary summary);
+}
+
+/// <summary>
+/// 同期のきっかけと状態（同期の形式 4 章。設定画面の「同期」の項目）。アプリに 1 つだけ作る。
+/// 起動したとき、ウィンドウが前面に戻ったとき、変えてから 2 秒後、前面にいる間 1 分ごと、「今すぐ同期」で同期する。
+/// 同期は同時に 1 つだけで、途中で求められたら、終わってからもう一度行う。
+/// </summary>
+/// <remarks>UI のスレッドで使う（作ったスレッドの同期コンテキストで、変更の知らせを受け取る）。</remarks>
+public sealed partial class SyncViewModel : ObservableObject
+{
+    /// <summary>変えてから同期するまで待つ時間（続けて変えたときに、まとめて書くため）。</summary>
+    public static readonly TimeSpan DebounceDelay = TimeSpan.FromSeconds(2);
+
+    /// <summary>前面にいる間に同期する間隔（ほかの端末の変更を読むため）。</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+
+    private readonly ISyncService sync;
+    private readonly ISyncPrompts prompts;
+    private readonly TimeProvider time;
+    private readonly ILogger log;
+    private readonly SynchronizationContext? context;
+
+    private bool loading;
+    private bool launched;
+    private Task? loop;
+    private int suspended;
+    private bool requestedWhileRunning;
+    private bool asksAboutPendingInNextRun;
+    private bool startPostponed;
+    private bool pendingPostponed;
+    private CancellationTokenSource? debounce;
+    private CancellationTokenSource? interval;
+
+    public SyncViewModel(
+        ISyncService sync,
+        TaskService taskService,
+        ISyncPrompts prompts,
+        TimeProvider time,
+        ILogger<SyncViewModel>? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(sync);
+        ArgumentNullException.ThrowIfNull(taskService);
+        ArgumentNullException.ThrowIfNull(prompts);
+        ArgumentNullException.ThrowIfNull(time);
+        this.sync = sync;
+        this.prompts = prompts;
+        this.time = time;
+        log = logger ?? NullLogger<SyncViewModel>.Instance;
+        context = SynchronizationContext.Current;
+        taskService.DataChanged += TaskService_DataChanged;
+    }
+
+    /// <summary>同期をオンにしているか。変えると、オンなら同期を始め、オフならやめる（データとファイルは残す）。</summary>
+    [ObservableProperty]
+    public partial bool IsEnabled { get; set; }
+
+    /// <summary>同期の状態。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSyncing))]
+    [NotifyCanExecuteChangedFor(nameof(SyncNowCommand))]
+    public partial SyncStatus Status { get; private set; }
+
+    /// <summary>同期しているか。</summary>
+    public bool IsSyncing => Status == SyncStatus.Syncing;
+
+    /// <summary>最後に同期した日時。</summary>
+    [ObservableProperty]
+    public partial DateTimeOffset? LastSyncedAt { get; private set; }
+
+    /// <summary>最後の同期で読めなかったファイルの数。</summary>
+    [ObservableProperty]
+    public partial int UnreadableFileCount { get; private set; }
+
+    /// <summary>同期フォルダーの場所。OneDrive が無ければ null。</summary>
+    [ObservableProperty]
+    public partial string? FolderPath { get; private set; }
+
+    /// <summary>同期の前に行うこと（詳細ペインで編集中の内容を保存する。同期の形式 3.10）。</summary>
+    public Func<Task>? BeforeSync { get; set; }
+
+    /// <summary>同期で端末の中のデータが変わったときに行うこと（一覧と詳細ペインを読み込み直す。同期の形式 3.10）。</summary>
+    public Func<Task>? AfterDataReceived { get; set; }
+
+    /// <summary>
+    /// 起動して、画面のリストを読み込んだあとに呼ぶ。同期の設定を読み、同期する。
+    /// これより前のきっかけ（ウィンドウが前面に来たときなど）では同期しない。
+    /// </summary>
+    public async Task OnLaunchedAsync()
+    {
+        try
+        {
+            await LoadSettingsAsync();
+        }
+        catch (Exception ex)
+        {
+            // 同期の状態を読めなくても、端末の中のデータでそのまま使える
+            LogFailed(log, ex);
+            Status = SyncStatus.Failed;
+            return;
+        }
+
+        launched = true;
+        await SyncAsync(isUserRequest: false, asksAboutPending: true);
+    }
+
+    /// <summary>同期の設定を読み直す（設定画面を開いたとき）。</summary>
+    public async Task LoadSettingsAsync()
+    {
+        var settings = await sync.GetSettingsAsync();
+        loading = true;
+        try
+        {
+            IsEnabled = settings.IsEnabled;
+        }
+        finally
+        {
+            loading = false;
+        }
+
+        FolderPath = settings.FolderPath;
+        LastSyncedAt = settings.LastSyncedAt;
+        if (Status is SyncStatus.Off or SyncStatus.Ready)
+        {
+            Status = settings.IsEnabled ? SyncStatus.Ready : SyncStatus.Off;
+        }
+    }
+
+    /// <summary>ウィンドウが前面に来たとき。同期し、前面にいる間は決まった間隔で同期する。</summary>
+    public void OnActivated()
+    {
+        if (interval is null)
+        {
+            interval = new CancellationTokenSource();
+            _ = RunIntervalAsync(interval.Token);
+        }
+
+        if (launched)
+        {
+            // 「消された可能性がある」ものを「あとで」にしたあとは、前面に戻るたびには聞かない（起動したときと「今すぐ同期」で聞く）
+            _ = SyncAsync(isUserRequest: false, asksAboutPending: !pendingPostponed);
+        }
+    }
+
+    /// <summary>ウィンドウが前面でなくなったとき。決まった間隔の同期をやめる。</summary>
+    public void OnDeactivated()
+    {
+        interval?.Cancel();
+        interval = null;
+    }
+
+    /// <summary>少し待ってから同期するよう予約する（変えたとき）。待っている間にまた呼ばれたら、そこから待ち直す。</summary>
+    public void RequestSync()
+    {
+        if (!IsEnabled || !launched)
+        {
+            return;
+        }
+
+        debounce?.Cancel();
+        debounce = new CancellationTokenSource();
+        _ = SyncAfterDelayAsync(debounce.Token);
+    }
+
+    /// <summary>
+    /// バックアップを読み込む（すべて置き換える）前に呼ぶ。同期の途中なら終わるのを待ち、
+    /// <see cref="EndBackupRestoreAsync"/> を呼ぶまで同期しない（読み込みと同期が重ならないようにし、
+    /// 読み込んだあとの最初の同期を必ず「この端末のデータを使う」にするため。同期の形式 3.8）。
+    /// </summary>
+    public async Task BeginBackupRestoreAsync()
+    {
+        suspended++;
+        debounce?.Cancel();
+        if (loop is { IsCompleted: false } running)
+        {
+            await running;
+        }
+    }
+
+    /// <summary>
+    /// バックアップの読み込みが終わったら呼ぶ。読み込めたときは、次の同期を「この端末のデータを使う」として行い、すぐ同期する（同期の形式 3.8）。
+    /// 読み込めなかった（やめた）ときは、同期を元どおりにするだけにする。
+    /// </summary>
+    public async Task EndBackupRestoreAsync(bool restored)
+    {
+        try
+        {
+            if (restored && IsEnabled)
+            {
+                await sync.UseLocalDataOnNextSyncAsync();
+            }
+        }
+        finally
+        {
+            suspended = Math.Max(0, suspended - 1);
+        }
+
+        if (restored)
+        {
+            await SyncAsync(isUserRequest: false, asksAboutPending: false);
+        }
+    }
+
+    /// <summary>
+    /// すぐ同期する（To Do から取り込む前と後。取り込む前に同期を済ませ、重複の確かめを同期したデータで行うため。同期の形式 3.7）。
+    /// 「消された可能性がある」ものは聞かない。同期の途中なら、その同期と続けて行う同期が終わるまで待つ。
+    /// </summary>
+    public Task SyncInBackgroundAsync() => SyncAsync(isUserRequest: false, asksAboutPending: false);
+
+    /// <summary>「今すぐ同期」。</summary>
+    [RelayCommand(CanExecute = nameof(CanSyncNow))]
+    private Task SyncNowAsync() => SyncAsync(isUserRequest: true, asksAboutPending: true);
+
+    private bool CanSyncNow() => IsEnabled && Status != SyncStatus.Syncing;
+
+    partial void OnIsEnabledChanged(bool value)
+    {
+        SyncNowCommand.NotifyCanExecuteChanged();
+        if (!loading)
+        {
+            _ = ChangeEnabledAsync(value);
+        }
+    }
+
+    private async Task ChangeEnabledAsync(bool enabled)
+    {
+        try
+        {
+            if (enabled)
+            {
+                await sync.EnableAsync();
+                startPostponed = false;
+                Status = SyncStatus.Ready;
+                await SyncAsync(isUserRequest: true, asksAboutPending: true);
+            }
+            else
+            {
+                debounce?.Cancel();
+                await sync.DisableAsync();
+                Status = SyncStatus.Off;
+                UnreadableFileCount = 0;
+            }
+        }
+        catch (Exception ex)
+        {
+            LogFailed(log, ex);
+            Status = SyncStatus.Failed;
+        }
+    }
+
+    private void TaskService_DataChanged(object? sender, EventArgs e)
+    {
+        // 操作を行ったスレッドで呼ばれるので、UI のスレッドに移してから予約する
+        if (context is null)
+        {
+            RequestSync();
+        }
+        else
+        {
+            context.Post(_ => RequestSync(), null);
+        }
+    }
+
+    private async Task SyncAfterDelayAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(DebounceDelay, time, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await SyncAsync(isUserRequest: false, asksAboutPending: false);
+    }
+
+    private async Task RunIntervalAsync(CancellationToken ct)
+    {
+        while (true)
+        {
+            try
+            {
+                await Task.Delay(Interval, time, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            await SyncAsync(isUserRequest: false, asksAboutPending: false);
+        }
+    }
+
+    /// <summary>同期する。同期の途中に求められたときは、終わってからもう一度同期する。</summary>
+    /// <param name="isUserRequest">利用者が求めた（「今すぐ同期」、同期をオンにした）か。</param>
+    /// <param name="asksAboutPending">「消された可能性がある」ものを見つけたら聞くか（起動、前面、「今すぐ同期」のときだけ。4 章）。</param>
+    private Task SyncAsync(bool isUserRequest, bool asksAboutPending)
+    {
+        if (!IsEnabled || !launched || suspended > 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (isUserRequest)
+        {
+            startPostponed = false;
+        }
+        else if (startPostponed)
+        {
+            return Task.CompletedTask;
+        }
+
+        asksAboutPendingInNextRun |= asksAboutPending;
+        if (loop is { IsCompleted: false } running)
+        {
+            // 今の同期が終わったら、もう一度同期する。呼んだ側には、そのもう一度が終わるまでを待たせる
+            requestedWhileRunning = true;
+            return running;
+        }
+
+        loop = RunLoopAsync();
+        return loop;
+    }
+
+    private async Task RunLoopAsync()
+    {
+        try
+        {
+            do
+            {
+                requestedWhileRunning = false;
+                var asks = asksAboutPendingInNextRun;
+                asksAboutPendingInNextRun = false;
+                await SyncOnceAsync(asks);
+            }
+            while (requestedWhileRunning && !startPostponed && IsEnabled && suspended == 0);
+        }
+        finally
+        {
+            loop = null;
+        }
+    }
+
+    /// <summary>1 回同期し、必要なら利用者に選んでもらう。</summary>
+    private async Task SyncOnceAsync(bool asksAboutPending)
+    {
+        Status = SyncStatus.Syncing;
+        try
+        {
+            if (BeforeSync is { } beforeSync)
+            {
+                await beforeSync();
+            }
+
+            var outcome = await sync.SyncAsync(new SyncRequest());
+            if (outcome.Kind == SyncOutcomeKind.StartModeRequired && IsEnabled)
+            {
+                var mode = await prompts.ChooseStartModeAsync(outcome.StartPrompt!);
+                if (mode is null)
+                {
+                    startPostponed = true;
+                    Status = SyncStatus.StartPostponed;
+                    return;
+                }
+
+                outcome = await sync.SyncAsync(new SyncRequest(StartMode: mode));
+            }
+
+            await ApplyOutcomeAsync(outcome);
+            if (asksAboutPending && IsEnabled && outcome is { Kind: SyncOutcomeKind.Synced, Pending: { } pending })
+            {
+                var decision = await prompts.ChoosePendingDecisionAsync(pending);
+                pendingPostponed = decision is null;
+                if (decision is not null)
+                {
+                    Status = SyncStatus.Syncing;
+                    await ApplyOutcomeAsync(await sync.SyncAsync(new SyncRequest(PendingDecision: decision.Value)));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // 同期できなくても、端末の中のデータでそのまま使える
+            LogFailed(log, ex);
+            Status = SyncStatus.Failed;
+        }
+    }
+
+    private async Task ApplyOutcomeAsync(SyncOutcome outcome)
+    {
+        if (outcome.SyncedAt is { } syncedAt)
+        {
+            LastSyncedAt = syncedAt;
+        }
+
+        UnreadableFileCount = outcome.UnreadableFileCount;
+
+        // 同期の途中でオフにしたときは、オフの表示のままにする（受け取ったものは反映する）
+        Status = !IsEnabled ? SyncStatus.Off : outcome.Kind switch
+        {
+            SyncOutcomeKind.Synced => SyncStatus.Synced,
+            SyncOutcomeKind.Off => SyncStatus.Off,
+            SyncOutcomeKind.OneDriveNotFound => SyncStatus.OneDriveNotFound,
+            SyncOutcomeKind.NeedsAppUpdate => SyncStatus.NeedsAppUpdate,
+            SyncOutcomeKind.NotKotoListFolder => SyncStatus.NotKotoListFolder,
+            SyncOutcomeKind.StartModeRequired => SyncStatus.StartPostponed,
+            _ => SyncStatus.Failed,
+        };
+
+        if (outcome.LocalDataChanged && AfterDataReceived is { } reload)
+        {
+            await reload();
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "同期の処理に失敗しました。")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
+}

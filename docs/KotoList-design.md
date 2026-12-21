@@ -278,10 +278,20 @@ public interface ISyncRepository
     Task PurgeAsync(IReadOnlyCollection<Guid> listIds, IReadOnlyCollection<Guid> taskIds, CancellationToken ct = default);
 }
 
-// v2 で実装
+// 同期（実装は KotoList.Sync の SyncService。1.1.0）。同時に 1 つだけ行い、結果を SyncOutcome で返す
 public interface ISyncService
 {
-    Task SyncAsync(CancellationToken ct = default);
+    Task<SyncSettings> GetSettingsAsync(CancellationToken ct = default);
+    Task EnableAsync(CancellationToken ct = default);               // オンにする（見たことがある ID などを消して、初めての同期として始める）
+    Task DisableAsync(CancellationToken ct = default);              // オフにする（端末の中のデータと同期フォルダーのファイルは残す）
+    Task UseLocalDataOnNextSyncAsync(CancellationToken ct = default); // バックアップの読み込みのあと（形式の文書 3.8）
+    Task<SyncOutcome> SyncAsync(SyncRequest request, CancellationToken ct = default); // 始め方と「消された可能性がある」ものの答えを渡す
+}
+
+// 端末の中のデータを変える処理を 1 つずつ行う（実装は TaskService）。同期で受け取った変更を、利用者の変更と重ならないように保存する
+public interface ILocalChangeGate
+{
+    Task<T> RunExclusiveAsync<T>(Func<Task<T>> action, CancellationToken ct = default);
 }
 ```
 

@@ -177,6 +177,108 @@ public sealed partial class MainViewModel(
         }
     }
 
+    /// <summary>
+    /// 詳細ペインで編集中のタイトルとメモを保存する（同期の前。編集中の内容を、受け取った変更で消さないため。同期の形式 3.10）。
+    /// 保存している途中なら、終わるまで待つ。
+    /// </summary>
+    public async Task SaveDetailChangesAsync()
+    {
+        if (Detail is not { } detail)
+        {
+            return;
+        }
+
+        if (detail.SaveChangesCommand.ExecutionTask is { IsCompleted: false } saving)
+        {
+            await saving;
+        }
+
+        // 入力の途中でも呼ばれるので、表示している文字を変えない保存の仕方にする
+        await detail.SaveTextForSyncAsync();
+    }
+
+    /// <summary>
+    /// 同期で受け取った変更を、リストの一覧、タスクの一覧、詳細ペインに反映する（同期の形式 3.10）。
+    /// 選んでいるリストが無くなったときは「今日の予定」にする。
+    /// </summary>
+    public async Task ReloadAfterSyncAsync()
+    {
+        var all = await lists.GetAllAsync();
+        if (all.FirstOrDefault(l => l.IsDefault) is { } defaultList)
+        {
+            // 既定のリストが 2 つになって 1 つにまとめたとき（同期の形式 3.4）は、残ったほうになる
+            defaultListId = defaultList.Id;
+        }
+
+        var byId = all.ToDictionary(l => l.Id);
+        foreach (var removed in Lists.Where(n => n.ListId is not { } id || !byId.ContainsKey(id)).ToList())
+        {
+            Lists.Remove(removed);
+        }
+
+        // 残ったリストは同じ項目のまま中身を新しくし、増えたリストは足して、並び順をそろえる
+        for (var i = 0; i < all.Count; i++)
+        {
+            var list = all[i];
+            var index = IndexOfList(list.Id);
+            if (index < 0)
+            {
+                Lists.Insert(i, NavItemViewModel.ForList(list));
+                continue;
+            }
+
+            var nav = Lists[index];
+            CopyList(list, nav.List!);
+            nav.Name = list.Name;
+            if (index != i)
+            {
+                Lists.Move(index, i);
+            }
+        }
+
+        if (SelectedNavItem?.ListId is { } selectedListId && !byId.ContainsKey(selectedListId))
+        {
+            SelectedNavItem = SmartLists[0];
+            return;
+        }
+
+        // 詳細ペインのタスクを受け取ったか（ステップを変えても、タスクの更新日時が変わる）
+        var detailUpdatedAt = Detail?.Item.Model.UpdatedAt;
+        await ReloadTasksAsync();
+        if (Detail is { } detail && detail.Item.Model.UpdatedAt != detailUpdatedAt)
+        {
+            detail.AcceptReceivedText();
+            await detail.ReloadStepsAfterSyncAsync();
+        }
+    }
+
+    private int IndexOfList(Guid listId)
+    {
+        for (var i = 0; i < Lists.Count; i++)
+        {
+            if (Lists[i].ListId == listId)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static void CopyList(TaskList from, TaskList to)
+    {
+        to.Name = from.Name;
+        to.Emoji = from.Emoji;
+        to.Color = from.Color;
+        to.SortKey = from.SortKey;
+        to.IsDefault = from.IsDefault;
+        to.Source = from.Source;
+        to.SourceId = from.SourceId;
+        to.CreatedAt = from.CreatedAt;
+        to.UpdatedAt = from.UpdatedAt;
+        to.UpdatedBy = from.UpdatedBy;
+    }
+
     partial void OnSelectedNavItemChanged(NavItemViewModel? value)
     {
         if (value is null)

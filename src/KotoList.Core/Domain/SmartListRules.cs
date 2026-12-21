@@ -44,8 +44,8 @@ public static class SmartListRules
     /// </summary>
     public static IOrderedQueryable<TaskItem> ApplyOrder(IQueryable<TaskItem> query, SmartListKind kind) => kind switch
     {
-        SmartListKind.Planned => query.OrderBy(t => t.DueDate).ThenBy(t => t.SortKey),
-        SmartListKind.Completed => query.OrderByDescending(t => t.CompletedAt).ThenBy(t => t.SortKey),
-        _ => query.OrderBy(t => t.SortKey),
+        SmartListKind.Planned => query.OrderBy(t => t.DueDate).ThenBy(t => t.SortKey).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id),
+        SmartListKind.Completed => query.OrderByDescending(t => t.CompletedAt).ThenBy(t => t.SortKey).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id),
+        _ => query.OrderBy(t => t.SortKey).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id),
     };
 }

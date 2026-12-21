@@ -633,4 +633,170 @@ public class MainViewModelTests
 
         await items.DidNotReceive().SoftDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
+
+    // ---- 同期で受け取った変更（同期の形式 3.10） ----
+
+    [Fact]
+    public async Task ReloadAfterSync_リストの増減と名前と並び順を反映し_選んでいるリストはそのまま()
+    {
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        var selected = viewModel.SelectedNavItem;
+        var received = new TaskList { Id = workList.Id, Name = "仕事（変えた）", SortKey = "A" };
+        var added = new TaskList { Name = "買い物", SortKey = "Z" };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([received, defaultList, added]);
+
+        await viewModel.ReloadAfterSyncAsync();
+
+        viewModel.Lists.Select(l => l.Name).ShouldBe(["仕事（変えた）", "タスク", "買い物"]);
+        viewModel.SelectedNavItem.ShouldBeSameAs(selected);
+        selected!.List!.SortKey.ShouldBe("A");
+    }
+
+    [Fact]
+    public async Task ReloadAfterSync_選んでいるリストが無くなったら今日の予定にする()
+    {
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([defaultList]);
+
+        await viewModel.ReloadAfterSyncAsync();
+
+        viewModel.Lists.ShouldHaveSingleItem().Name.ShouldBe("タスク");
+        viewModel.SelectedNavItem.ShouldBe(viewModel.SmartLists[0]);
+    }
+
+    [Fact]
+    public async Task ReloadAfterSync_既定のリストがまとめられたら_スマートリストで足すタスクは残ったほうに入る()
+    {
+        var kept = new TaskList { Name = "タスク", IsDefault = true, SortKey = "U" };
+        await viewModel.InitializeAsync("タスク");
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([kept, workList]);
+        await viewModel.ReloadAfterSyncAsync();
+
+        viewModel.NewTaskTitle = "牛乳";
+        await viewModel.AddTaskCommand.ExecuteAsync(null);
+
+        await items.Received(1).UpsertAsync(Arg.Is<TaskItem>(t => t.ListId == kept.Id), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReloadAfterSync_詳細ペインは編集していなければ受け取ったタイトルとメモにし_編集中なら残す()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "前のタイトル", Note = "前のメモ", SortKey = "V" };
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [task]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.SelectedTask = viewModel.ActiveTasks[0];
+        var detail = viewModel.Detail!;
+
+        task = new TaskItem { Id = task.Id, ListId = workList.Id, Title = "受け取ったタイトル", Note = "受け取ったメモ", SortKey = "V", UpdatedAt = Received(1) };
+        await viewModel.ReloadAfterSyncAsync();
+
+        viewModel.Detail.ShouldBeSameAs(detail);
+        detail.Title.ShouldBe("受け取ったタイトル");
+        detail.Note.ShouldBe("受け取ったメモ");
+        detail.HasUnsavedChanges.ShouldBeFalse();
+
+        detail.Note = "編集中";
+        task = new TaskItem { Id = task.Id, ListId = workList.Id, Title = "また受け取った", Note = "また受け取ったメモ", SortKey = "V", UpdatedAt = Received(2) };
+        await viewModel.ReloadAfterSyncAsync();
+
+        detail.Note.ShouldBe("編集中");
+        detail.Title.ShouldBe("受け取ったタイトル");
+    }
+
+    [Fact]
+    public async Task ReloadAfterSync_詳細ペインのタスクを受け取ったときだけ_ステップを項目を作り直さずに合わせ_編集中のタイトルは残す()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V" };
+        var editing = new TaskStep { TaskId = task.Id, Title = "編集前", SortKey = "a" };
+        var other = new TaskStep { TaskId = task.Id, Title = "そのまま", SortKey = "b" };
+        IReadOnlyList<TaskStep> stored = [editing, other];
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [task]);
+        steps.GetByTaskAsync(task.Id, Arg.Any<CancellationToken>()).Returns(_ => stored);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.SelectedTask = viewModel.ActiveTasks[0];
+        var detail = viewModel.Detail!;
+        await detail.LoadStepsCommand.ExecuteAsync(null);
+        var editingItem = detail.Steps[0];
+        var otherItem = detail.Steps[1];
+        editingItem.Title = "入力中";
+
+        // 詳細ペインのタスクは変わっていない（ほかのタスクを受け取った）ので、ステップは読み直さない
+        stored = [];
+        await viewModel.ReloadAfterSyncAsync();
+        detail.Steps.Count.ShouldBe(2);
+
+        // 詳細ペインのタスクを受け取った：消えたステップは除き、残ったステップは同じ項目のまま中身を変える
+        var added = new TaskStep { TaskId = task.Id, Title = "足された", SortKey = "c" };
+        stored =
+        [
+            new TaskStep { Id = editing.Id, TaskId = task.Id, Title = "受け取った", SortKey = "a" },
+            new TaskStep { Id = other.Id, TaskId = task.Id, Title = "受け取った 2", SortKey = "b", IsCompleted = true },
+            added,
+        ];
+        task = new TaskItem { Id = task.Id, ListId = workList.Id, Title = "A", SortKey = "V", UpdatedAt = Received(1) };
+        await viewModel.ReloadAfterSyncAsync();
+
+        detail.Steps.Select(s => s.Id).ShouldBe([editing.Id, other.Id, added.Id]);
+        detail.Steps[0].ShouldBeSameAs(editingItem);
+        editingItem.Title.ShouldBe("入力中");
+        detail.Steps[1].ShouldBeSameAs(otherItem);
+        otherItem.Title.ShouldBe("受け取った 2");
+        otherItem.IsCompleted.ShouldBeTrue();
+    }
+
+    private static DateTimeOffset Received(int day) => new(2026, 12, day, 0, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task SaveDetailChanges_詳細ペインで編集中のタイトルとメモを保存する()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V" };
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns([task]);
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(task);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.SelectedTask = viewModel.ActiveTasks[0];
+        viewModel.Detail!.Note = "メモ";
+
+        await viewModel.SaveDetailChangesAsync();
+
+        task.Note.ShouldBe("メモ");
+        viewModel.Detail.HasUnsavedChanges.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SaveDetailChanges_入力中のタイトルの表示は変えずに保存し_空のタイトルは保存しない()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V" };
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns([task]);
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(task);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.SelectedTask = viewModel.ActiveTasks[0];
+        var detail = viewModel.Detail!;
+
+        // 次の単語の前の空白まで打ったところ
+        detail.Title = "Buy milk ";
+        await viewModel.SaveDetailChangesAsync();
+
+        task.Title.ShouldBe("Buy milk");
+        detail.Title.ShouldBe("Buy milk ");
+        detail.HasUnsavedChanges.ShouldBeFalse();
+
+        // 全部消して打ち直しているところ
+        detail.Title = "";
+        await viewModel.SaveDetailChangesAsync();
+
+        task.Title.ShouldBe("Buy milk");
+        detail.Title.ShouldBe("");
+    }
 }

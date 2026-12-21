@@ -4,6 +4,7 @@ using KotoList.Core.Abstractions;
 using KotoList.Core.Models;
 using KotoList.Import.MsTodo;
 using KotoList.ViewModels;
+using KotoList.WinUI.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -141,6 +142,41 @@ public sealed partial class ShellPage : Page
         await ViewModel.InitializeAsync(Strings.GetString("DefaultListName"));
         RebuildNavItems();
         ImportSuggestionBar.IsOpen = IsMsTodoImportEnabled && Settings.ShowImportSuggestion;
+
+        // 同期（同期の形式 3.10、4 章）：同期の前に詳細ペインの編集中の内容を保存し、受け取ったら読み込み直す
+        if (Sync is { } sync)
+        {
+            sync.BeforeSync = ViewModel.SaveDetailChangesAsync;
+            sync.AfterDataReceived = ReloadAfterSyncAsync;
+            await sync.OnLaunchedAsync();
+        }
+    }
+
+    /// <summary>同期のきっかけ。機能フラグが off なら null。</summary>
+    private static SyncViewModel? Sync =>
+        FeatureFlags.IsSyncEnabled ? App.Services.GetRequiredService<SyncViewModel>() : null;
+
+    /// <summary>
+    /// 同期で受け取った変更を、リストと一覧と詳細ペインに反映する。設定画面を開いていたら、開いたままにする。
+    /// </summary>
+    private async Task ReloadAfterSyncAsync()
+    {
+        keepSettingsOpen = true;
+        try
+        {
+            await ViewModel.ReloadAfterSyncAsync();
+        }
+        finally
+        {
+            keepSettingsOpen = false;
+        }
+
+        RebuildNavItems();
+        UpdateHeader();
+        if (IsSettingsOpen)
+        {
+            SettingsPanel.ViewModel.LoadStartupChoices(ViewModel.SmartLists.Concat(ViewModel.Lists));
+        }
     }
 
     // ---- To Do からの取り込み（設計書 9 章） ----
@@ -153,14 +189,26 @@ public sealed partial class ShellPage : Page
     /// <summary>To Do からの取り込みのダイアログを出す。取り込んだら、リストと一覧を読み込み直す。</summary>
     public async Task ShowMsTodoImportAsync()
     {
+        // 取り込む前に同期を済ませ、重複の確かめを同期したデータで行う（同期の形式 3.7）
+        if (Sync is { } sync)
+        {
+            await sync.SyncInBackgroundAsync();
+        }
+
         var dialog = new MsTodoImportDialog { XamlRoot = XamlRoot, RequestedTheme = MainWindow.DialogTheme(XamlRoot) };
-        await dialog.ShowAsync();
+        await DialogQueue.ShowAsync(dialog);
 
         if (dialog.ViewModel.HasImported)
         {
             Settings.ShowImportSuggestion = false;
             ImportSuggestionBar.IsOpen = false;
             await ReloadAllAsync();
+
+            // 取り込みは TaskService を通らないので、変えたことを知らせる代わりにここで同期する
+            if (Sync is { } syncAfterImport)
+            {
+                await syncAfterImport.SyncInBackgroundAsync();
+            }
         }
     }
 
@@ -321,6 +369,9 @@ public sealed partial class ShellPage : Page
         {
             // リストが増減していることがあるので、開くたびに選択肢を入れ直す
             SettingsPanel.ViewModel.LoadStartupChoices(ViewModel.SmartLists.Concat(ViewModel.Lists));
+
+            // OneDrive を入れたあとなど、同期フォルダーの場所が変わっていることがあるので、開くたびに読み直す
+            SettingsPanel.RefreshSync();
         }
 
         SettingsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -896,7 +947,7 @@ public sealed partial class ShellPage : Page
             DefaultButton = ContentDialogButton.Primary,
         };
 
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await DialogQueue.ShowAsync(dialog) == ContentDialogResult.Primary)
         {
             await ViewModel.CreateListCommand.ExecuteAsync(nameBox.Text);
         }
@@ -929,7 +980,7 @@ public sealed partial class ShellPage : Page
         // 名前が空のあいだは保存できないようにする
         nameBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text);
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary
+        if (await DialogQueue.ShowAsync(dialog) != ContentDialogResult.Primary
             || !await ViewModel.RenameListAsync(nav, nameBox.Text))
         {
             return;
@@ -1002,7 +1053,7 @@ public sealed partial class ShellPage : Page
             DefaultButton = ContentDialogButton.Primary,
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await DialogQueue.ShowAsync(dialog) != ContentDialogResult.Primary)
         {
             return null;
         }
@@ -1039,7 +1090,7 @@ public sealed partial class ShellPage : Page
             CloseButtonText = Strings.GetString("Dialog_Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        return await DialogQueue.ShowAsync(dialog) == ContentDialogResult.Primary;
     }
 
     // ---- 日付と文字列 ----

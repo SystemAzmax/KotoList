@@ -97,6 +97,93 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         Refresh(item.Model);
     }
 
+    /// <summary>
+    /// 同期でほかの端末の変更を受け取ったあとに呼ぶ。タイトルとメモを編集・保存していなければ、
+    /// 受け取ったタイトルとメモにする（編集中なら、編集中の内容を残す。同期の形式 3.10）。
+    /// </summary>
+    internal void AcceptReceivedText()
+    {
+        if (HasUnsavedChanges || SaveTitleCommand.IsRunning || SaveNoteCommand.IsRunning || SaveChangesCommand.IsRunning)
+        {
+            return;
+        }
+
+        Title = savedTitle = Item.Model.Title;
+        Note = savedNote = Item.Model.Note ?? "";
+    }
+
+    /// <summary>
+    /// 同期の前に、編集中のタイトルとメモを保存する。入力の途中でも呼ばれるので、表示している文字は変えない
+    /// （前後の空白を取った値や元のタイトルを入れると、入力中の文字やカーソルが動くため）。空のタイトルは保存しない。
+    /// </summary>
+    internal async Task SaveTextForSyncAsync()
+    {
+        var title = Title.Trim();
+        if (title.Length > 0 && title != savedTitle)
+        {
+            savedTitle = title;
+            await ApplyAsync(id => taskService.RenameTaskAsync(id, title));
+        }
+
+        var note = Note;
+        if (note != savedNote)
+        {
+            savedNote = note;
+            await ApplyAsync(id => taskService.SetNoteAsync(id, note));
+        }
+    }
+
+    /// <summary>
+    /// 同期で受け取ったステップを反映する。項目は作り直さずに ID で合わせ、編集中のステップのタイトルは残す
+    /// （作り直すと、入力中の欄が消えてフォーカスが外れるため。同期の形式 3.10）。
+    /// </summary>
+    internal async Task ReloadStepsAfterSyncAsync()
+    {
+        var loaded = await steps.GetByTaskAsync(TaskId);
+        var loadedIds = loaded.Select(s => s.Id).ToHashSet();
+        foreach (var removed in Steps.Where(s => !loadedIds.Contains(s.Id)).ToList())
+        {
+            Steps.Remove(removed);
+        }
+
+        for (var i = 0; i < loaded.Count; i++)
+        {
+            var step = loaded[i];
+            var index = IndexOfStep(step.Id);
+            if (index < 0)
+            {
+                Steps.Insert(i, new TaskStepViewModel(step));
+                continue;
+            }
+
+            var shown = Steps[index];
+            if (shown.Title == shown.SavedTitle)
+            {
+                shown.Title = step.Title;
+            }
+
+            shown.SavedTitle = step.Title;
+            shown.IsCompleted = step.IsCompleted;
+            if (index != i)
+            {
+                Steps.Move(index, i);
+            }
+        }
+    }
+
+    private int IndexOfStep(Guid stepId)
+    {
+        for (var i = 0; i < Steps.Count; i++)
+        {
+            if (Steps[i].Id == stepId)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     [RelayCommand]
     private async Task LoadStepsAsync()
     {

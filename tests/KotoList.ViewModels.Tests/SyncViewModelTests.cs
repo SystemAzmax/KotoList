@@ -1,0 +1,424 @@
+using KotoList.Core.Abstractions;
+using KotoList.Core.Models;
+using KotoList.Core.Services;
+using NSubstitute;
+
+namespace KotoList.ViewModels.Tests;
+
+/// <summary>同期のきっかけと状態（<see cref="SyncViewModel"/>。同期の形式 4 章）。</summary>
+public class SyncViewModelTests
+{
+    private static readonly DateTimeOffset SyncedAt = new(2026, 12, 10, 3, 0, 0, TimeSpan.Zero);
+
+    private readonly ISyncService sync = Substitute.For<ISyncService>();
+    private readonly ISyncPrompts prompts = Substitute.For<ISyncPrompts>();
+    private readonly ITaskItemRepository items = Substitute.For<ITaskItemRepository>();
+    private readonly ManualTimeProvider time = new();
+    private readonly TaskService taskService;
+    private readonly SyncViewModel viewModel;
+    private readonly List<SyncRequest> requests = [];
+
+    public SyncViewModelTests()
+    {
+        items.GetByListAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
+        taskService = new TaskService(
+            Substitute.For<ITaskListRepository>(),
+            items,
+            Substitute.For<ITaskStepRepository>(),
+            Substitute.For<IReminderScheduler>(),
+            Substitute.For<IClock>());
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(true, @"C:\OneDrive\Apps\KotoList\sync", null));
+        sync.When(s => s.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>()))
+            .Do(call => requests.Add(call.Arg<SyncRequest>()));
+        sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncOutcome(SyncOutcomeKind.Synced) { SyncedAt = SyncedAt });
+        viewModel = new SyncViewModel(sync, taskService, prompts, time);
+    }
+
+    // ---- きっかけ ----
+
+    [Fact]
+    public async Task 起動したら_設定を読んで同期する()
+    {
+        await viewModel.OnLaunchedAsync();
+
+        viewModel.IsEnabled.ShouldBeTrue();
+        viewModel.FolderPath.ShouldBe(@"C:\OneDrive\Apps\KotoList\sync");
+        viewModel.Status.ShouldBe(SyncStatus.Synced);
+        viewModel.LastSyncedAt.ShouldBe(SyncedAt);
+        requests.ShouldBe([new SyncRequest()]);
+    }
+
+    [Fact]
+    public async Task 同期をオンにしていなければ_起動しても変えても同期しない()
+    {
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+
+        await viewModel.OnLaunchedAsync();
+        await AddTaskAsync();
+        time.Advance(SyncViewModel.DebounceDelay);
+
+        viewModel.Status.ShouldBe(SyncStatus.Off);
+        requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task 起動する前は_前面に来ても同期しない()
+    {
+        viewModel.OnActivated();
+        await Task.Yield();
+
+        requests.ShouldBeEmpty();
+        viewModel.OnDeactivated();
+    }
+
+    [Fact]
+    public async Task 変えてから2秒後に同期し_続けて変えたらまとめる()
+    {
+        await viewModel.OnLaunchedAsync();
+        requests.Clear();
+
+        await AddTaskAsync();
+        time.Advance(TimeSpan.FromSeconds(1.5));
+        await AddTaskAsync();
+        time.Advance(TimeSpan.FromSeconds(1.5));
+        requests.ShouldBeEmpty();
+
+        time.Advance(TimeSpan.FromSeconds(0.5));
+        await WaitUntilAsync(() => requests.Count == 1);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        requests.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task 前面に戻ったら同期し_前面にいる間は1分ごとに同期し_前面でなくなったらやめる()
+    {
+        await viewModel.OnLaunchedAsync();
+        requests.Clear();
+
+        viewModel.OnActivated();
+        await WaitUntilAsync(() => requests.Count == 1);
+
+        time.Advance(SyncViewModel.Interval);
+        await WaitUntilAsync(() => requests.Count == 2);
+
+        viewModel.OnDeactivated();
+        time.Advance(SyncViewModel.Interval * 3);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        requests.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task 同期の途中に求められたら_終わってからもう一度同期する()
+    {
+        await viewModel.OnLaunchedAsync();
+        requests.Clear();
+        var first = new TaskCompletionSource<SyncOutcome>();
+        sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>())
+            .Returns(first.Task, Task.FromResult(new SyncOutcome(SyncOutcomeKind.Synced)));
+
+        var running = viewModel.SyncNowCommand.ExecuteAsync(null);
+        viewModel.IsSyncing.ShouldBeTrue();
+        viewModel.OnActivated();
+        viewModel.OnDeactivated();
+        requests.Count.ShouldBe(1);
+
+        first.SetResult(new SyncOutcome(SyncOutcomeKind.Synced));
+        await running;
+
+        requests.Count.ShouldBe(2);
+        viewModel.IsSyncing.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task 同期の前に編集中の内容を保存し_受け取ったら読み込み直す()
+    {
+        var order = new List<string>();
+        viewModel.BeforeSync = () =>
+        {
+            order.Add("保存");
+            return Task.CompletedTask;
+        };
+        viewModel.AfterDataReceived = () =>
+        {
+            order.Add("読み込み直し");
+            return Task.CompletedTask;
+        };
+        sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                order.Add("同期");
+                return new SyncOutcome(SyncOutcomeKind.Synced) { LocalDataChanged = true };
+            });
+
+        await viewModel.OnLaunchedAsync();
+
+        order.ShouldBe(["保存", "同期", "読み込み直し"]);
+    }
+
+    [Fact]
+    public async Task 受け取ったものが無ければ_読み込み直さない()
+    {
+        var reloaded = false;
+        viewModel.AfterDataReceived = () =>
+        {
+            reloaded = true;
+            return Task.CompletedTask;
+        };
+
+        await viewModel.OnLaunchedAsync();
+
+        reloaded.ShouldBeFalse();
+    }
+
+    // ---- 始め方（3.8） ----
+
+    [Fact]
+    public async Task 始め方を聞き_選んだ合わせ方でもう一度同期する()
+    {
+        var prompt = new SyncStartPrompt(2, 3, 4, 5);
+        SetOutcomes(new SyncOutcome(SyncOutcomeKind.StartModeRequired) { StartPrompt = prompt }, Synced());
+        prompts.ChooseStartModeAsync(prompt).Returns(SyncStartMode.UseRemote);
+
+        await viewModel.OnLaunchedAsync();
+
+        requests.ShouldBe([new SyncRequest(), new SyncRequest(StartMode: SyncStartMode.UseRemote)]);
+        viewModel.Status.ShouldBe(SyncStatus.Synced);
+    }
+
+    [Fact]
+    public async Task 始め方をあとでにしたら_自動では同期せず_今すぐ同期でまた聞く()
+    {
+        var required = new SyncOutcome(SyncOutcomeKind.StartModeRequired) { StartPrompt = new SyncStartPrompt(1, 1, 1, 1) };
+        SetOutcomes(required, required);
+        prompts.ChooseStartModeAsync(Arg.Any<SyncStartPrompt>()).Returns((SyncStartMode?)null);
+
+        await viewModel.OnLaunchedAsync();
+        viewModel.Status.ShouldBe(SyncStatus.StartPostponed);
+        await AddTaskAsync();
+        time.Advance(SyncViewModel.DebounceDelay);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        requests.Count.ShouldBe(1);
+
+        await viewModel.SyncNowCommand.ExecuteAsync(null);
+
+        requests.Count.ShouldBe(2);
+        await prompts.Received(2).ChooseStartModeAsync(Arg.Any<SyncStartPrompt>());
+    }
+
+    // ---- 消された可能性があるもの（3.9） ----
+
+    [Fact]
+    public async Task 消された可能性があるものを聞き_選んだことで同期する()
+    {
+        var pending = new SyncPendingSummary(1, 2, [new SyncPendingGroup("買い物", true, 2)]);
+        SetOutcomes(Synced() with { Pending = pending }, Synced());
+        prompts.ChoosePendingDecisionAsync(pending).Returns(SyncPendingDecision.RestoreAll);
+
+        await viewModel.OnLaunchedAsync();
+
+        requests.ShouldBe([new SyncRequest(), new SyncRequest(PendingDecision: SyncPendingDecision.RestoreAll)]);
+    }
+
+    [Fact]
+    public async Task 消された可能性があるものは_変えたあとの同期では聞かない()
+    {
+        await viewModel.OnLaunchedAsync();
+        SetOutcomes(Synced() with { Pending = new SyncPendingSummary(0, 1, []) });
+
+        await AddTaskAsync();
+        time.Advance(SyncViewModel.DebounceDelay);
+        await WaitUntilAsync(() => requests.Count == 2);
+
+        await prompts.DidNotReceive().ChoosePendingDecisionAsync(Arg.Any<SyncPendingSummary>());
+    }
+
+    [Fact]
+    public async Task 消された可能性があるものをあとでにしたら_何もしない()
+    {
+        SetOutcomes(Synced() with { Pending = new SyncPendingSummary(0, 1, []) });
+        prompts.ChoosePendingDecisionAsync(Arg.Any<SyncPendingSummary>()).Returns((SyncPendingDecision?)null);
+
+        await viewModel.OnLaunchedAsync();
+
+        requests.ShouldBe([new SyncRequest()]);
+    }
+
+    [Fact]
+    public async Task 消された可能性があるものをあとでにしたら_前面に戻ったときは聞かず_今すぐ同期では聞く()
+    {
+        SetOutcomes(Synced() with { Pending = new SyncPendingSummary(1, 0, []) });
+        await viewModel.OnLaunchedAsync();
+        await prompts.Received(1).ChoosePendingDecisionAsync(Arg.Any<SyncPendingSummary>());
+
+        viewModel.OnActivated();
+        await WaitUntilAsync(() => !viewModel.IsSyncing);
+        viewModel.OnDeactivated();
+        await prompts.Received(1).ChoosePendingDecisionAsync(Arg.Any<SyncPendingSummary>());
+
+        await viewModel.SyncNowCommand.ExecuteAsync(null);
+        await prompts.Received(2).ChoosePendingDecisionAsync(Arg.Any<SyncPendingSummary>());
+    }
+
+    // ---- オン・オフと状態 ----
+
+    [Fact]
+    public async Task オンにすると同期を始め_オフにするとやめる()
+    {
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        await viewModel.OnLaunchedAsync();
+
+        viewModel.IsEnabled = true;
+        await WaitUntilAsync(() => requests.Count == 1);
+        await sync.Received(1).EnableAsync(Arg.Any<CancellationToken>());
+
+        viewModel.IsEnabled = false;
+        await WaitUntilAsync(() => viewModel.Status == SyncStatus.Off);
+        await sync.Received(1).DisableAsync(Arg.Any<CancellationToken>());
+        viewModel.SyncNowCommand.CanExecute(null).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(SyncOutcomeKind.OneDriveNotFound, SyncStatus.OneDriveNotFound)]
+    [InlineData(SyncOutcomeKind.NeedsAppUpdate, SyncStatus.NeedsAppUpdate)]
+    [InlineData(SyncOutcomeKind.NotKotoListFolder, SyncStatus.NotKotoListFolder)]
+    [InlineData(SyncOutcomeKind.Failed, SyncStatus.Failed)]
+    public async Task 同期できなかった理由を状態に出す(SyncOutcomeKind kind, SyncStatus status)
+    {
+        SetOutcomes(new SyncOutcome(kind));
+
+        await viewModel.OnLaunchedAsync();
+
+        viewModel.Status.ShouldBe(status);
+        viewModel.LastSyncedAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task 読めなかったファイルの数を出す()
+    {
+        SetOutcomes(Synced() with { UnreadableFileCount = 3 });
+
+        await viewModel.OnLaunchedAsync();
+
+        viewModel.UnreadableFileCount.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task バックアップを読み込んでいる間は同期せず_読み込んだらこの端末のデータを使うようにして同期する()
+    {
+        await viewModel.OnLaunchedAsync();
+        requests.Clear();
+
+        await viewModel.BeginBackupRestoreAsync();
+        await AddTaskAsync();
+        time.Advance(SyncViewModel.DebounceDelay);
+        viewModel.OnActivated();
+        await viewModel.SyncInBackgroundAsync();
+        requests.ShouldBeEmpty();
+
+        await viewModel.EndBackupRestoreAsync(restored: true);
+
+        await sync.Received(1).UseLocalDataOnNextSyncAsync(Arg.Any<CancellationToken>());
+        requests.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task バックアップを読み込む前に_走っている同期が終わるのを待つ()
+    {
+        await viewModel.OnLaunchedAsync();
+        var first = new TaskCompletionSource<SyncOutcome>();
+        sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>()).Returns(first.Task);
+        var running = viewModel.SyncNowCommand.ExecuteAsync(null);
+
+        var begin = viewModel.BeginBackupRestoreAsync();
+        begin.IsCompleted.ShouldBeFalse();
+
+        first.SetResult(Synced());
+        await begin;
+        await running;
+    }
+
+    [Fact]
+    public async Task バックアップを読み込めなかったら_この端末のデータを使う旗は立てず_同期を元に戻す()
+    {
+        await viewModel.OnLaunchedAsync();
+        requests.Clear();
+
+        await viewModel.BeginBackupRestoreAsync();
+        await viewModel.EndBackupRestoreAsync(restored: false);
+
+        await sync.DidNotReceive().UseLocalDataOnNextSyncAsync(Arg.Any<CancellationToken>());
+        requests.ShouldBeEmpty();
+        await viewModel.SyncInBackgroundAsync();
+        requests.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task すぐ同期するとき_同期の途中なら_続けて行う同期が終わるまで待つ()
+    {
+        await viewModel.OnLaunchedAsync();
+        requests.Clear();
+        var first = new TaskCompletionSource<SyncOutcome>();
+        sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>())
+            .Returns(first.Task, Task.FromResult(Synced()));
+        var running = viewModel.SyncNowCommand.ExecuteAsync(null);
+
+        var waiting = viewModel.SyncInBackgroundAsync();
+        waiting.IsCompleted.ShouldBeFalse();
+
+        first.SetResult(Synced());
+        await waiting;
+        requests.Count.ShouldBe(2);
+        await running;
+    }
+
+    [Fact]
+    public async Task 同期の途中でオフにしたら_終わってもオフの表示のままで_消された可能性があるものも聞かない()
+    {
+        await viewModel.OnLaunchedAsync();
+        var first = new TaskCompletionSource<SyncOutcome>();
+        sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>()).Returns(first.Task);
+        var running = viewModel.SyncNowCommand.ExecuteAsync(null);
+
+        viewModel.IsEnabled = false;
+        await WaitUntilAsync(() => viewModel.Status == SyncStatus.Off);
+        first.SetResult(Synced() with { Pending = new SyncPendingSummary(1, 0, []) });
+        await running;
+
+        viewModel.Status.ShouldBe(SyncStatus.Off);
+        await prompts.DidNotReceive().ChoosePendingDecisionAsync(Arg.Any<SyncPendingSummary>());
+    }
+
+    [Fact]
+    public async Task 起動したときに同期の設定を読めなくても_例外にせず失敗と出す()
+    {
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns<SyncSettings>(_ => throw new IOException("ロック"));
+
+        await viewModel.OnLaunchedAsync();
+
+        viewModel.Status.ShouldBe(SyncStatus.Failed);
+        requests.ShouldBeEmpty();
+    }
+
+    // ---- 内部 ----
+
+    private static SyncOutcome Synced() => new(SyncOutcomeKind.Synced) { SyncedAt = SyncedAt };
+
+    /// <summary>同期の結果を、呼ばれた順に返すようにする（最後のものは繰り返す）。</summary>
+    private void SetOutcomes(SyncOutcome first, params SyncOutcome[] rest) =>
+        sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(first), [.. rest.Select(Task.FromResult)]);
+
+    /// <summary>タスクを足す（TaskService の DataChanged が呼ばれる）。</summary>
+    private Task AddTaskAsync() => taskService.AddTaskAsync(Guid.NewGuid(), "牛乳", ct: TestContext.Current.CancellationToken);
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        condition().ShouldBeTrue();
+    }
+}

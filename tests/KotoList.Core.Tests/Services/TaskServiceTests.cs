@@ -46,6 +46,68 @@ public class TaskServiceTests
         await lists.DidNotReceive().UpsertAsync(Arg.Any<TaskList>(), Arg.Any<CancellationToken>());
     }
 
+    // ---- 同期の「変えたとき」（同期の形式 4 章） ----
+
+    [Fact]
+    public async Task 変える操作が終わると_DataChangedを呼ぶ()
+    {
+        var item = new TaskItem { Title = "牛乳" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        var count = 0;
+        service.DataChanged += (_, _) => count++;
+
+        await service.SetImportantAsync(item.Id, true, TestContext.Current.CancellationToken);
+        await service.AddTaskAsync(Guid.NewGuid(), "卵", ct: TestContext.Current.CancellationToken);
+
+        count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task 変えない操作と同期の保存では_DataChangedを呼ばない()
+    {
+        var existing = new TaskList { Name = "Tasks", IsDefault = true, SortKey = "V" };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([existing]);
+        items.GetSmartListAsync(Arg.Any<SmartListKind>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
+        var count = 0;
+        service.DataChanged += (_, _) => count++;
+
+        await service.EnsureDefaultListAsync("タスク", TestContext.Current.CancellationToken);
+        await service.RescheduleRemindersAsync(TestContext.Current.CancellationToken);
+        await ((ILocalChangeGate)service).RunExclusiveAsync(() => Task.FromResult(0), TestContext.Current.CancellationToken);
+
+        count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task 既定のリストを作ったときは_DataChangedを呼ぶ()
+    {
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([]);
+        var count = 0;
+        service.DataChanged += (_, _) => count++;
+
+        await service.EnsureDefaultListAsync("タスク", TestContext.Current.CancellationToken);
+
+        count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task 同期の保存は_ほかの変更が終わるまで待つ()
+    {
+        var item = new TaskItem { Title = "牛乳" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        var release = new TaskCompletionSource();
+        items.UpsertAsync(item, Arg.Any<CancellationToken>()).Returns(_ => release.Task);
+
+        var saving = service.SetImportantAsync(item.Id, true, TestContext.Current.CancellationToken);
+        var syncing = ((ILocalChangeGate)service).RunExclusiveAsync(() => Task.FromResult(1), TestContext.Current.CancellationToken);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        syncing.IsCompleted.ShouldBeFalse();
+
+        release.SetResult();
+        await saving;
+        (await syncing).ShouldBe(1);
+    }
+
     [Fact]
     public async Task DeleteList_既定のリストは削除できない()
     {
