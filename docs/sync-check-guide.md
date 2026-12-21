@@ -57,9 +57,18 @@ PC-B に要るのは Windows 10 1809 以降だけ（.NET はパッケージに�
 
 3. できた `artifacts\sync-check-pc-b\KotoList.WinUI_<バージョン>_x64_Debug_Test\` フォルダーを、フォルダーごと PC-B にコピーする（USB メモリ、または OneDrive の `Apps\KotoList` 以外の場所）。
    `Dependencies` の中は、PC-B の CPU のフォルダー（`x64` など）だけあればよい
-4. PC-B で、コピーしたフォルダーの `Install.ps1` を右クリック →「PowerShell で実行」
-   - 証明書を入れるかを聞かれたら `Y` で進める（管理者の確認が出る）。Windows App Runtime も一緒に入る
-   - 「ことリスト (開発版)」がスタートメニューに出れば入っている
+4. PC-B で PowerShell を**管理者として**開き、コピーしたフォルダーに移ってから、次をそのまま実行する（フォルダーの直下に `.cer` と `.msix` は 1 つずつしか無いので、名前を書き換えなくてよい）
+
+   ```powershell
+   Import-Certificate -FilePath (Get-Item .\*.cer).FullName -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+   Add-AppxPackage -Path (Get-Item .\*.msix).FullName -DependencyPath .\Dependencies\x64\Microsoft.WindowsAppRuntime.2.msix
+   ```
+
+   - 1 行目で署名の証明書を信頼し、2 行目でアプリと Windows App Runtime を入れる。「ことリスト (開発版)」がスタートメニューに出れば入っている
+   - フォルダーにある `Install.ps1` は使わない。Windows 10 / 11 では要らない「開発者ライセンス」を取ろうとして、
+     `開発者ライセンスを取得できませんでした` で止まる（スクリプトの実行が無効の PC では、その前に実行もできない）
+   - もっと新しい Windows App Runtime が入っていて 2 行目が失敗したら、`-DependencyPath …` を外して実行し直す
+   - サイドロードが許可されていないというエラー（`0x80073CFF` など）が出たら、設定の「開発者モード」をオンにしてから実行し直す
 5. 直したものを PC-B に入れ直すときは、2〜4 をもう一度行う。バージョンが同じままだと入れ直せないので、そのときは先に PC-B で
    `Get-AppxPackage F0C48714.KotoList.Dev | Remove-AppxPackage` で消す（PC-B の開発版のデータも消える。同期をオンにすれば同期フォルダーから受け取れる）
 
