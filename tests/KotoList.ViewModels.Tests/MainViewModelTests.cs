@@ -298,7 +298,11 @@ public class MainViewModelTests
         var listLoading = new TaskCompletionSource<IReadOnlyList<TaskItem>>();
         items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(listLoading.Task);
         viewModel.SelectedNavItem = viewModel.Lists[1];
-        var staleLoad = viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        // 一覧を切り替えたときに自動で始まった読み込み（止めてある）を取っておく
+        var staleLoad = viewModel.ReloadTasksCommand.ExecutionTask;
+        staleLoad.ShouldNotBeNull();
+        staleLoad.IsCompleted.ShouldBeFalse();
         viewModel.ActiveTasks.Select(t => t.Id).ShouldBe([task.Id]);
 
         viewModel.SelectedNavItem = viewModel.SmartLists[1];
