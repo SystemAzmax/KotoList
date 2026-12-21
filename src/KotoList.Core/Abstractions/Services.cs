@@ -72,15 +72,16 @@ public interface ISoundEffects
 }
 
 /// <summary>
-/// 有料機能（同期の買い切りのアドオン）を使えるかの判定と購入（設計書 10.2）。
-/// 実装は WinUI 側（ストア版は Microsoft Store のアドオンのライセンス、開発版は偽物）。
+/// 同期を使えるかの判定と購入（設計書 10.2）。
+/// Windows 版は同期が無料なので、常に「購入済み」と答える <c>FreeEntitlementService</c> を使う。
+/// 将来の iOS 版で、App Store の実装を足して使う。
 /// </summary>
 public interface IEntitlementService
 {
-    /// <summary>同期のアドオンのライセンスを確かめる。オフラインでも、Windows が持っているライセンスの情報で答える。</summary>
+    /// <summary>同期のライセンスを確かめる。オフラインでも、OS が持っているライセンスの情報で答える。</summary>
     Task<SyncLicenseState> GetSyncLicenseAsync();
 
-    /// <summary>同期のアドオンを購入する（ストアの購入の画面を出す）。</summary>
+    /// <summary>同期を購入する（ストアの購入の画面を出す）。</summary>
     Task<SyncPurchaseResult> PurchaseSyncAsync();
 }
 

@@ -6,7 +6,8 @@ using Windows.Services.Store;
 namespace KotoList.WinUI.Services;
 
 /// <summary>
-/// Microsoft Store の買い切りのアドオン「同期」で判定し、購入する（設計書 10.2）。
+/// Microsoft Store の買い切りのアドオン「同期」で判定し、購入する。
+/// 使っていない：2026-12-22 に Windows 版は同期も含めて無料にしたので、アドオンで売る案の実装を参考に残している（設計書 10.2、docs/StoreAddOns.md）。
 /// 独自のキャッシュは持たず、ストアのライセンスの情報をそのまま使う（オフラインでも Windows が持っている情報で答える）。
 /// </summary>
 /// <param name="windowHandleProvider">購入の画面を出すウィンドウのハンドル。</param>

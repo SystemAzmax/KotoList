@@ -405,6 +405,33 @@ public class SyncViewModelTests
     // ---- 購入（設計書 10.2） ----
 
     [Fact]
+    public async Task Windows版は無料なので_オンにするときに購入の案内を出さずに同期を始める()
+    {
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        var free = new SyncViewModel(sync, new FreeEntitlementService(), taskService, prompts, time);
+        await free.OnLaunchedAsync();
+
+        free.IsEnabled = true;
+        await WaitUntilAsync(() => requests.Count == 1);
+
+        await prompts.DidNotReceive().ConfirmPurchaseAsync();
+        await sync.Received(1).EnableAsync(Arg.Any<CancellationToken>());
+        free.IsEnabled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Windows版は無料なので_起動したときに同期を止めない()
+    {
+        var free = new SyncViewModel(sync, new FreeEntitlementService(), taskService, prompts, time);
+
+        await free.OnLaunchedAsync();
+
+        await sync.DidNotReceive().DisableAsync(Arg.Any<CancellationToken>());
+        free.IsEnabled.ShouldBeTrue();
+        free.Status.ShouldBe(SyncStatus.Synced);
+    }
+
+    [Fact]
     public async Task 購入していなければ_オンにするときに購入するか聞き_やめたらオフに戻す()
     {
         sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));

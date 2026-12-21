@@ -21,7 +21,7 @@
 ### 1.1 コンセプト
 - To Do から移ってきても迷わない、シンプルで軽いタスク管理
 - 目玉機能は **To Do からのワンクリック取り込み**
-- ローカル利用は無料、端末間の同期は有料（v2。1.1.0 で出す買い切りのアドオン）
+- Windows 版は、端末間の同期（v2。1.1.0）も含めてすべて無料。将来の iOS 版を、試用期間のある有料のアプリにする（2026-12-22 に決定。10.2）
 
 ### 1.2 アプリ名に関する注意
 - 「To Do」「Microsoft」はアプリ名・アイコンに使わない（商標）。ストアの説明文で「Microsoft To Do からの取り込みに対応」と書くことは可
@@ -34,8 +34,8 @@
 | フェーズ | 内容 | 課金 |
 |---|---|---|
 | **v1** | Windows 版。ローカル保存のみ。To Do 取り込み | 無料 |
-| **v2（1.1.0）** | 設定画面の改善（2.3）と、OneDrive のフォルダーを使った端末間同期（Windows 同士） | 同期は有料（買い切りのアドオン） |
-| **将来** | Android / iOS / Mac 展開（UI は Uno Platform。2.2 を参照）。同期先に iCloud Drive を足す | 同期は有料（OS ごとのストアで売る） |
+| **v2（1.1.0）** | 設定画面の改善（2.3）と、OneDrive のフォルダーを使った端末間同期（Windows 同士） | 無料（同期も無料） |
+| **将来** | Android / iOS / Mac 展開（UI は Uno Platform。2.2 を参照）。同期先に iCloud Drive を足す | Windows 版は無料のまま。iOS 版は試用期間のある有料のアプリ（10.3） |
 
 **v1 の目標公開時期：2027年春**（To Do の提供終了より十分前）
 
@@ -265,8 +265,9 @@ public interface ITaskImporter                // 実装は Import.MsTodo
     Task<ImportResult> ImportAsync(ImportOptions options, IProgress<ImportProgress>? progress, CancellationToken ct = default);
 }
 
-// 同期のアドオン（買い切り）の判定と購入（10.2）。実装は WinUI 側：ストア版は StoreEntitlementService（StoreContext）、
-// 開発版（Debug）は DebugEntitlementService（ストアにつながず、購入したことをローカル フォルダーのファイルで覚える）
+// 同期を使えるかの判定と購入（10.2）。Windows 版は同期が無料なので、常に「購入済み」と答える FreeEntitlementService（Core）を使う。
+// 判定と購入の流れ（SyncViewModel）は、将来の iOS 版で App Store の実装を足して使う。WinUI の StoreEntitlementService は、
+// アドオンで売る案の実装を参考に残したもので、使っていない
 public interface IEntitlementService
 {
     Task<SyncLicenseState> GetSyncLicenseAsync();   // Licensed / NotLicensed / Unknown（確かめられない）
@@ -366,7 +367,7 @@ public interface ILocalChangeGate
 - 起動時に表示するリスト（削除されていたら「今日の予定」）
 - 完了時の効果音 ON/OFF（既定は ON）
 - 表示言語（Windows の設定に合わせる／日本語／English）：v2 で最優先で足す（2.3.2）
-- 同期（1.1.0）：オン・オフ、最後に同期した日時、「今すぐ同期」、購入（10 章）
+- 同期（1.1.0）：オン・オフ、最後に同期した日時、「今すぐ同期」（10 章）
 - データのエクスポート・インポート
 - アプリの情報（StoreReleaseKit の決まりの「このアプリについて」「ライセンス情報」「使い方」の 3 つのボタン）と、プライバシーポリシーへのリンク（本文は `docs/PrivacyPolicy.md` に日本語と英語を書く。英語の画面からは英語の節にリンクする）
 
@@ -474,23 +475,19 @@ public interface ILocalChangeGate
 - 削除は、ファイルを消さずに削除の記録として伝え、90 日で消す
 - 処理は `KotoList.Sync`（Windows に依存しない `net10.0`）に置き、ファイルの読み書きは `ISyncFileSystem` の裏に隠す
 
-### 10.2 課金（2026-12-21 に決定）
-- 「ローカル利用は無料、同期は有料」は変えない
-- 同期は、Microsoft Store の**買い切りのアドオン**（持続型、無期限）として売る
-  - サーバーを置かず、続けて費用がかからないので、サブスクにしない
-  - 各国の税、返金、カードの処理をストアに任せられる
-- 購入は Windows のストアのアカウントに結びつく。アプリは `Windows.Services.Store` の `StoreContext` でアドオンのライセンスを確かめる（`IEntitlementService` の実装を WinUI 側に置く）
-- オフラインのときは Windows が持っているライセンスの情報で判断する。返金などでライセンスが無くなったら同期を止め、端末の中のデータと同期フォルダーのファイルは残す
-- 確かめるとき（`SyncViewModel`）
-  - 同期をオンにするとき：購入していなければ、説明のダイアログ（買い切りであること、同じ Microsoft アカウントのほかの PC でも使えること）を出し、「購入」でストアの購入の画面を出す。やめたとき・買えなかったときはオフに戻す。確かめられなかったときも購入の画面に進む（買ってあれば、ストアが「購入済み」と答える）
-  - 起動したとき：同期がオンで、ライセンスが無ければ（`NotLicensed`）同期をオフにし、設定画面に理由を出す。確かめられないとき（`Unknown`）は止めない
-- アドオンの登録内容は [StoreAddOns.md](StoreAddOns.md)
-- 当初の案（サブスクリプション型アドオン、購入をサーバーでアカウントに結びつけ、iOS でも同じプランを売る）は、サーバーをやめたので見送った
+### 10.2 課金（2026-12-22 に決定）
+- **Windows 版は、同期も含めてすべて無料**にする。お金をいただくのは、将来の iOS 版だけにする（10.3）
+  - 理由：同期まで無料の Microsoft To Do と比べられても、選んでもらいやすくする。利用者と評価を増やすことを先にする。Windows 版に購入の案内、試用期間、返金の扱いが要らなくなり、作りが単純になる
+  - Windows 版で無料にした同期を、あとから有料に戻すことはしない（使えていた機能を有料にすると、強い反発を受けるため）
+- 判定と購入の仕組みは残す。`SyncViewModel` は、同期をオンにするときと起動したときに `IEntitlementService` で確かめる（購入していなければ購入の案内、ライセンスが無くなったら同期を止める）。Windows 版は常に「購入済み」と答える `FreeEntitlementService` を使うので、案内は出ない。iOS 版では App Store の実装を足して、この流れをそのまま使う
+- 見送った案
+  - 2026-12-21 の案：Microsoft Store の買い切りのアドオン（持続型、無期限）で同期を売る。実装は `StoreEntitlementService`（`StoreContext` でアドオンのライセンスを確かめ、`RequestPurchaseAsync` で購入の画面を出す）で、参考に残してある。登録の予定だった内容は [StoreAddOns.md](StoreAddOns.md)
+  - 当初の案：サブスクリプション型アドオン。購入をサーバーでアカウントに結びつけ、iOS でも同じプランを売る。サーバーをやめたので見送った
 
 ### 10.3 将来の iOS 版
 - iOS 版も Uno Platform で同じ C# のコード（`KotoList.Sync`）を使い、同じ形式のファイルを読み書きする
 - 同期先：OneDrive は Microsoft Graph でアプリ専用フォルダーを直接読み書きする（`Files.ReadWrite.AppFolder`。To Do の取り込みと同じアプリの登録に足す）。iCloud Drive はアプリの iCloud のコンテナを使う。やり方は StoreReleaseKit の `templates/reference/クラウドのフォルダーで同期する（OneDrive と iCloud Drive）.md` に従う
-- 課金：アカウントが無いので、Windows で買った同期を iOS で使うことはできない。iOS では App Store で別に売る（Apple 3.1.3(b) の、ほかの OS で買ったものを使わせる場合の条件はかからない）。扱いは iOS 版の着手時に決める
+- 課金：iOS 版は、試用期間のある有料のアプリにする（2026-12-22 に決定）。App Store では、買ってからダウンロードする有料のアプリに試用期間を付けられないので、アプリ本体は無料で出し、機能を開ける買い切りのアプリ内課金と、0 円の「◯日間の試用」の項目を用意する形を考えている。細かい条件（Apple の審査ガイドライン 3.1.1）、試用の日数、価格は iOS 版の着手時に確かめて決める
 
 ---
 
@@ -538,4 +535,5 @@ public interface ILocalChangeGate
 - [x] Graph API で「今日の予定」の状態が取れるかの確認 → 取れない（todoTask に該当するプロパティが無い）。期限の日付は、実際の To Do のデータで 1 日ずれずに取り込めることを確認した
 - [x] v2 の課金方法（ストアのサブスクか独自決済か）→ Microsoft Store のサブスクリプション型アドオン。購入はアカウントに結びつけ、iOS ではアプリ内課金でも売る（10.2）
   - 2026-12-21 に見直し：同期をサーバーでなく OneDrive のフォルダーで行うことにしたので、買い切りのアドオンにした（10.1、10.2）
+  - 2026-12-22 に見直し：Windows 版は同期も含めてすべて無料にし、iOS 版を試用期間のある有料のアプリにする（10.2、10.3）
 - [x] 将来のモバイル版の UI 技術（MAUI／Uno Platform など）→ Uno Platform。WinUI の XAML と ViewModel をそのまま使えるため（2.2）

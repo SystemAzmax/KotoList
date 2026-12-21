@@ -660,7 +660,7 @@
     <value>Sync</value>
   </data>
   <data name="SettingsSyncDescription.Text" xml:space="preserve">
-    <value>Keep your lists and tasks the same on this PC and your other Windows PCs by using a sync folder in OneDrive. Your data is stored in your own OneDrive and is never sent to the developer. Settings such as the theme and language are not synced. Turning sync off doesn't delete the data on this PC or the files in the sync folder. Sync is a one-time purchase add-on.</value>
+    <value>Keep your lists and tasks the same on this PC and your other Windows PCs by using a sync folder in OneDrive. Your data is stored in your own OneDrive and is never sent to the developer. Settings such as the theme and language are not synced. Turning sync off doesn't delete the data on this PC or the files in the sync folder.</value>
   </data>
   <data name="SyncToggle.Header" xml:space="preserve">
     <value>Sync with OneDrive</value>

@@ -271,14 +271,8 @@ public partial class App : Application
 
         // Core
         services.AddSingleton<IClock, SystemClock>();
-#if DEBUG
-        // 開発版はストアのライセンスを取れないので、偽物で試す（設計書 10.2）
-        services.AddSingleton<IEntitlementService>(_ => new DebugEntitlementService(ApplicationData.Current.LocalFolder.Path));
-#else
-        services.AddSingleton<IEntitlementService>(sp => new StoreEntitlementService(
-            () => MainWindow is { } w ? WinRT.Interop.WindowNative.GetWindowHandle(w) : 0,
-            sp.GetRequiredService<ILogger<StoreEntitlementService>>()));
-#endif
+        // Windows 版は同期も含めてすべて無料なので、常に「購入済み」と答える（設計書 10.2）
+        services.AddSingleton<IEntitlementService, FreeEntitlementService>();
         services.AddSingleton<TaskService>();
         services.AddSingleton<ILocalChangeGate>(sp => sp.GetRequiredService<TaskService>());
         services.AddSingleton(TimeProvider.System);

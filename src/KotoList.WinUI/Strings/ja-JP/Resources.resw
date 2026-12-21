@@ -660,7 +660,7 @@
     <value>同期</value>
   </data>
   <data name="SettingsSyncDescription.Text" xml:space="preserve">
-    <value>OneDrive の同期フォルダーを使って、この PC とほかの Windows の PC のリストとタスクをそろえます。データはあなたの OneDrive に保存され、開発者には送られません。テーマや言語などの設定は同期しません。同期をオフにしても、この PC のデータと同期フォルダーのファイルは消えません。同期は買い切りのアドオンです。</value>
+    <value>OneDrive の同期フォルダーを使って、この PC とほかの Windows の PC のリストとタスクをそろえます。データはあなたの OneDrive に保存され、開発者には送られません。テーマや言語などの設定は同期しません。同期をオフにしても、この PC のデータと同期フォルダーのファイルは消えません。</value>
   </data>
   <data name="SyncToggle.Header" xml:space="preserve">
     <value>OneDrive で同期する</value>
