@@ -293,11 +293,21 @@ public class MainViewModelTests
         await OpenImportantAsync(task);
         await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.ActiveTasks[0]);
 
-        // 読み込みが終わる前に戻ってきた場合も同じ（一覧を切り替えた時点で、前の一覧の情報を消す）
+        // リストの読み込みを止めておき、終わる前に「重要」へ戻る。
+        // このとき一覧にはまだ前の「重要」の中身が出ているが、一覧を切り替えた時点で前の一覧の情報を消すので、戻さない
+        var listLoading = new TaskCompletionSource<IReadOnlyList<TaskItem>>();
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(listLoading.Task);
         viewModel.SelectedNavItem = viewModel.Lists[1];
+        viewModel.ActiveTasks.Select(t => t.Id).ShouldBe([task.Id]);
+
         viewModel.SelectedNavItem = viewModel.SmartLists[1];
         await viewModel.ReloadTasksCommand.ExecuteAsync(null);
 
+        viewModel.ActiveTasks.ShouldBeEmpty();
+
+        // 遅れて終わったリストの読み込みの結果は捨てる
+        listLoading.SetResult([task]);
+        await Task.Yield();
         viewModel.ActiveTasks.ShouldBeEmpty();
     }
 

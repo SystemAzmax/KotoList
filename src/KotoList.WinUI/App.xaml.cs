@@ -202,15 +202,19 @@ public partial class App : Application
     private static void ApplyDisplayLanguage(string? language)
     {
         var resourceLanguage = AppDisplayLanguage.ResourceLanguage(language, GetWindowsCulture());
-        StartupResourceLanguage = resourceLanguage;
         try
         {
             Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = resourceLanguage;
         }
         catch (Exception ex)
         {
+            // 指定できないときは、Windows の言語の設定で選ばれた言語で表示を続ける。
+            // 再起動の案内で比べる「起動したときの言語」も、その言語にする
             System.Diagnostics.Debug.WriteLine($"表示の言語を指定できませんでした: {ex}");
+            resourceLanguage = AppDisplayLanguage.ResourceLanguage(null, GetWindowsCulture());
         }
+
+        StartupResourceLanguage = resourceLanguage;
 
         // 日付と曜日の書式も、画面の言語に合わせる
         var culture = new System.Globalization.CultureInfo(resourceLanguage);

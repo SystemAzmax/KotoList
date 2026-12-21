@@ -96,6 +96,16 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void 起動時の言語の書き方が違っても_同じ言語なら再起動が必要と出さない()
+    {
+        settings.DisplayLanguage.Returns(AppDisplayLanguage.Japanese);
+
+        var viewModel = new SettingsViewModel(settings, startupDisplayLanguage: " JA-jp ");
+
+        viewModel.IsLanguageRestartRequired.ShouldBeFalse();
+    }
+
+    [Fact]
     public void 起動時と設定が違うまま開くと_再起動が必要と出す()
     {
         // 設定を変えたあと、起動し直さずに設定画面を開き直したとき

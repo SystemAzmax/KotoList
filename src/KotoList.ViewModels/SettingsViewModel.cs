@@ -25,7 +25,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <param name="settings">設定。</param>
     /// <param name="startupDisplayLanguage">起動したときに使った表示の言語（Windows に合わせたときは null）。</param>
     public SettingsViewModel(IAppSettings settings, string? startupDisplayLanguage)
-        : this(settings, startupDisplayLanguage, startupDisplayLanguage ?? "", language => language ?? "")
+        : this(settings, startupDisplayLanguage, AppDisplayLanguage.Normalize(startupDisplayLanguage) ?? "", language => AppDisplayLanguage.Normalize(language) ?? "")
     {
     }
 
