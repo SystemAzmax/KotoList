@@ -152,7 +152,7 @@ public sealed partial class ShellPage : Page
     /// <summary>To Do からの取り込みのダイアログを出す。取り込んだら、リストと一覧を読み込み直す。</summary>
     public async Task ShowMsTodoImportAsync()
     {
-        var dialog = new MsTodoImportDialog { XamlRoot = XamlRoot };
+        var dialog = new MsTodoImportDialog { XamlRoot = XamlRoot, RequestedTheme = MainWindow.DialogTheme(XamlRoot) };
         await dialog.ShowAsync();
 
         if (dialog.ViewModel.HasImported)
@@ -887,6 +887,7 @@ public sealed partial class ShellPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = MainWindow.DialogTheme(XamlRoot),
             Title = Strings.GetString("NewListDialog_Title"),
             Content = nameBox,
             PrimaryButtonText = Strings.GetString("Dialog_Create"),
@@ -916,6 +917,7 @@ public sealed partial class ShellPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = MainWindow.DialogTheme(XamlRoot),
             Title = Strings.GetString("RenameListDialog_Title"),
             Content = nameBox,
             PrimaryButtonText = Strings.GetString("Dialog_Save"),
@@ -991,6 +993,7 @@ public sealed partial class ShellPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = MainWindow.DialogTheme(XamlRoot),
             Title = Strings.GetString("RecurrenceDialog_Title"),
             Content = new StackPanel { Spacing = 12, Children = { intervalBox, unitBox, dayPanel } },
             PrimaryButtonText = Strings.GetString("Dialog_Save"),
@@ -1028,6 +1031,7 @@ public sealed partial class ShellPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = MainWindow.DialogTheme(XamlRoot),
             Title = title,
             Content = content,
             PrimaryButtonText = Strings.GetString("Dialog_Delete"),

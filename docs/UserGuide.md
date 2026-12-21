@@ -106,7 +106,8 @@ Open "Settings" at the bottom left.
 
 | Item | Description |
 | --- | --- |
-| Theme | Choose "Use system setting", "Light" or "Dark". The default is "Use system setting" |
+| Theme | Choose "Use Windows setting", "Light" or "Dark". The default is "Use Windows setting" |
+| Display language | Choose "Use Windows setting", "日本語" (Japanese) or "English". The default is "Use Windows setting", which shows the app in Japanese if Windows is in Japanese and in English otherwise. After you change it, select "Restart now" to switch. The app name shown in places such as the Start menu stays in the Windows display language |
 | List to show at startup | The list that opens when you start KotoList. The default is "My Day" |
 | Sound | Turns "Play a sound when a task is completed" on or off. The default is on |
 | Import from Microsoft To Do | Imports your lists and tasks from To Do (see [Import from Microsoft To Do](#import-from-microsoft-to-do)) |

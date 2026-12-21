@@ -48,6 +48,12 @@ public sealed partial class MainWindow : Window
     /// <summary>データを置き換えた（インポートした）あとに、リストと一覧を読み込み直す。</summary>
     public Task ReloadAllAsync() => Shell.ReloadAllAsync();
 
+    /// <summary>
+    /// ダイアログに使うテーマ。ContentDialog はウィンドウの中身のテーマを引き継がないため、作るたびに指定する。
+    /// </summary>
+    public static ElementTheme DialogTheme(XamlRoot? xamlRoot) =>
+        (xamlRoot?.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default;
+
     /// <summary>テーマを画面とタイトル バー（最小化・閉じるボタン）に反映する。</summary>
     public void ApplyTheme(AppTheme theme)
     {

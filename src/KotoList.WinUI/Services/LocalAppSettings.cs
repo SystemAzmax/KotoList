@@ -18,6 +18,13 @@ public sealed class LocalAppSettings : IAppSettings
         set => values[nameof(Theme)] = (int)value;
     }
 
+    /// <summary>「Windows の設定に合わせる」は空の文字で保存する。</summary>
+    public string? DisplayLanguage
+    {
+        get => AppDisplayLanguage.Normalize(values[nameof(DisplayLanguage)] as string);
+        set => values[nameof(DisplayLanguage)] = AppDisplayLanguage.Normalize(value) ?? string.Empty;
+    }
+
     public string? StartupListKey
     {
         get => values[nameof(StartupListKey)] as string;

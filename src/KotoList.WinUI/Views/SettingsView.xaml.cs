@@ -14,7 +14,7 @@ using Microsoft.Windows.Storage.Pickers;
 
 namespace KotoList.WinUI.Views;
 
-/// <summary>設定画面（テーマ、起動時に表示するリスト、効果音、バックアップ、バージョン情報。設計書 7.6、7.7）。</summary>
+/// <summary>設定画面（テーマ、表示の言語、起動時に表示するリスト、効果音、バックアップ、バージョン情報。設計書 7.6、7.7）。</summary>
 public sealed partial class SettingsView : UserControl
 {
     private static readonly ResourceLoader Strings = new();
@@ -28,6 +28,10 @@ public sealed partial class SettingsView : UserControl
         backup = App.Services.GetRequiredService<BackupService>();
         logger = App.Services.GetRequiredService<ILogger<SettingsView>>();
         InitializeComponent();
+
+        // 「日本語」「English」は、どちらの言語の画面でもこの書き方で出す（XAML に日本語を直接書かないため、コードで入れる）
+        LanguageJapaneseItem.Content = AppDisplayLanguage.JapaneseName;
+        LanguageEnglishItem.Content = AppDisplayLanguage.EnglishName;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
     }
 
@@ -41,6 +45,65 @@ public sealed partial class SettingsView : UserControl
         if (sender is RadioButtons { SelectedIndex: >= 0 } buttons && Enum.IsDefined((AppTheme)buttons.SelectedIndex))
         {
             ViewModel.Theme = (AppTheme)buttons.SelectedIndex;
+        }
+    }
+
+    public static int LanguageIndex(string? language) => AppDisplayLanguage.IndexOf(language);
+
+    private void SetLanguageIndex(int index)
+    {
+        // 選択が外れただけ（-1）のときは変えない
+        if (index >= 0)
+        {
+            ViewModel.DisplayLanguage = AppDisplayLanguage.At(index);
+        }
+    }
+
+    /// <summary>
+    /// 「今すぐ再起動」。詳細ペインの編集中の内容を保存し、確かめてから起動し直す。
+    /// </summary>
+    private async void RestartButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.MainWindow is not MainWindow window)
+        {
+            return;
+        }
+
+        // バックアップの書き出し・読み込みの途中は断る
+        if (!ExportButton.IsEnabled)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = MainWindow.DialogTheme(XamlRoot),
+            Title = Strings.GetString("RestartDialog_Title"),
+            Content = new TextBlock { Text = Strings.GetString("LanguageRestartInfoBar/Message"), TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = Strings.GetString("RestartDialog_Restart"),
+            CloseButtonText = Strings.GetString("Dialog_Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        RestartButton.IsEnabled = false;
+        try
+        {
+            await window.CloseDetailAsync();
+            LogRestarting(logger, ViewModel.DisplayLanguage ?? "system");
+            var reason = App.Restart();
+
+            // 戻ってきたときは、起動し直せなかった
+            LogRestartFailed(logger, reason);
+            await ShowMessageAsync(Strings.GetString("RestartDialog_Title"), Format("Restart_Failed", reason));
+        }
+        finally
+        {
+            RestartButton.IsEnabled = true;
         }
     }
 
@@ -181,6 +244,7 @@ public sealed partial class SettingsView : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = MainWindow.DialogTheme(XamlRoot),
             Title = Strings.GetString("ImportDialog_Title"),
             Content = new TextBlock
             {
@@ -263,6 +327,7 @@ public sealed partial class SettingsView : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = MainWindow.DialogTheme(XamlRoot),
             Title = title,
             Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
             CloseButtonText = Strings.GetString("Dialog_OK"),
@@ -311,6 +376,12 @@ public sealed partial class SettingsView : UserControl
 
     [LoggerMessage(Level = LogLevel.Error, Message = "エクスポート・インポートに失敗しました")]
     private static partial void LogFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "表示の言語を変えるため、起動し直します: {Language}")]
+    private static partial void LogRestarting(ILogger logger, string language);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "起動し直せませんでした: {Reason}")]
+    private static partial void LogRestartFailed(ILogger logger, string reason);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "開けませんでした: {Target}")]
     private static partial void LogOpenFailed(ILogger logger, string target, Exception exception);

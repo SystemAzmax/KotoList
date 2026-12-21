@@ -18,8 +18,8 @@
         <StackPanel MaxWidth="720" Padding="24,16,24,24" HorizontalAlignment="Left" Spacing="8">
             <TextBlock x:Uid="SettingsTitle" Margin="0,0,0,8" Style="{StaticResource TitleTextBlockStyle}" />
 
-            <!-- テーマ -->
-            <TextBlock x:Uid="SettingsThemeHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <!-- 外観（StoreReleaseKit の「外観と表示の言語」） -->
+            <TextBlock x:Uid="SettingsAppearanceHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <RadioButtons
                 x:Uid="ThemeRadioButtons"
                 SelectedIndex="{x:Bind local:SettingsView.ThemeIndex(ViewModel.Theme), Mode=OneWay}"
@@ -28,6 +28,31 @@
                 <RadioButton x:Uid="ThemeLightRadioButton" />
                 <RadioButton x:Uid="ThemeDarkRadioButton" />
             </RadioButtons>
+
+            <!-- 言語（反映は起動し直したとき） -->
+            <TextBlock x:Uid="SettingsLanguageHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ComboBox
+                x:Name="LanguageComboBox"
+                x:Uid="LanguageComboBox"
+                MinWidth="260"
+                SelectedIndex="{x:Bind local:SettingsView.LanguageIndex(ViewModel.DisplayLanguage), Mode=TwoWay, BindBack=SetLanguageIndex}">
+                <ComboBoxItem x:Uid="LanguageSystemItem" />
+                <ComboBoxItem x:Name="LanguageJapaneseItem" />
+                <ComboBoxItem x:Name="LanguageEnglishItem" />
+            </ComboBox>
+            <TextBlock
+                x:Uid="SettingsLanguageDescription"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap" />
+            <InfoBar
+                x:Uid="LanguageRestartInfoBar"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.IsLanguageRestartRequired, Mode=OneWay}"
+                Severity="Informational">
+                <InfoBar.ActionButton>
+                    <Button x:Name="RestartButton" x:Uid="RestartButton" Click="RestartButton_Click" Style="{StaticResource SettingsButtonStyle}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
 
             <!-- 起動時に表示するリスト -->
             <TextBlock x:Uid="SettingsStartupHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />

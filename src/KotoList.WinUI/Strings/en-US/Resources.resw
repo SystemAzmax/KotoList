@@ -313,20 +313,53 @@
   <data name="SettingsTitle.Text" xml:space="preserve">
     <value>Settings</value>
   </data>
-  <data name="SettingsThemeHeader.Text" xml:space="preserve">
+    <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="ThemeRadioButtons.Header" xml:space="preserve">
     <value>Theme</value>
   </data>
   <data name="ThemeRadioButtons.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Theme</value>
   </data>
   <data name="ThemeSystemRadioButton.Content" xml:space="preserve">
-    <value>Use system setting</value>
+    <value>Use Windows setting</value>
   </data>
   <data name="ThemeLightRadioButton.Content" xml:space="preserve">
     <value>Light</value>
   </data>
   <data name="ThemeDarkRadioButton.Content" xml:space="preserve">
     <value>Dark</value>
+  </data>
+  <data name="SettingsLanguageHeader.Text" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="LanguageComboBox.Header" xml:space="preserve">
+    <value>Display language</value>
+  </data>
+  <data name="LanguageComboBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Display language</value>
+  </data>
+  <data name="LanguageSystemItem.Content" xml:space="preserve">
+    <value>Use Windows setting</value>
+  </data>
+  <data name="SettingsLanguageDescription.Text" xml:space="preserve">
+    <value>The app name shown in places such as the Start menu stays in the Windows display language.</value>
+  </data>
+  <data name="LanguageRestartInfoBar.Message" xml:space="preserve">
+    <value>The display language changes after you restart the app.</value>
+  </data>
+  <data name="RestartButton.Content" xml:space="preserve">
+    <value>Restart now</value>
+  </data>
+  <data name="RestartDialog_Title" xml:space="preserve">
+    <value>Restart the app</value>
+  </data>
+  <data name="RestartDialog_Restart" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="Restart_Failed" xml:space="preserve">
+    <value>Couldn't restart ({0}). Close the app and open it again.</value>
   </data>
   <data name="SettingsStartupHeader.Text" xml:space="preserve">
     <value>List to show at startup</value>

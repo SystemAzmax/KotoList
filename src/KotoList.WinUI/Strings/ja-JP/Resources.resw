@@ -313,7 +313,10 @@
   <data name="SettingsTitle.Text" xml:space="preserve">
     <value>設定</value>
   </data>
-  <data name="SettingsThemeHeader.Text" xml:space="preserve">
+    <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
+    <value>外観</value>
+  </data>
+  <data name="ThemeRadioButtons.Header" xml:space="preserve">
     <value>テーマ</value>
   </data>
   <data name="ThemeRadioButtons.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
@@ -327,6 +330,36 @@
   </data>
   <data name="ThemeDarkRadioButton.Content" xml:space="preserve">
     <value>ダーク</value>
+  </data>
+  <data name="SettingsLanguageHeader.Text" xml:space="preserve">
+    <value>言語</value>
+  </data>
+  <data name="LanguageComboBox.Header" xml:space="preserve">
+    <value>表示の言語</value>
+  </data>
+  <data name="LanguageComboBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>表示の言語</value>
+  </data>
+  <data name="LanguageSystemItem.Content" xml:space="preserve">
+    <value>Windows の設定に合わせる</value>
+  </data>
+  <data name="SettingsLanguageDescription.Text" xml:space="preserve">
+    <value>スタートメニューなどに出るアプリの名前は、Windows の表示言語のままです。</value>
+  </data>
+  <data name="LanguageRestartInfoBar.Message" xml:space="preserve">
+    <value>表示の言語は、アプリを起動し直すと切り替わります。</value>
+  </data>
+  <data name="RestartButton.Content" xml:space="preserve">
+    <value>今すぐ再起動</value>
+  </data>
+  <data name="RestartDialog_Title" xml:space="preserve">
+    <value>アプリの再起動</value>
+  </data>
+  <data name="RestartDialog_Restart" xml:space="preserve">
+    <value>再起動</value>
+  </data>
+  <data name="Restart_Failed" xml:space="preserve">
+    <value>再起動できませんでした（{0}）。アプリを閉じて、もう一度開いてください。</value>
   </data>
   <data name="SettingsStartupHeader.Text" xml:space="preserve">
     <value>起動時に表示するリスト</value>

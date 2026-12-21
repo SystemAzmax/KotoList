@@ -37,6 +37,12 @@ public interface IAppSettings
     AppTheme Theme { get; set; }
 
     /// <summary>
+    /// 表示の言語（<see cref="AppDisplayLanguage.Choices"/> のどれか）。Windows の設定に合わせるときは null。
+    /// 反映はアプリを起動し直したとき。
+    /// </summary>
+    string? DisplayLanguage { get; set; }
+
+    /// <summary>
     /// 起動時に表示するリスト。スマートリストは種類の名前（例: <c>MyDay</c>）、ユーザーのリストは ID。
     /// null、または見つからないときは「今日の予定」を表示する。
     /// </summary>

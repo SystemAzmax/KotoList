@@ -1,5 +1,6 @@
 using KotoList.Core.Abstractions;
 using KotoList.Core.Backup;
+using KotoList.Core.Models;
 using KotoList.Core.Services;
 using KotoList.Data.Local;
 using KotoList.Import.MsTodo;
@@ -48,9 +49,8 @@ public partial class App : Application
 
     public App()
     {
-#if DEBUG
-        ApplyLanguageArgument();
-#endif
+        StartupDisplayLanguage = ReadStartupDisplayLanguage();
+        ApplyDisplayLanguage(StartupDisplayLanguage);
         InitializeComponent();
         host = BuildHost();
         logger = host.Services.GetRequiredService<ILogger<App>>();
@@ -158,37 +158,90 @@ public partial class App : Application
         }
     }
 
-#if DEBUG
+    /// <summary>起動したときに使った表示の言語（Windows の設定に合わせたときは null）。</summary>
+    public static string? StartupDisplayLanguage { get; private set; }
+
     /// <summary>
-    /// 開発用：起動の引数 <c>--language=en-US</c> で表示言語を変える（ストア用のスクリーンショットを言語ごとに撮るため）。
-    /// Windows が覚えておくので、元に戻すときは <c>--language=</c>（空）で起動する。引数が無ければ何もしない。
+    /// 起動時の表示の言語を決める。保存した設定を使う。
+    /// 開発用に、Debug ビルドでは起動の引数 <c>--language=en-US</c> があれば、そちらを優先する
+    /// （ストア用のスクリーンショットを言語ごとに撮るため。設定は書き換えない）。
     /// </summary>
-    private static void ApplyLanguageArgument()
+    private static string? ReadStartupDisplayLanguage()
     {
+#if DEBUG
         const string prefix = "--language=";
         var argument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(prefix, StringComparison.Ordinal));
-        if (argument is null)
+        if (argument is not null)
         {
-            return;
+            return AppDisplayLanguage.Normalize(argument[prefix.Length..]);
         }
-
-        var language = argument[prefix.Length..];
-        if (language.Length == 0)
+#endif
+        try
         {
-            // Microsoft.Windows.Globalization 側は空の文字列を受け付けず、起動時に落ちるため、Windows の API で消す
-            Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "";
+            return new LocalAppSettings().DisplayLanguage;
         }
-        else
+        catch (Exception ex)
         {
-            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
-            var culture = new System.Globalization.CultureInfo(language);
-            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = culture;
-            System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = culture;
-            System.Globalization.CultureInfo.CurrentCulture = culture;
-            System.Globalization.CultureInfo.CurrentUICulture = culture;
+            // 読めなくても、Windows の設定に合わせて起動を続ける
+            System.Diagnostics.Debug.WriteLine($"表示の言語の設定を読めませんでした: {ex}");
+            return null;
         }
     }
-#endif
+
+    /// <summary>
+    /// 画面の文字（resw）と書式の言語を指定する。ウィンドウを作る前に呼ぶ。
+    /// Windows の設定に合わせるときは、日本語の Windows なら日本語、それ以外は英語にする。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride"/> を毎回指定する。
+    /// WinAppSDK の Microsoft.Windows.Globalization のほうは空の文字で落ち、前の起動の値も残るため使わない。
+    /// </remarks>
+    private static void ApplyDisplayLanguage(string? language)
+    {
+        var resourceLanguage = AppDisplayLanguage.ResourceLanguage(language, GetWindowsCulture());
+        try
+        {
+            Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = resourceLanguage;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"表示の言語を指定できませんでした: {ex}");
+        }
+
+        // 日付と曜日の書式も、画面の言語に合わせる
+        var culture = new System.Globalization.CultureInfo(resourceLanguage);
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = culture;
+        System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = culture;
+        System.Globalization.CultureInfo.CurrentCulture = culture;
+        System.Globalization.CultureInfo.CurrentUICulture = culture;
+    }
+
+    /// <summary>
+    /// Windows の表示言語。アプリで指定した言語の影響を受けないよう、利用者の言語の一覧の先頭を使う。
+    /// </summary>
+    private static System.Globalization.CultureInfo GetWindowsCulture()
+    {
+        try
+        {
+            var first = Windows.System.UserProfile.GlobalizationPreferences.Languages.FirstOrDefault();
+            if (!string.IsNullOrEmpty(first))
+            {
+                return new System.Globalization.CultureInfo(first);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Windows の表示言語を取得できませんでした: {ex}");
+        }
+
+        return System.Globalization.CultureInfo.CurrentUICulture;
+    }
+
+    /// <summary>
+    /// アプリを起動し直す。成功すると戻らない。
+    /// </summary>
+    /// <returns>起動し直せなかった理由。</returns>
+    public static string Restart() => AppInstance.Restart(string.Empty).ToString();
 
     private static IHost BuildHost()
     {
@@ -232,7 +285,7 @@ public partial class App : Application
 
         // ViewModel
         services.AddTransient<MainViewModel>();
-        services.AddTransient<SettingsViewModel>();
+        services.AddTransient(sp => new SettingsViewModel(sp.GetRequiredService<IAppSettings>(), StartupDisplayLanguage));
         services.AddTransient<MsTodoImportViewModel>();
 
         return builder.Build();

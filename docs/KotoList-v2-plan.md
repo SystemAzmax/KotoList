@@ -48,28 +48,34 @@ v2 に入れないもの：iOS 版（Uno Platform。設計書 2.2）、Android �
 コードでは対応済み（2026-12-11。`SettingsView.xaml` の `SettingsButtonStyle`）。ストアの 1.0.0 には入っていない。
 
 - [ ] 1.1.0 のパッケージで、設定画面のすべてのボタンが同じ幅になっていることを、日本語と英語の両方で確かめる
-- [ ] 3.2 で足すボタン（再起動）にも `SettingsButtonStyle` を使う
+- [x] 3.2 で足すボタン（再起動）にも `SettingsButtonStyle` を使う
 
 ### 3.2 表示言語の切り替え（設計書 2.3.2）
 
 **Core**
-- [ ] 表示言語の種類 `AppLanguage`（`System`／`Japanese`／`English`）を足す
-- [ ] `IAppSettings` に `Language`（既定は `System`）を足す
-- [ ] `AppLanguage` から言語のコード（`System` は null、`Japanese` は `ja-JP`、`English` は `en-US`）に変える処理を足す
+- [x] 表示言語の値を扱う `AppDisplayLanguage` を足す（StoreReleaseKit 3.10 の `AppAppearance` に合わせ、言語タグの文字で持つ。`null` が「Windows の設定に合わせる」）
+- [x] `IAppSettings` に `DisplayLanguage`（既定は null）を足す
+- [x] 画面の文字に使う言語を決める処理（`ResourceLanguage`。Windows に合わせるときは、日本語の Windows なら `ja-JP`、それ以外は `en-US`）
 
 **WinUI**
-- [ ] `LocalAppSettings` で `Language` を保存する
-- [ ] 起動時の言語の設定：今の `App.ApplyLanguageArgument` を、引数 `--language=` があれば引数、無ければ保存した設定を使う形に変える
+- [x] `LocalAppSettings` で `DisplayLanguage` を保存する（Windows に合わせるときは空の文字）
+- [x] 起動時の言語の設定：今の `App.ApplyLanguageArgument` を、引数 `--language=` があれば引数、無ければ保存した設定を使う形に変える
   - `System` のときは上書きを消す。`Microsoft.Windows.Globalization` の API は空の文字列で落ちるので、今のコードと同じく `Windows.Globalization` の API で消す
   - `CultureInfo` の 4 つ（`DefaultThread*`、`Current*`）も今のコードと同じように設定する
-- [ ] 設定画面に「言語」の項目を足す（テーマと起動時に表示するリストの間など、見た目の設定の近く）
+- [x] 設定画面に「言語」の項目を足す（テーマと起動時に表示するリストの間など、見た目の設定の近く）
   - 選択肢は「Windows の設定に合わせる」と、その言語自身の名前で書いた「日本語」「English」
   - 変えたら InfoBar で「再起動すると反映されます」と出し、「今すぐ再起動」のボタンを置く（`AppInstance.Restart`）
   - スタートメニューのアプリ名は切り替わらないことを、項目の説明に書く
-- [ ] 文字列を `Strings\ja-JP\Resources.resw` と `Strings\en-US\Resources.resw` に同時に足す
+- [x] 文字列を `Strings\ja-JP\Resources.resw` と `Strings\en-US\Resources.resw` に同時に足す
 
 **ViewModels**
-- [ ] `SettingsViewModel` に `Language` を足す。起動時の値と違うときに「再起動が必要」を出す
+- [x] `SettingsViewModel` に `DisplayLanguage` を足す。起動時の値と違うときに「再起動が必要」を出す
+
+- 2026-12-21 実装。StoreReleaseKit の「外観と表示の言語」と 3.10 に合わせて、次のようにした
+  - 「テーマ」の見出しを「外観」にし、その下に「テーマ」の選択肢を置いた。「Windows の設定に合わせる」の英語は「Use Windows setting」にそろえた
+  - `PrimaryLanguageOverride` は `Windows.Globalization` のほうで毎回指定する（引数があるときだけ指定する形をやめた）
+  - 「今すぐ再起動」は確認のダイアログを出し、詳細ペインの編集中の内容を保存してから `AppInstance.Restart` を呼ぶ。バックアップの途中は断る
+  - `ContentDialog` はウィンドウのテーマを引き継がないため、すべてのダイアログで `RequestedTheme` を指定した（`MainWindow.DialogTheme`）
 
 **確かめること**
 - [ ] リマインダーの通知：起動時に `TaskService.RescheduleRemindersAsync` がすべて予約し直しているので、
@@ -79,11 +85,11 @@ v2 に入れないもの：iOS 版（Uno Platform。設計書 2.2）、Android �
 - [ ] Windows の言語が日本語と英語以外（例：ドイツ語）の環境で、3 つの選択肢がそれぞれ正しく動く
 
 **テスト**
-- [ ] `AppLanguage` から言語のコードへの変換（Core）
-- [ ] `SettingsViewModel` の保存と「再起動が必要」の表示（ViewModels）
+- [x] `AppDisplayLanguage` の変換と、画面の言語の決め方（Core）
+- [x] `SettingsViewModel` の保存と「再起動が必要」の表示（ViewModels）
 
 **文書**
-- [ ] 使い方ガイド（`docs/UserGuide_ja.md` と `docs/UserGuide.md`）の「設定」に言語の項目を足す
+- [x] 使い方ガイド（`docs/UserGuide_ja.md` と `docs/UserGuide.md`）の「設定」に言語の項目を足す
 - [ ] ストアの掲載情報（`docs/StoreListing.md`）の新機能の欄、更新内容を書く
 - [ ] ストア用のスクリーンショットの設定画面を撮り直すか決める
 

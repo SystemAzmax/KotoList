@@ -6,7 +6,7 @@ using KotoList.Core.Models;
 namespace KotoList.ViewModels;
 
 /// <summary>
-/// 設定画面（テーマ、起動時に表示するリスト、効果音。設計書 7.7）。変更はすぐ保存する。
+/// 設定画面（テーマ、表示の言語、起動時に表示するリスト、効果音。設計書 7.7）。変更はすぐ保存する。
 /// </summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
@@ -14,16 +14,36 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool loadingChoices;
 
     public SettingsViewModel(IAppSettings settings)
+        : this(settings, settings?.DisplayLanguage)
+    {
+    }
+
+    /// <param name="settings">設定。</param>
+    /// <param name="startupDisplayLanguage">起動したときに使った表示の言語（Windows に合わせたときは null）。</param>
+    public SettingsViewModel(IAppSettings settings, string? startupDisplayLanguage)
     {
         ArgumentNullException.ThrowIfNull(settings);
         this.settings = settings;
+        StartupDisplayLanguage = AppDisplayLanguage.Normalize(startupDisplayLanguage);
         Theme = settings.Theme;
+        DisplayLanguage = settings.DisplayLanguage;
         PlayCompletionSound = settings.PlayCompletionSound;
     }
 
     /// <summary>テーマ。画面への反映は UI 側で行う。</summary>
     [ObservableProperty]
     public partial AppTheme Theme { get; set; }
+
+    /// <summary>起動したときに使った表示の言語（Windows に合わせたときは null）。</summary>
+    public string? StartupDisplayLanguage { get; }
+
+    /// <summary>表示の言語（Windows に合わせるときは null）。反映はアプリを起動し直したとき。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLanguageRestartRequired))]
+    public partial string? DisplayLanguage { get; set; }
+
+    /// <summary>選んだ表示の言語が、起動したときと違う（起動し直すと切り替わる）か。</summary>
+    public bool IsLanguageRestartRequired => DisplayLanguage != StartupDisplayLanguage;
 
     /// <summary>タスクを完了したときに効果音を鳴らすか。</summary>
     [ObservableProperty]
@@ -63,6 +83,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     partial void OnThemeChanged(AppTheme value) => settings.Theme = value;
+
+    partial void OnDisplayLanguageChanged(string? value) => settings.DisplayLanguage = value;
 
     partial void OnPlayCompletionSoundChanged(bool value) => settings.PlayCompletionSound = value;
 

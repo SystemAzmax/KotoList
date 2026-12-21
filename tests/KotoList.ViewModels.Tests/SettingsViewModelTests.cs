@@ -45,6 +45,35 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void 表示の言語は変えたらすぐ保存し_起動時と違うときだけ再起動が必要になる()
+    {
+        settings.DisplayLanguage.Returns((string?)null);
+        var viewModel = new SettingsViewModel(settings, startupDisplayLanguage: null);
+        viewModel.IsLanguageRestartRequired.ShouldBeFalse();
+
+        viewModel.DisplayLanguage = AppDisplayLanguage.English;
+
+        settings.DisplayLanguage.ShouldBe(AppDisplayLanguage.English);
+        viewModel.IsLanguageRestartRequired.ShouldBeTrue();
+
+        // 元に戻したら、再起動は要らない
+        viewModel.DisplayLanguage = null;
+        viewModel.IsLanguageRestartRequired.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void 起動時と設定が違うまま開くと_再起動が必要と出す()
+    {
+        // 設定を変えたあと、起動し直さずに設定画面を開き直したとき
+        settings.DisplayLanguage.Returns(AppDisplayLanguage.Japanese);
+
+        var viewModel = new SettingsViewModel(settings, startupDisplayLanguage: AppDisplayLanguage.English);
+
+        viewModel.DisplayLanguage.ShouldBe(AppDisplayLanguage.Japanese);
+        viewModel.IsLanguageRestartRequired.ShouldBeTrue();
+    }
+
+    [Fact]
     public void LoadStartupChoices_設定のリストを選んだ状態にし_保存し直さない()
     {
         settings.StartupListKey.Returns(workList.Id.ToString("D"));
