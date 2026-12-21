@@ -58,6 +58,7 @@ public sealed partial class ShellPage : Page
 
         ViewModel.Lists.CollectionChanged += (_, _) => RebuildNavItems();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ViewModel.TaskAdded += (_, task) => ActiveList.ScrollIntoView(task);
         Loaded += ShellPage_Loaded;
     }
 

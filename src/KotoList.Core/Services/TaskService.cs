@@ -130,7 +130,7 @@ public sealed class TaskService(
                 IsImportant = isImportant,
                 DueDate = dueDate,
                 MyDayDate = addToMyDay ? clock.Today : null,
-                SortKey = await GetTopSortKeyAsync(listId, ct).ConfigureAwait(false),
+                SortKey = await GetBottomSortKeyAsync(listId, ct).ConfigureAwait(false),
             };
             await items.UpsertAsync(item, ct).ConfigureAwait(false);
             return item;
@@ -299,7 +299,7 @@ public sealed class TaskService(
 
             _ = await GetListOrThrowAsync(targetListId, ct).ConfigureAwait(false);
             item.ListId = targetListId;
-            item.SortKey = await GetTopSortKeyAsync(targetListId, ct).ConfigureAwait(false);
+            item.SortKey = await GetBottomSortKeyAsync(targetListId, ct).ConfigureAwait(false);
             await items.UpsertAsync(item, ct).ConfigureAwait(false);
         }, ct);
 
@@ -394,7 +394,7 @@ public sealed class TaskService(
             DueDate = nextDate,
             ReminderAt = completed.ReminderAt + shift,
             Recurrence = completed.Recurrence,
-            SortKey = await GetTopSortKeyAsync(completed.ListId, ct).ConfigureAwait(false),
+            SortKey = await GetSortKeyAfterAsync(completed, ct).ConfigureAwait(false),
         };
         await items.UpsertAsync(next, ct).ConfigureAwait(false);
 
@@ -461,10 +461,29 @@ public sealed class TaskService(
         return changed;
     }
 
-    private async Task<string> GetTopSortKeyAsync(Guid listId, CancellationToken ct)
+    /// <summary>リストの末尾に入るキー（タスクの追加と、別のリストへの移動。入力欄が一覧の下にあるため）。</summary>
+    private async Task<string> GetBottomSortKeyAsync(Guid listId, CancellationToken ct)
     {
         var existing = await items.GetByListAsync(listId, ct).ConfigureAwait(false);
-        return SortKeyGenerator.Before(MinSortKey(existing.Select(t => t.SortKey)));
+        return SortKeyGenerator.After(MaxSortKey(existing.Select(t => t.SortKey)));
+    }
+
+    /// <summary>
+    /// 完了したタスクのすぐ後ろに入るキー（繰り返しの次の回を、完了したタスクがあった場所に入れるため）。
+    /// 完了したタスクのキーが正しくないときは、リストの末尾にする。
+    /// </summary>
+    private async Task<string> GetSortKeyAfterAsync(TaskItem completed, CancellationToken ct)
+    {
+        if (!SortKeyGenerator.IsValid(completed.SortKey))
+        {
+            return await GetBottomSortKeyAsync(completed.ListId, ct).ConfigureAwait(false);
+        }
+
+        var existing = await items.GetByListAsync(completed.ListId, ct).ConfigureAwait(false);
+        var following = MinSortKey(existing
+            .Select(t => t.SortKey)
+            .Where(k => string.CompareOrdinal(k, completed.SortKey) > 0));
+        return SortKeyGenerator.Between(completed.SortKey, following);
     }
 
     private async Task<TaskList> GetListOrThrowAsync(Guid listId, CancellationToken ct) =>

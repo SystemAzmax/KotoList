@@ -56,7 +56,7 @@ public class TaskServiceTests
     }
 
     [Fact]
-    public async Task AddTask_リストの先頭に追加し_今日の予定にも入れられる()
+    public async Task AddTask_リストの末尾に追加し_今日の予定にも入れられる()
     {
         var listId = Guid.NewGuid();
         items.GetByListAsync(listId, Arg.Any<CancellationToken>())
@@ -66,7 +66,7 @@ public class TaskServiceTests
 
         item.Title.ShouldBe("牛乳を買う");
         item.MyDayDate.ShouldBe(clock.Today);
-        string.CompareOrdinal(item.SortKey, "V").ShouldBeLessThan(0);
+        string.CompareOrdinal(item.SortKey, "W").ShouldBeGreaterThan(0);
         await items.Received(1).UpsertAsync(item, Arg.Any<CancellationToken>());
     }
 
@@ -125,6 +125,30 @@ public class TaskServiceTests
 
         // 次の回のリマインダーを予約する
         await reminders.Received(1).ScheduleAsync(next);
+    }
+
+    [Fact]
+    public async Task SetCompleted_繰り返しの次の回は_完了したタスクがあった場所に入れる()
+    {
+        var listId = Guid.NewGuid();
+        var before = new TaskItem { ListId = listId, Title = "前", SortKey = "M" };
+        var item = new TaskItem
+        {
+            ListId = listId,
+            Title = "ゴミ出し",
+            SortKey = "V",
+            DueDate = new DateOnly(2026, 12, 10),
+            Recurrence = new RecurrenceRule(RecurrenceFrequency.Weekly),
+        };
+        var after = new TaskItem { ListId = listId, Title = "後", SortKey = "W" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        items.GetByListAsync(listId, Arg.Any<CancellationToken>()).Returns([after, item, before]);
+
+        var next = await service.SetCompletedAsync(item.Id, true, TestContext.Current.CancellationToken);
+
+        next.ShouldNotBeNull();
+        string.CompareOrdinal(next.SortKey, before.SortKey).ShouldBeGreaterThan(0);
+        string.CompareOrdinal(next.SortKey, after.SortKey).ShouldBeLessThan(0);
     }
 
     [Fact]
@@ -427,7 +451,7 @@ public class TaskServiceTests
     }
 
     [Fact]
-    public async Task MoveTaskToList_移動先のリストの先頭に入れる()
+    public async Task MoveTaskToList_移動先のリストの末尾に入れる()
     {
         var from = new TaskList { Name = "仕事", SortKey = "V" };
         var to = new TaskList { Name = "買い物", SortKey = "W" };
@@ -440,7 +464,7 @@ public class TaskServiceTests
         await service.MoveTaskToListAsync(item.Id, to.Id, TestContext.Current.CancellationToken);
 
         item.ListId.ShouldBe(to.Id);
-        string.CompareOrdinal(item.SortKey, existing.SortKey).ShouldBeLessThan(0);
+        string.CompareOrdinal(item.SortKey, existing.SortKey).ShouldBeGreaterThan(0);
         await items.Received(1).UpsertAsync(item, Arg.Any<CancellationToken>());
     }
 

@@ -239,6 +239,9 @@ public sealed partial class MainViewModel(
             : ActiveTasks.Concat(CompletedTasks).FirstOrDefault(t => t.Id == selectedId);
     }
 
+    /// <summary>タスクを追加したとき（画面で、追加したタスクまでスクロールするため）。</summary>
+    public event EventHandler<TaskItemViewModel>? TaskAdded;
+
     [RelayCommand(CanExecute = nameof(CanExecuteAddTask))]
     private async Task AddTaskAsync()
     {
@@ -258,7 +261,10 @@ public sealed partial class MainViewModel(
             dueDate: nav.SmartList == SmartListKind.Planned ? clock.Today : null);
 
         NewTaskTitle = "";
-        ActiveTasks.Insert(0, new TaskItemViewModel(item, clock.Today));
+        // 入力欄が一覧の下にあるので、末尾に足す（TaskService も末尾のキーにしている）
+        var added = new TaskItemViewModel(item, clock.Today);
+        ActiveTasks.Add(added);
+        TaskAdded?.Invoke(this, added);
     }
 
     private bool CanExecuteAddTask() => CanAddTask && !string.IsNullOrWhiteSpace(NewTaskTitle);
