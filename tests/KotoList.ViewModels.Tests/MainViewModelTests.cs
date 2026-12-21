@@ -298,6 +298,7 @@ public class MainViewModelTests
         var listLoading = new TaskCompletionSource<IReadOnlyList<TaskItem>>();
         items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(listLoading.Task);
         viewModel.SelectedNavItem = viewModel.Lists[1];
+        var staleLoad = viewModel.ReloadTasksCommand.ExecuteAsync(null);
         viewModel.ActiveTasks.Select(t => t.Id).ShouldBe([task.Id]);
 
         viewModel.SelectedNavItem = viewModel.SmartLists[1];
@@ -306,8 +307,9 @@ public class MainViewModelTests
         viewModel.ActiveTasks.ShouldBeEmpty();
 
         // 遅れて終わったリストの読み込みの結果は捨てる
+        // （止めておいた読み込みが最後まで終わるのを待ってから確かめる）
         listLoading.SetResult([task]);
-        await Task.Yield();
+        await staleLoad;
         viewModel.ActiveTasks.ShouldBeEmpty();
     }
 
