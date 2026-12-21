@@ -660,7 +660,7 @@
     <value>Sync</value>
   </data>
   <data name="SettingsSyncDescription.Text" xml:space="preserve">
-    <value>Keep your lists and tasks the same on this PC and your other Windows PCs by using a sync folder in OneDrive. Your data is stored in your own OneDrive and is never sent to the developer. Settings such as the theme and language are not synced. Turning sync off doesn't delete the data on this PC or the files in the sync folder.</value>
+    <value>Keep your lists and tasks the same on this PC and your other Windows PCs by using a sync folder in OneDrive. Your data is stored in your own OneDrive and is never sent to the developer. Settings such as the theme and language are not synced. Turning sync off doesn't delete the data on this PC or the files in the sync folder. Sync is a one-time purchase add-on.</value>
   </data>
   <data name="SyncToggle.Header" xml:space="preserve">
     <value>Sync with OneDrive</value>
@@ -779,5 +779,22 @@ Sync folder — lists: {2}, tasks: {3}</value>
   </data>
   <data name="ImportDialog_SyncNote" xml:space="preserve">
     <value>Because sync is on, the data on your other PCs will also be replaced with this backup when they sync.</value>
+  </data>
+  <data name="SyncPurchaseDialog_Title" xml:space="preserve">
+    <value>Buy the Sync add-on</value>
+  </data>
+  <data name="SyncPurchaseDialog_Message" xml:space="preserve">
+    <value>Sync is a one-time purchase add-on — buy it once and keep it. After you buy it, you can use sync on this PC, and on your other PCs signed in to the Microsoft Store with the same Microsoft account without buying it again.
+
+You can check the price on the Microsoft Store purchase screen that opens next.</value>
+  </data>
+  <data name="SyncPurchaseDialog_Buy" xml:space="preserve">
+    <value>Buy</value>
+  </data>
+  <data name="SyncStatus_PurchaseFailed" xml:space="preserve">
+    <value>Couldn't complete the purchase. Check your internet connection and try again.</value>
+  </data>
+  <data name="SyncStatus_LicenseLost" xml:space="preserve">
+    <value>Sync was turned off because the Sync add-on purchase couldn't be found. The data on this PC and the files in the sync folder are still there.</value>
   </data>
 </root>

@@ -660,7 +660,7 @@
     <value>同期</value>
   </data>
   <data name="SettingsSyncDescription.Text" xml:space="preserve">
-    <value>OneDrive の同期フォルダーを使って、この PC とほかの Windows の PC のリストとタスクをそろえます。データはあなたの OneDrive に保存され、開発者には送られません。テーマや言語などの設定は同期しません。同期をオフにしても、この PC のデータと同期フォルダーのファイルは消えません。</value>
+    <value>OneDrive の同期フォルダーを使って、この PC とほかの Windows の PC のリストとタスクをそろえます。データはあなたの OneDrive に保存され、開発者には送られません。テーマや言語などの設定は同期しません。同期をオフにしても、この PC のデータと同期フォルダーのファイルは消えません。同期は買い切りのアドオンです。</value>
   </data>
   <data name="SyncToggle.Header" xml:space="preserve">
     <value>OneDrive で同期する</value>
@@ -779,5 +779,22 @@
   </data>
   <data name="ImportDialog_SyncNote" xml:space="preserve">
     <value>同期がオンなので、読み込んだあとの同期で、ほかの PC のデータもこの内容に置き換わります。</value>
+  </data>
+  <data name="SyncPurchaseDialog_Title" xml:space="preserve">
+    <value>同期のアドオンの購入</value>
+  </data>
+  <data name="SyncPurchaseDialog_Message" xml:space="preserve">
+    <value>同期は買い切りのアドオンです（1 回購入すれば、ずっと使えます）。購入すると、この PC で同期を使えます。同じ Microsoft アカウントでストアにサインインしているほかの PC でも、もう一度購入せずに使えます。
+
+価格は、次に出るストアの購入の画面で確かめられます。</value>
+  </data>
+  <data name="SyncPurchaseDialog_Buy" xml:space="preserve">
+    <value>購入</value>
+  </data>
+  <data name="SyncStatus_PurchaseFailed" xml:space="preserve">
+    <value>購入できませんでした。インターネットにつながっているか確かめて、もう一度お試しください。</value>
+  </data>
+  <data name="SyncStatus_LicenseLost" xml:space="preserve">
+    <value>同期のアドオンの購入を確かめられなかったため、同期をオフにしました。この PC のデータと同期フォルダーのファイルは、そのまま残っています。</value>
   </data>
 </root>

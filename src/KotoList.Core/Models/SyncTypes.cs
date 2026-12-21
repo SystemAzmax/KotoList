@@ -96,3 +96,35 @@ public sealed record SyncOutcome(SyncOutcomeKind Kind)
 /// <param name="FolderPath">同期フォルダーの場所。OneDrive が無ければ null。</param>
 /// <param name="LastSyncedAt">最後に同期した日時。</param>
 public sealed record SyncSettings(bool IsEnabled, string? FolderPath, DateTimeOffset? LastSyncedAt);
+
+/// <summary>同期のアドオン（買い切り）のライセンスの状態（設計書 10.2）。</summary>
+public enum SyncLicenseState
+{
+    /// <summary>購入している。</summary>
+    Licensed,
+
+    /// <summary>購入していない（返金などで無くなったときも含む）。</summary>
+    NotLicensed,
+
+    /// <summary>確かめられなかった（ストアにつながらないなど）。すでに同期している人の同期は止めない。</summary>
+    Unknown,
+}
+
+/// <summary>同期のアドオンを購入した結果。</summary>
+public enum SyncPurchaseResult
+{
+    /// <summary>購入した。</summary>
+    Succeeded,
+
+    /// <summary>すでに購入していた。</summary>
+    AlreadyPurchased,
+
+    /// <summary>利用者がやめた。</summary>
+    Canceled,
+
+    /// <summary>ストアにつながらなかった。</summary>
+    NetworkError,
+
+    /// <summary>そのほかの理由で購入できなかった。</summary>
+    Failed,
+}

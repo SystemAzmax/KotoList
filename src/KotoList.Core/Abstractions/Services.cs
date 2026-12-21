@@ -71,11 +71,17 @@ public interface ISoundEffects
     void PlayTaskCompleted();
 }
 
-/// <summary>有料機能を使えるかの判定。v1 では常に「無料」を返す。</summary>
+/// <summary>
+/// 有料機能（同期の買い切りのアドオン）を使えるかの判定と購入（設計書 10.2）。
+/// 実装は WinUI 側（ストア版は Microsoft Store のアドオンのライセンス、開発版は偽物）。
+/// </summary>
 public interface IEntitlementService
 {
-    /// <summary>同期のサブスクリプションを持っているか。</summary>
-    Task<bool> HasSyncSubscriptionAsync();
+    /// <summary>同期のアドオンのライセンスを確かめる。オフラインでも、Windows が持っているライセンスの情報で答える。</summary>
+    Task<SyncLicenseState> GetSyncLicenseAsync();
+
+    /// <summary>同期のアドオンを購入する（ストアの購入の画面を出す）。</summary>
+    Task<SyncPurchaseResult> PurchaseSyncAsync();
 }
 
 /// <summary>

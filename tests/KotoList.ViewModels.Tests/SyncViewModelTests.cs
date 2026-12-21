@@ -12,6 +12,7 @@ public class SyncViewModelTests
 
     private readonly ISyncService sync = Substitute.For<ISyncService>();
     private readonly ISyncPrompts prompts = Substitute.For<ISyncPrompts>();
+    private readonly IEntitlementService entitlement = Substitute.For<IEntitlementService>();
     private readonly ITaskItemRepository items = Substitute.For<ITaskItemRepository>();
     private readonly ManualTimeProvider time = new();
     private readonly TaskService taskService;
@@ -32,7 +33,8 @@ public class SyncViewModelTests
             .Do(call => requests.Add(call.Arg<SyncRequest>()));
         sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>())
             .Returns(new SyncOutcome(SyncOutcomeKind.Synced) { SyncedAt = SyncedAt });
-        viewModel = new SyncViewModel(sync, taskService, prompts, time);
+        entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.Licensed);
+        viewModel = new SyncViewModel(sync, entitlement, taskService, prompts, time);
     }
 
     // ---- きっかけ ----
@@ -398,6 +400,116 @@ public class SyncViewModelTests
 
         viewModel.Status.ShouldBe(SyncStatus.Failed);
         requests.ShouldBeEmpty();
+    }
+
+    // ---- 購入（設計書 10.2） ----
+
+    [Fact]
+    public async Task 購入していなければ_オンにするときに購入するか聞き_やめたらオフに戻す()
+    {
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.NotLicensed);
+        prompts.ConfirmPurchaseAsync().Returns(false);
+        await viewModel.OnLaunchedAsync();
+
+        viewModel.IsEnabled = true;
+        await WaitUntilAsync(() => !viewModel.IsEnabled);
+
+        await prompts.Received(1).ConfirmPurchaseAsync();
+        await entitlement.DidNotReceive().PurchaseSyncAsync();
+        await sync.DidNotReceive().EnableAsync(Arg.Any<CancellationToken>());
+        viewModel.Status.ShouldBe(SyncStatus.Off);
+        requests.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(SyncPurchaseResult.Succeeded)]
+    [InlineData(SyncPurchaseResult.AlreadyPurchased)]
+    public async Task 購入したら_同期を始める(SyncPurchaseResult result)
+    {
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.NotLicensed);
+        prompts.ConfirmPurchaseAsync().Returns(true);
+        entitlement.PurchaseSyncAsync().Returns(result);
+        await viewModel.OnLaunchedAsync();
+
+        viewModel.IsEnabled = true;
+        await WaitUntilAsync(() => requests.Count == 1);
+
+        await sync.Received(1).EnableAsync(Arg.Any<CancellationToken>());
+        viewModel.IsEnabled.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(SyncPurchaseResult.Canceled, SyncStatus.Off)]
+    [InlineData(SyncPurchaseResult.NetworkError, SyncStatus.PurchaseFailed)]
+    [InlineData(SyncPurchaseResult.Failed, SyncStatus.PurchaseFailed)]
+    public async Task 購入しなかったら_オフに戻して理由を出す(SyncPurchaseResult result, SyncStatus status)
+    {
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.NotLicensed);
+        prompts.ConfirmPurchaseAsync().Returns(true);
+        entitlement.PurchaseSyncAsync().Returns(result);
+        await viewModel.OnLaunchedAsync();
+
+        viewModel.IsEnabled = true;
+        await WaitUntilAsync(() => !viewModel.IsEnabled);
+
+        viewModel.Status.ShouldBe(status);
+        await sync.DidNotReceive().EnableAsync(Arg.Any<CancellationToken>());
+        requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task 購入を確かめられないときも_オンにするときは購入の画面に進む()
+    {
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.Unknown);
+        prompts.ConfirmPurchaseAsync().Returns(true);
+        entitlement.PurchaseSyncAsync().Returns(SyncPurchaseResult.AlreadyPurchased);
+        await viewModel.OnLaunchedAsync();
+
+        viewModel.IsEnabled = true;
+        await WaitUntilAsync(() => requests.Count == 1);
+
+        await entitlement.Received(1).PurchaseSyncAsync();
+    }
+
+    [Fact]
+    public async Task 起動したときにライセンスが無くなっていたら_同期を止める()
+    {
+        entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.NotLicensed);
+
+        await viewModel.OnLaunchedAsync();
+
+        await sync.Received(1).DisableAsync(Arg.Any<CancellationToken>());
+        viewModel.IsEnabled.ShouldBeFalse();
+        viewModel.Status.ShouldBe(SyncStatus.LicenseLost);
+        requests.ShouldBeEmpty();
+        await prompts.DidNotReceive().ConfirmPurchaseAsync();
+    }
+
+    [Fact]
+    public async Task 起動したときにライセンスを確かめられなくても_同期を続ける()
+    {
+        entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.Unknown);
+
+        await viewModel.OnLaunchedAsync();
+
+        await sync.DidNotReceive().DisableAsync(Arg.Any<CancellationToken>());
+        viewModel.IsEnabled.ShouldBeTrue();
+        requests.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ライセンスを確かめるときの例外は_確かめられなかったとして同期を続ける()
+    {
+        entitlement.GetSyncLicenseAsync().Returns<SyncLicenseState>(_ => throw new InvalidOperationException("ストア"));
+
+        await viewModel.OnLaunchedAsync();
+
+        viewModel.IsEnabled.ShouldBeTrue();
+        requests.Count.ShouldBe(1);
     }
 
     // ---- 内部 ----

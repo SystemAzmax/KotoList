@@ -174,19 +174,26 @@ v2 に入れないもの：iOS 版（Uno Platform。設計書 2.2）、Android �
 - 一覧と詳細ペインの読み込み直しは `MainViewModel.ReloadAfterSyncAsync`。同期の前に詳細ペインの保存していない変更を保存し、保存していない入力がある間は受け取ったタイトルとメモで上書きしない
 - 一覧の並びが同じ値のときは、作った日時、ID の順にした（形式の文書 3.3）
 - Windows サンドボックスで、開発版のアプリ（PC-B）と、同じ同期フォルダーを使う確認用のツール（PC-A。`KotoList.Sync` で同期するコンソールのアプリ）を動かして確かめた（2026-12-21、18 項目すべて OK）：OneDrive が無いときの案内、2 台目として始める（始め方を聞かず、既定のリストは 1 つにまとまる）、同期フォルダーの場所の表示、PC-B で足したタスクが変えてから 2 秒後の同期で届く、PC-A の変更（タイトル、追加、完了）を「今すぐ同期」で受け取って表示中の一覧に出る、前面にいる間の 1 分ごとの同期、リストの削除、両方にデータがあるときの始め方のダイアログと「合わせる」、英語の設定画面と始め方のダイアログ、「あとで」の表示
-- 残り：実際の OneDrive を使った 2 台の PC での確認（ユーザーと行う）。サンドボックスでは確かめていないもの：OneDrive がファイルを届けるまでの遅れ、片方をオフラインにして変えたもの、OneDrive が作る競合のファイル（「sync 2」など）、繰り返しの完了、To Do の取り込み（ネットワークが要る）、「消された可能性がある」もののダイアログ（90 日たたないと出ない）
+- 残り：実際の OneDrive を使った 2 台の PC での確認（ユーザーと行う。手順は `docs/sync-check-guide.md`）。サンドボックスでは確かめていないもの：OneDrive がファイルを届けるまでの遅れ、片方をオフラインにして変えたもの、OneDrive が作る競合のファイル（「sync 2」など）、繰り返しの完了、To Do の取り込み（ネットワークが要る）、「消された可能性がある」もののダイアログ（90 日たたないと出ない）
 
 ---
 
 ## 7. フェーズ 5：購入
 
-- [ ] Partner Center で、同期の**買い切り**のアドオン（種類は「持続型」、期間は「無期限」）を作る。価格は未決
-- [ ] `IEntitlementService` を、`Windows.Services.Store` の `StoreContext` でアドオンのライセンスを確かめる実装に替える（WinUI 側に置く）。メソッドの名前も買い切りに合わせて直す（`HasSyncSubscriptionAsync` → `HasSyncLicenseAsync` など）
-- [ ] 購入の画面：同期をオンにしようとしたときに、まだ買っていなければ説明と「購入」のボタンを出す（`RequestPurchaseAsync`）
-- [ ] オフラインのときは、Windows が持っているライセンスの情報で判断する。確かめられないときに、すでに同期している人の同期を止めない
-- [ ] 返金などでライセンスが無くなったら、同期を止める。端末の中のデータと同期フォルダーのファイルはそのまま残す
-- [ ] Debug ビルド（別のアプリ「ことリスト (開発版)」）ではストアのライセンスを取れないので、偽物の実装に差し替えて試せるようにする
-- [ ] ストアで実際に買えることを、提出前のテスト（Partner Center のテスト用の配布など）で確かめる
+- [ ] Partner Center で、同期の**買い切り**のアドオン（種類は「持続型」、期間は「無期限」）を作る。価格は未決。入れる内容は `docs/StoreAddOns.md`。作ったら Store ID を `StoreEntitlementService.SyncStoreId` に入れる
+- [x] `IEntitlementService` を、`Windows.Services.Store` の `StoreContext` でアドオンのライセンスを確かめる実装に替える（WinUI 側に置く）。メソッドの名前も買い切りに合わせて直す（`HasSyncSubscriptionAsync` → `HasSyncLicenseAsync` など）
+- [x] 購入の画面：同期をオンにしようとしたときに、まだ買っていなければ説明と「購入」のボタンを出す（`RequestPurchaseAsync`）
+- [x] オフラインのときは、Windows が持っているライセンスの情報で判断する。確かめられないときに、すでに同期している人の同期を止めない
+- [x] 返金などでライセンスが無くなったら、同期を止める。端末の中のデータと同期フォルダーのファイルはそのまま残す
+- [x] Debug ビルド（別のアプリ「ことリスト (開発版)」）ではストアのライセンスを取れないので、偽物の実装に差し替えて試せるようにする
+- [ ] ストアで実際に買えることを、提出前のテスト（Partner Center のテスト用の配布など）で確かめる。手順は `docs/StoreAddOns.md` の「提出の順番」
+
+メモ（2026-12-22）
+
+- `IEntitlementService` は `GetSyncLicenseAsync`（購入済み／未購入／確かめられない）と `PurchaseSyncAsync` にした。v1 の `FreeEntitlementService` は消した
+- ストア版は `StoreEntitlementService`（`StoreContext.GetAppLicenseAsync` の `AddOnLicenses` と `RequestPurchaseAsync`）、開発版は `DebugEntitlementService`（購入したことを `LocalState\debug-sync-license.txt` で覚える。BuildGuide の「開発版での同期のアドオンの購入」）
+- 同期をオンにするときに購入していなければ、説明のダイアログ →「購入」→ ストアの購入の画面。起動したときにライセンスが無くなっていたら同期をオフにし、設定画面に理由を出す（設計書 10.2）
+- 残り：Partner Center でのアドオンの作成と Store ID、価格、ストアでの購入の確認
 
 ---
 

@@ -37,6 +37,12 @@ public enum SyncStatus
 
     /// <summary>失敗した。次の同期でまたやる。</summary>
     Failed,
+
+    /// <summary>同期のアドオンを購入できなかった（ストアにつながらないなど）。同期はオフのまま。</summary>
+    PurchaseFailed,
+
+    /// <summary>同期のアドオンのライセンスが無くなった（返金など）ので、同期を止めた。データとファイルは残す。</summary>
+    LicenseLost,
 }
 
 /// <summary>同期で利用者に選んでもらうこと（実装は UI 側のダイアログ）。</summary>
@@ -49,6 +55,10 @@ public interface ISyncPrompts
     /// <summary>「ほかの端末で消された可能性がある」ものをどうするか選んでもらう（同期の形式 3.9）。</summary>
     /// <returns>選んだこと。「あとで」なら null。</returns>
     Task<SyncPendingDecision?> ChoosePendingDecisionAsync(SyncPendingSummary summary);
+
+    /// <summary>同期のアドオンを購入するか聞く（同期をオンにしようとして、まだ購入していないとき。設計書 10.2）。</summary>
+    /// <returns>「購入」を選んだら true。</returns>
+    Task<bool> ConfirmPurchaseAsync();
 }
 
 /// <summary>
@@ -66,6 +76,7 @@ public sealed partial class SyncViewModel : ObservableObject
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
 
     private readonly ISyncService sync;
+    private readonly IEntitlementService entitlement;
     private readonly ISyncPrompts prompts;
     private readonly TimeProvider time;
     private readonly ILogger log;
@@ -84,16 +95,19 @@ public sealed partial class SyncViewModel : ObservableObject
 
     public SyncViewModel(
         ISyncService sync,
+        IEntitlementService entitlement,
         TaskService taskService,
         ISyncPrompts prompts,
         TimeProvider time,
         ILogger<SyncViewModel>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(sync);
+        ArgumentNullException.ThrowIfNull(entitlement);
         ArgumentNullException.ThrowIfNull(taskService);
         ArgumentNullException.ThrowIfNull(prompts);
         ArgumentNullException.ThrowIfNull(time);
         this.sync = sync;
+        this.entitlement = entitlement;
         this.prompts = prompts;
         this.time = time;
         log = logger ?? NullLogger<SyncViewModel>.Instance;
@@ -151,6 +165,14 @@ public sealed partial class SyncViewModel : ObservableObject
         }
 
         launched = true;
+
+        // 返金などでライセンスが無くなっていたら、同期を止める。確かめられないときは止めない（設計書 10.2）
+        if (IsEnabled && await GetLicenseAsync() == SyncLicenseState.NotLicensed)
+        {
+            await StopForLostLicenseAsync();
+            return;
+        }
+
         await SyncAsync(isUserRequest: false, asksAboutPending: true);
     }
 
@@ -158,15 +180,7 @@ public sealed partial class SyncViewModel : ObservableObject
     public async Task LoadSettingsAsync()
     {
         var settings = await sync.GetSettingsAsync();
-        loading = true;
-        try
-        {
-            IsEnabled = settings.IsEnabled;
-        }
-        finally
-        {
-            loading = false;
-        }
+        SetEnabledWithoutSync(settings.IsEnabled);
 
         FolderPath = settings.FolderPath;
         LastSyncedAt = settings.LastSyncedAt;
@@ -278,6 +292,12 @@ public sealed partial class SyncViewModel : ObservableObject
         {
             if (enabled)
             {
+                if (!await EnsureLicenseAsync())
+                {
+                    SetEnabledWithoutSync(false);
+                    return;
+                }
+
                 await sync.EnableAsync();
                 startPostponed = false;
                 Status = SyncStatus.Ready;
@@ -295,6 +315,83 @@ public sealed partial class SyncViewModel : ObservableObject
         {
             LogFailed(log, ex);
             Status = SyncStatus.Failed;
+        }
+    }
+
+    /// <summary>
+    /// 同期のアドオンを購入しているか確かめ、していなければ購入するか聞いて、購入の画面を出す。
+    /// </summary>
+    /// <returns>購入していて、同期をオンにしてよければ true。</returns>
+    private async Task<bool> EnsureLicenseAsync()
+    {
+        // 確かめられなかったときも、購入の画面に進む（買ってあれば、ストアが「購入済み」と答える）
+        if (await GetLicenseAsync() == SyncLicenseState.Licensed)
+        {
+            return true;
+        }
+
+        if (!await prompts.ConfirmPurchaseAsync())
+        {
+            Status = SyncStatus.Off;
+            return false;
+        }
+
+        var result = await entitlement.PurchaseSyncAsync();
+        LogPurchased(log, result);
+        switch (result)
+        {
+            case SyncPurchaseResult.Succeeded or SyncPurchaseResult.AlreadyPurchased:
+                return true;
+            case SyncPurchaseResult.Canceled:
+                Status = SyncStatus.Off;
+                return false;
+            default:
+                Status = SyncStatus.PurchaseFailed;
+                return false;
+        }
+    }
+
+    private async Task<SyncLicenseState> GetLicenseAsync()
+    {
+        try
+        {
+            return await entitlement.GetSyncLicenseAsync();
+        }
+        catch (Exception ex)
+        {
+            LogLicenseCheckFailed(log, ex);
+            return SyncLicenseState.Unknown;
+        }
+    }
+
+    /// <summary>ライセンスが無くなったので、同期をオフにする（端末の中のデータと同期フォルダーのファイルは残す）。</summary>
+    private async Task StopForLostLicenseAsync()
+    {
+        LogLicenseLost(log);
+        try
+        {
+            await sync.DisableAsync();
+        }
+        catch (Exception ex)
+        {
+            LogFailed(log, ex);
+        }
+
+        SetEnabledWithoutSync(false);
+        Status = SyncStatus.LicenseLost;
+    }
+
+    /// <summary>オン・オフの表示だけを変える（同期を始めたり、やめたりしない）。</summary>
+    private void SetEnabledWithoutSync(bool value)
+    {
+        loading = true;
+        try
+        {
+            IsEnabled = value;
+        }
+        finally
+        {
+            loading = false;
         }
     }
 
@@ -463,6 +560,15 @@ public sealed partial class SyncViewModel : ObservableObject
             await reload();
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "同期のアドオンの購入: {Result}")]
+    private static partial void LogPurchased(ILogger logger, SyncPurchaseResult result);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "同期のアドオンのライセンスを確かめられませんでした。")]
+    private static partial void LogLicenseCheckFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "同期のアドオンのライセンスが無いため、同期を止めました。")]
+    private static partial void LogLicenseLost(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "同期の処理に失敗しました。")]
     private static partial void LogFailed(ILogger logger, Exception exception);

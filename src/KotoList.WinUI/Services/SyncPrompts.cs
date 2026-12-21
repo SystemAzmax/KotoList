@@ -8,7 +8,7 @@ using Microsoft.Windows.ApplicationModel.Resources;
 namespace KotoList.WinUI.Services;
 
 /// <summary>
-/// 同期で利用者に選んでもらうダイアログ（同期の形式 3.8 の始め方と、3.9 の消された可能性があるもの）。
+/// 同期で利用者に選んでもらうダイアログ（同期の形式 3.8 の始め方、3.9 の消された可能性があるもの、設計書 10.2 の購入）。
 /// ダイアログを出せないとき（ほかのダイアログを表示中、ウィンドウが無いなど）は「あとで」とする。
 /// </summary>
 internal sealed class SyncPrompts : ISyncPrompts
@@ -89,6 +89,18 @@ internal sealed class SyncPrompts : ISyncPrompts
             ContentDialogResult.Secondary => SyncPendingDecision.RestoreAll,
             _ => null,
         };
+    }
+
+    public async Task<bool> ConfirmPurchaseAsync()
+    {
+        var result = await ShowAsync(
+            Strings.GetString("SyncPurchaseDialog_Title"),
+            Wrapped(Strings.GetString("SyncPurchaseDialog_Message")),
+            Strings.GetString("SyncPurchaseDialog_Buy"),
+            secondaryButtonText: null,
+            Strings.GetString("Dialog_Cancel"),
+            ContentDialogButton.Primary);
+        return result == ContentDialogResult.Primary;
     }
 
     /// <summary>どちらかのデータが消える合わせ方を、もう一度確かめる。</summary>

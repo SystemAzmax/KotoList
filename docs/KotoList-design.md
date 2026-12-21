@@ -265,9 +265,12 @@ public interface ITaskImporter                // 実装は Import.MsTodo
     Task<ImportResult> ImportAsync(ImportOptions options, IProgress<ImportProgress>? progress, CancellationToken ct = default);
 }
 
-public interface IEntitlementService          // v1 では常に「無料」を返すスタブ。1.1.0 でストアのアドオンを確かめる実装に替える
+// 同期のアドオン（買い切り）の判定と購入（10.2）。実装は WinUI 側：ストア版は StoreEntitlementService（StoreContext）、
+// 開発版（Debug）は DebugEntitlementService（ストアにつながず、購入したことをローカル フォルダーのファイルで覚える）
+public interface IEntitlementService
 {
-    Task<bool> HasSyncSubscriptionAsync();
+    Task<SyncLicenseState> GetSyncLicenseAsync();   // Licensed / NotLicensed / Unknown（確かめられない）
+    Task<SyncPurchaseResult> PurchaseSyncAsync();   // ストアの購入の画面を出す
 }
 
 // 同期のための読み書き（実装は Data.Local）。削除の記録も扱い、受け取った値を日時を書き換えずに保存する
@@ -478,6 +481,10 @@ public interface ILocalChangeGate
   - 各国の税、返金、カードの処理をストアに任せられる
 - 購入は Windows のストアのアカウントに結びつく。アプリは `Windows.Services.Store` の `StoreContext` でアドオンのライセンスを確かめる（`IEntitlementService` の実装を WinUI 側に置く）
 - オフラインのときは Windows が持っているライセンスの情報で判断する。返金などでライセンスが無くなったら同期を止め、端末の中のデータと同期フォルダーのファイルは残す
+- 確かめるとき（`SyncViewModel`）
+  - 同期をオンにするとき：購入していなければ、説明のダイアログ（買い切りであること、同じ Microsoft アカウントのほかの PC でも使えること）を出し、「購入」でストアの購入の画面を出す。やめたとき・買えなかったときはオフに戻す。確かめられなかったときも購入の画面に進む（買ってあれば、ストアが「購入済み」と答える）
+  - 起動したとき：同期がオンで、ライセンスが無ければ（`NotLicensed`）同期をオフにし、設定画面に理由を出す。確かめられないとき（`Unknown`）は止めない
+- アドオンの登録内容は [StoreAddOns.md](StoreAddOns.md)
 - 当初の案（サブスクリプション型アドオン、購入をサーバーでアカウントに結びつけ、iOS でも同じプランを売る）は、サーバーをやめたので見送った
 
 ### 10.3 将来の iOS 版

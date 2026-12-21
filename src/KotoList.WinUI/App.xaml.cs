@@ -271,7 +271,14 @@ public partial class App : Application
 
         // Core
         services.AddSingleton<IClock, SystemClock>();
-        services.AddSingleton<IEntitlementService, FreeEntitlementService>();
+#if DEBUG
+        // 開発版はストアのライセンスを取れないので、偽物で試す（設計書 10.2）
+        services.AddSingleton<IEntitlementService>(_ => new DebugEntitlementService(ApplicationData.Current.LocalFolder.Path));
+#else
+        services.AddSingleton<IEntitlementService>(sp => new StoreEntitlementService(
+            () => MainWindow is { } w ? WinRT.Interop.WindowNative.GetWindowHandle(w) : 0,
+            sp.GetRequiredService<ILogger<StoreEntitlementService>>()));
+#endif
         services.AddSingleton<TaskService>();
         services.AddSingleton<ILocalChangeGate>(sp => sp.GetRequiredService<TaskService>());
         services.AddSingleton(TimeProvider.System);
