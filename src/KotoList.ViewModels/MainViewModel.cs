@@ -79,15 +79,6 @@ public sealed partial class MainViewModel(
     [ObservableProperty]
     public partial int PendingCompletedCount { get; set; }
 
-    /// <summary>
-    /// チェックを入れたが、まだ完了済みに移していないタスクの ID。アプリを閉じるまで覚えておく
-    /// （別のリストを開いて戻っても、その場に残す）。
-    /// </summary>
-    private readonly HashSet<Guid> pendingCompletedIds = [];
-
-    /// <summary>今表示している一覧（リストやスマートリストのキー、検索のキーワード）。</summary>
-    private string? shownViewKey;
-
     public bool IsSearching => SearchKeyword is not null;
 
     /// <summary>タスクを追加できるか（完了済みと検索結果には追加できない）。</summary>
@@ -286,8 +277,6 @@ public sealed partial class MainViewModel(
             return;
         }
 
-        // 別の一覧を開いたので、読み込みが終わる前に戻ってきても、残しているタスクを戻さない
-        shownViewKey = null;
         SearchKeyword = null;
         SelectedTask = null;
         ReloadTasksCommand.Execute(null);
@@ -322,16 +311,6 @@ public sealed partial class MainViewModel(
         var version = ++loadVersion;
         var today = clock.Today;
 
-        // 同じ一覧を読み込み直すときは、その場に残しているタスクの位置を覚えておく。
-        // スマートリスト（重要・計画済み・すべて）は完了したタスクを読み込まないので、あとで同じ位置に戻す
-        var viewKey = SearchKeyword is { } searching ? "search:" + searching : SelectedNavItem?.Key;
-        var keptPositions = viewKey == shownViewKey
-            ? ActiveTasks
-                .Select((t, index) => (Index: index, t.Id))
-                .Where(p => pendingCompletedIds.Contains(p.Id))
-                .ToList()
-            : [];
-
         IReadOnlyList<TaskItem> loaded;
         if (SearchKeyword is { } keyword)
         {
@@ -350,43 +329,24 @@ public sealed partial class MainViewModel(
             loaded = [];
         }
 
-        // スマートリストの「完了済み」では、すべて完了済みの側に出す
-        var keepPending = SelectedNavItem?.SmartList != SmartListKind.Completed || SearchKeyword is not null;
-        List<(int Index, TaskItem Item)> restored = [];
-        if (keepPending)
-        {
-            foreach (var (index, id) in keptPositions.Where(p => loaded.All(item => item.Id != p.Id)))
-            {
-                // 一覧の条件から外れたタスク（重要の印を外した、期限を消したなど）は戻さない
-                if (await items.GetAsync(id) is { IsCompleted: true, IsDeleted: false } item && BelongsToShownView(item, today))
-                {
-                    restored.Add((index, item));
-                }
-            }
-        }
-
         // 読み込み中に別のリストが選ばれたら、古い結果は捨てる
         if (version != loadVersion)
         {
             return;
         }
 
-        shownViewKey = viewKey;
-
+        // その場に残しているタスク（同期でほかの端末から受け取ったものも）は、未完了のタスクと並べて出す。
+        // スマートリストの「完了済み」では、すべて完了済みの側に出す
+        var keepInPlace = SelectedNavItem?.SmartList != SmartListKind.Completed || SearchKeyword is not null;
         var selectedId = SelectedTask?.Id;
         ActiveTasks.Clear();
         CompletedTasks.Clear();
-        var pending = restored.Count;
+        var pending = 0;
         foreach (var item in loaded)
         {
-            var stays = item.IsCompleted && keepPending && pendingCompletedIds.Contains(item.Id);
+            var stays = item.IsCompleted && keepInPlace && item.StaysInPlace;
             pending += stays ? 1 : 0;
             (item.IsCompleted && !stays ? CompletedTasks : ActiveTasks).Add(new TaskItemViewModel(item, today));
-        }
-
-        foreach (var (index, item) in restored)
-        {
-            ActiveTasks.Insert(Math.Min(index, ActiveTasks.Count), new TaskItemViewModel(item, today));
         }
 
         CompletedCount = CompletedTasks.Count;
@@ -395,17 +355,6 @@ public sealed partial class MainViewModel(
             ? null
             : ActiveTasks.Concat(CompletedTasks).FirstOrDefault(t => t.Id == selectedId);
     }
-
-    /// <summary>完了したかどうかを除いて、表示している一覧（リストかスマートリスト）に入るタスクか。</summary>
-    private bool BelongsToShownView(TaskItem item, DateOnly today) => SelectedNavItem switch
-    {
-        { SmartList: { } kind } => SmartListRules.MatchesIgnoringCompletion(kind, today, item),
-        { ListId: { } listId } => item.ListId == listId,
-        _ => false,
-    };
-
-    /// <summary>検索を始めた・やめたときは、別の一覧として扱う。</summary>
-    partial void OnSearchKeywordChanged(string? value) => shownViewKey = null;
 
     /// <summary>タスクを追加したとき（画面で、追加したタスクまでスクロールするため）。</summary>
     public event EventHandler<TaskItemViewModel>? TaskAdded;
@@ -463,27 +412,18 @@ public sealed partial class MainViewModel(
             sounds.PlayTaskCompleted();
         }
 
-        // 繰り返しのタスクは、次の回をその場所に作るので、すぐに完了済みに移す
-        if (completed && task.Model.Recurrence is null && !settings.MoveCompletedTasksImmediately)
-        {
-            pendingCompletedIds.Add(task.Id);
-        }
-        else
-        {
-            pendingCompletedIds.Remove(task.Id);
-        }
-
-        await taskService.SetCompletedAsync(task.Id, completed);
+        // 設定がオフなら、その場に残す（繰り返しのタスクは、次の回をその場所に作るので、残さずにすぐ移す。TaskService が決める）
+        await taskService.SetCompletedAsync(task.Id, completed, staysInPlace: !settings.MoveCompletedTasksImmediately);
         await ReloadTasksAsync();
     }
 
     /// <summary>
-    /// 「完了したタスクを片付ける」。チェックを入れてその場に残しているタスクを、すべて完了済みに移す。
+    /// 「完了したタスクを片付ける」。その場に残しているタスクを、すべてのリストで完了済みに移す（同期で、ほかの端末でも移る）。
     /// </summary>
     [RelayCommand]
     private async Task MovePendingCompletedTasksAsync()
     {
-        pendingCompletedIds.Clear();
+        await taskService.MoveStayingInPlaceTasksAsync();
         await ReloadTasksAsync();
     }
 

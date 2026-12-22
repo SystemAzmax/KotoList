@@ -9,34 +9,19 @@ namespace KotoList.Core.Domain;
 /// </summary>
 public static class SmartListRules
 {
-    /// <summary>スマートリストに含めるタスクの条件。</summary>
+    /// <summary>
+    /// スマートリストに含めるタスクの条件。
+    /// 「重要」「計画済み」「すべて」は、完了したタスクのうち、その場に残しているもの（<see cref="TaskItem.StaysInPlace"/>）だけを含める。
+    /// </summary>
     public static Expression<Func<TaskItem, bool>> GetPredicate(SmartListKind kind, DateOnly today) => kind switch
     {
         SmartListKind.MyDay => t => !t.IsDeleted && t.MyDayDate == today,
-        SmartListKind.Important => t => !t.IsDeleted && t.IsImportant && !t.IsCompleted,
-        SmartListKind.Planned => t => !t.IsDeleted && t.DueDate != null && !t.IsCompleted,
-        SmartListKind.All => t => !t.IsDeleted && !t.IsCompleted,
+        SmartListKind.Important => t => !t.IsDeleted && t.IsImportant && (!t.IsCompleted || t.StaysInPlace),
+        SmartListKind.Planned => t => !t.IsDeleted && t.DueDate != null && (!t.IsCompleted || t.StaysInPlace),
+        SmartListKind.All => t => !t.IsDeleted && (!t.IsCompleted || t.StaysInPlace),
         SmartListKind.Completed => t => !t.IsDeleted && t.IsCompleted,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "対応していないスマートリストです。"),
     };
-
-    /// <summary>
-    /// 完了したかどうかを除いて、スマートリストの条件に合うか。
-    /// チェックを入れてその場に残しているタスクを、一覧に戻してよいかを決めるために使う
-    /// （「重要」「計画済み」「すべて」は完了したタスクを読み込まないため）。
-    /// </summary>
-    public static bool MatchesIgnoringCompletion(SmartListKind kind, DateOnly today, TaskItem task)
-    {
-        ArgumentNullException.ThrowIfNull(task);
-        return !task.IsDeleted && kind switch
-        {
-            SmartListKind.MyDay => task.MyDayDate == today,
-            SmartListKind.Important => task.IsImportant,
-            SmartListKind.Planned => task.DueDate != null,
-            SmartListKind.All => true,
-            _ => false,
-        };
-    }
 
     /// <summary>
     /// スマートリストでの並び順（データベースへのクエリ用）。

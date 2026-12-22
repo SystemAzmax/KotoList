@@ -192,6 +192,7 @@ public class MainViewModelTests
         await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.ActiveTasks[0]);
 
         item.IsCompleted.ShouldBeTrue();
+        item.StaysInPlace.ShouldBe(staysInPlace); // 同期でほかの端末にも伝えるため、データに記録する
         viewModel.ActiveTasks.Any(t => t.Id == item.Id).ShouldBe(staysInPlace);
         viewModel.CompletedTasks.Any(t => t.Id == item.Id).ShouldBe(!staysInPlace);
         viewModel.PendingCompletedCount.ShouldBe(staysInPlace ? 1 : 0);
@@ -203,6 +204,7 @@ public class MainViewModelTests
         var item = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V" };
         items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
         items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [item]);
+        ReturnStayingInPlace(item);
         await viewModel.InitializeAsync("タスク");
         viewModel.SelectedNavItem = viewModel.Lists[1];
         await viewModel.ReloadTasksCommand.ExecuteAsync(null);
@@ -214,21 +216,45 @@ public class MainViewModelTests
 
         await viewModel.MovePendingCompletedTasksCommand.ExecuteAsync(null);
 
+        item.StaysInPlace.ShouldBeFalse();
         viewModel.ActiveTasks.ShouldBeEmpty();
         viewModel.CompletedTasks.Select(t => t.Id).ShouldBe([item.Id]);
         viewModel.PendingCompletedCount.ShouldBe(0);
     }
 
     [Fact]
-    public async Task ToggleCompleted_完了を読み込まないスマートリストでも_表示している間はその場に残す()
+    public async Task Reload_ほかの端末でその場に残したタスクも_その場に出す()
+    {
+        // 同期で受け取ったタスク（この端末ではチェックを入れていない）
+        var received = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V", IsCompleted = true, StaysInPlace = true };
+        var done = new TaskItem { ListId = workList.Id, Title = "B", SortKey = "W", IsCompleted = true };
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [received, done]);
+        await viewModel.InitializeAsync("タスク");
+
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["A"]);
+        viewModel.CompletedTasks.Select(t => t.Title).ShouldBe(["B"]);
+        viewModel.PendingCompletedCount.ShouldBe(1);
+    }
+
+    /// <summary>その場に残しているタスクを返すようにする（「完了したタスクを片付ける」で読む）。</summary>
+    private void ReturnStayingInPlace(params TaskItem[] tasks) =>
+        items.GetStayingInPlaceAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => [.. tasks.Where(t => t.StaysInPlace)]);
+
+    [Fact]
+    public async Task ToggleCompleted_完了を読み込まないスマートリストでも_その場に残す()
     {
         var first = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V", IsImportant = true };
         var second = new TaskItem { ListId = workList.Id, Title = "B", SortKey = "W", IsImportant = true };
         items.GetAsync(first.Id, Arg.Any<CancellationToken>()).Returns(first);
+        ReturnStayingInPlace(first, second);
 
-        // 「重要」は未完了のタスクだけを返す
+        // 「重要」は、未完了のタスクと、その場に残しているタスクを返す
         items.GetSmartListAsync(SmartListKind.Important, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
-            .Returns(_ => [.. new[] { first, second }.Where(t => !t.IsCompleted)]);
+            .Returns(_ => [.. new[] { first, second }.Where(t => !t.IsCompleted || t.StaysInPlace)]);
         await viewModel.InitializeAsync("タスク");
         viewModel.SelectedNavItem = viewModel.SmartLists[1];
         await viewModel.ReloadTasksCommand.ExecuteAsync(null);
@@ -244,7 +270,7 @@ public class MainViewModelTests
         viewModel.PendingCompletedCount.ShouldBe(0);
     }
 
-    /// <summary>「重要」を開き、未完了のタスクだけを返すようにする。</summary>
+    /// <summary>「重要」を開き、未完了のタスクと、その場に残しているタスクだけを返すようにする。</summary>
     private async Task OpenImportantAsync(params TaskItem[] tasks)
     {
         foreach (var task in tasks)
@@ -253,7 +279,7 @@ public class MainViewModelTests
         }
 
         items.GetSmartListAsync(SmartListKind.Important, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
-            .Returns(_ => [.. tasks.Where(t => t.IsImportant && !t.IsCompleted)]);
+            .Returns(_ => [.. tasks.Where(t => t.IsImportant && (!t.IsCompleted || t.StaysInPlace))]);
         await viewModel.InitializeAsync("タスク");
         viewModel.SelectedNavItem = viewModel.SmartLists[1];
         await viewModel.ReloadTasksCommand.ExecuteAsync(null);
@@ -287,34 +313,36 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public async Task ToggleCompleted_別の一覧を開いて戻ると_スマートリストには戻さない()
+    public async Task ToggleCompleted_別の一覧を開いて戻っても_その場に残っている()
     {
         var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V", IsImportant = true };
+        var other = new TaskItem { ListId = workList.Id, Title = "B", SortKey = "W" };
         await OpenImportantAsync(task);
         await viewModel.ToggleCompletedCommand.ExecuteAsync(viewModel.ActiveTasks[0]);
 
-        // リストの読み込みを止めておき、終わる前に「重要」へ戻る。
-        // このとき一覧にはまだ前の「重要」の中身が出ているが、一覧を切り替えた時点で前の一覧の情報を消すので、戻さない
+        // リストを開いても、その場に残っている
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [task, other]);
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["A", "B"]);
+        viewModel.PendingCompletedCount.ShouldBe(1);
+
+        // リストの読み込みを止めておき、終わる前に「重要」へ戻る
         var listLoading = new TaskCompletionSource<IReadOnlyList<TaskItem>>();
         items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(listLoading.Task);
+        viewModel.SelectedNavItem = viewModel.SmartLists[0];
         viewModel.SelectedNavItem = viewModel.Lists[1];
-
-        // 一覧を切り替えたときに自動で始まった読み込み（止めてある）を取っておく
-        var staleLoad = viewModel.ReloadTasksCommand.ExecutionTask;
-        staleLoad.ShouldNotBeNull();
+        var staleLoad = viewModel.ReloadTasksCommand.ExecutionTask.ShouldNotBeNull();
         staleLoad.IsCompleted.ShouldBeFalse();
-        viewModel.ActiveTasks.Select(t => t.Id).ShouldBe([task.Id]);
 
         viewModel.SelectedNavItem = viewModel.SmartLists[1];
         await viewModel.ReloadTasksCommand.ExecuteAsync(null);
-
-        viewModel.ActiveTasks.ShouldBeEmpty();
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["A"]);
 
         // 遅れて終わったリストの読み込みの結果は捨てる
-        // （止めておいた読み込みが最後まで終わるのを待ってから確かめる）
-        listLoading.SetResult([task]);
+        listLoading.SetResult([task, other]);
         await staleLoad;
-        viewModel.ActiveTasks.ShouldBeEmpty();
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["A"]);
     }
 
     [Fact]
@@ -333,7 +361,9 @@ public class MainViewModelTests
         task.IsCompleted.ShouldBeFalse();
         viewModel.CompletedTasks.ShouldBeEmpty();
 
+        // その場に残しているタスクも、完了済みの側に出す
         task.IsCompleted = true;
+        task.StaysInPlace = true;
         await viewModel.ReloadTasksCommand.ExecuteAsync(null);
 
         viewModel.ActiveTasks.ShouldBeEmpty();

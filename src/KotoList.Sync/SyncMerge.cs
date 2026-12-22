@@ -357,6 +357,7 @@ public static class SyncMerge
                 Note = t.Note,
                 IsCompleted = t.IsCompleted,
                 CompletedAt = t.CompletedAt,
+                StaysInPlace = t.StaysInPlace,
                 IsImportant = t.IsImportant,
                 DueDate = t.DueDate,
                 ReminderAt = t.ReminderAt,

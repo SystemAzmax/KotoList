@@ -212,6 +212,9 @@ public sealed partial class MsTodoImporter(
         to.Note = from.Note;
         to.IsCompleted = from.IsCompleted;
         to.CompletedAt = from.CompletedAt;
+
+        // 完了でなくなったら、その場に残している印も外す（完了のままなら、ことリストでの表示はそのまま）
+        to.StaysInPlace &= to.IsCompleted;
         to.IsImportant = from.IsImportant;
         to.DueDate = from.DueDate;
         to.ReminderAt = from.ReminderAt;

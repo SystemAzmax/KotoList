@@ -181,6 +181,7 @@ public abstract class SyncEntity
 | Note | string? | メモ |
 | IsCompleted | bool | 完了 |
 | CompletedAt | DateTimeOffset? | 完了日時 |
+| StaysInPlace | bool | 完了にしたが、完了済みに移さず、一覧のその場に残しているか（7.2）。完了していないときは常に false |
 | IsImportant | bool | 重要フラグ |
 | DueDate | DateOnly? | 期限（日付のみ） |
 | ReminderAt | DateTimeOffset? | リマインダー日時 |
@@ -221,6 +222,8 @@ public abstract class SyncEntity
 | すべて | 未完了すべて |
 | 完了済み | `IsCompleted` |
 
+- 「重要」「予定」「すべて」の「未完了」には、完了にしたが、その場に残しているタスク（`StaysInPlace`。7.2）も含める
+
 ---
 
 ## 6. 主要インターフェース（KotoList.Core）
@@ -240,6 +243,7 @@ public interface ITaskItemRepository
     Task<IReadOnlyList<TaskItem>> GetSmartListAsync(SmartListKind kind, DateOnly today, CancellationToken ct = default);
     Task<IReadOnlyList<TaskItem>> SearchAsync(string keyword, CancellationToken ct = default);
     Task<TaskItem?> GetAsync(Guid id, CancellationToken ct = default);
+    Task<IReadOnlyList<TaskItem>> GetStayingInPlaceAsync(CancellationToken ct = default); // その場に残しているタスク（7.2）
     Task UpsertAsync(TaskItem item, CancellationToken ct = default);
     Task SoftDeleteAsync(Guid id, CancellationToken ct = default);
 }
@@ -321,8 +325,10 @@ public interface ILocalChangeGate
   - チェックを入れたタスクは、すぐには完了済みに移さず、その場に残す（データは完了として保存する）。一覧の下の「完了したタスクを片付ける」で、まとめて完了済みに移す
   - 設定「チェックを入れたら、すぐに完了済みに移す」（既定はオフ）をオンにすると、すぐに移す
   - 繰り返しのタスクは、次の回をその場所に作るので、常にすぐに移す
-  - その場に残しているタスクは、アプリを閉じるまで覚えておく（別のリストを開いて戻っても残る。起動し直すと完了済みにまとまる）。スマートリストの「完了済み」では残さない
-  - スマートリストの「重要」「計画済み」「すべて」は完了したタスクを読み込まないため、一覧を表示している間は、残しているタスクを同じ位置に戻して出す（重要の印を外したなど、一覧の条件から外れたタスクは戻さない）。別の一覧を開いて戻ったときは出さない（リストを開くと、その場に残っている）
+  - その場に残しているかは、タスクの `StaysInPlace` としてデータベースに保存し、同期する（同期の形式 2.3）。「完了したタスクを片付ける」を押すまで、別のリストを開いても、アプリを起動し直しても残る。同期しているときは、ほかの PC でもその場に残り、どちらかの PC で片付けると、両方で完了済みに移る
+  - 片付けるのは、すべてのリストのその場に残しているタスク（表示している一覧だけではない）。スマートリストの「完了済み」では残さない（すべて完了済みの側に出す）
+  - スマートリストの「重要」「計画済み」「すべて」は、完了したタスクのうち、その場に残しているものだけを読み込む（5.4 の条件に加える）。そのため、並び順のとおりの位置に出る
+  - バックアップには含めない。読み込むと、その場に残していたタスクは完了済みに移る
   - 検索結果は未完了のタスクを先に並べるため、残しているタスクは未完了のタスクの一番下に動く
   - 通知の「完了」から完了にしたタスクは、一覧を見ていない操作なので、その場に残さずにすぐ完了済みに移す
 - 削除（確認あり）

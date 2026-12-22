@@ -153,6 +153,58 @@ public class TaskServiceTests
         await reminders.Received(1).CancelAsync(item.Id);
     }
 
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)] // 繰り返しのタスクは、次の回を作るので残さない
+    public async Task SetCompleted_その場に残すかを記録する(bool staysInPlace, bool recurring, bool expected)
+    {
+        var item = new TaskItem
+        {
+            Title = "A",
+            SortKey = "V",
+            DueDate = new DateOnly(2026, 12, 10),
+            Recurrence = recurring ? new RecurrenceRule(RecurrenceFrequency.Daily) : null,
+        };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.SetCompletedAsync(item.Id, true, staysInPlace, TestContext.Current.CancellationToken);
+
+        item.IsCompleted.ShouldBeTrue();
+        item.StaysInPlace.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task SetCompleted_未完了に戻すと_その場に残す印も外す()
+    {
+        var item = new TaskItem { Title = "A", SortKey = "V", IsCompleted = true, CompletedAt = clock.UtcNow, StaysInPlace = true };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.SetCompletedAsync(item.Id, false, staysInPlace: true, TestContext.Current.CancellationToken);
+
+        item.IsCompleted.ShouldBeFalse();
+        item.StaysInPlace.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task MoveStayingInPlaceTasks_その場に残しているタスクを_すべて完了済みに移す()
+    {
+        TaskItem[] staying =
+        [
+            new() { Title = "A", SortKey = "V", IsCompleted = true, StaysInPlace = true },
+            new() { ListId = Guid.NewGuid(), Title = "B", SortKey = "V", IsCompleted = true, StaysInPlace = true },
+        ];
+        items.GetStayingInPlaceAsync(Arg.Any<CancellationToken>()).Returns(staying);
+        var changed = 0;
+        service.DataChanged += (_, _) => changed++;
+
+        await service.MoveStayingInPlaceTasksAsync(TestContext.Current.CancellationToken);
+
+        staying.ShouldAllBe(t => t.IsCompleted && !t.StaysInPlace);
+        await items.Received(2).UpsertAsync(Arg.Is<TaskItem>(t => !t.StaysInPlace), Arg.Any<CancellationToken>());
+        changed.ShouldBe(1); // 同期の「変えたとき」に使う
+    }
+
     [Fact]
     public async Task SetCompleted_繰り返しなら次の回を作り_元のタスクは完了のまま残す()
     {

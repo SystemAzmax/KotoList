@@ -288,6 +288,31 @@ public sealed class SyncServiceTests : IAsyncLifetime
         (await a.GetTasksAsync()).Count(t => !t.IsCompleted).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task その場に残した完了と_片付けたことを_ほかの端末に伝える()
+    {
+        var (_, taskId) = await StartBothWithTaskAsync();
+
+        // B でチェックを入れて、その場に残す
+        await b.Tasks.SetCompletedAsync(taskId, true, staysInPlace: true, Ct);
+        await b.SyncAsync();
+        await a.SyncAsync();
+
+        var received = (await a.GetTasksAsync()).ShouldHaveSingleItem();
+        received.IsCompleted.ShouldBeTrue();
+        received.StaysInPlace.ShouldBeTrue();
+
+        // A で「完了したタスクを片付ける」と、B でも完了済みに移る
+        Later();
+        await a.Tasks.MoveStayingInPlaceTasksAsync(Ct);
+        await a.SyncAsync();
+        await b.SyncAsync();
+
+        var moved = (await b.GetTasksAsync()).ShouldHaveSingleItem();
+        moved.IsCompleted.ShouldBeTrue();
+        moved.StaysInPlace.ShouldBeFalse();
+    }
+
     // ---- 90 日と、消された可能性があるもの（3.9） ----
 
     [Fact]

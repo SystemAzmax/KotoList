@@ -163,6 +163,14 @@ public sealed class TaskService(
     /// </summary>
     /// <returns>作った次の回のタスク。作らなかったときは null。</returns>
     public Task<TaskItem?> SetCompletedAsync(Guid taskId, bool completed, CancellationToken ct = default) =>
+        SetCompletedAsync(taskId, completed, staysInPlace: false, ct);
+
+    /// <summary>
+    /// 完了／未完了を切り替える。<paramref name="staysInPlace"/> が true なら、完了にしたタスクを
+    /// 完了済みに移さず、一覧のその場に残す（設計書 7.2。繰り返しのタスクは、次の回を作るので残さない）。
+    /// </summary>
+    /// <returns>作った次の回のタスク。作らなかったときは null。</returns>
+    public Task<TaskItem?> SetCompletedAsync(Guid taskId, bool completed, bool staysInPlace, CancellationToken ct = default) =>
         RunExclusiveAsync(async () =>
         {
             var item = await GetTaskOrThrowAsync(taskId, ct).ConfigureAwait(false);
@@ -173,6 +181,7 @@ public sealed class TaskService(
 
             item.IsCompleted = completed;
             item.CompletedAt = completed ? clock.UtcNow : null;
+            item.StaysInPlace = completed && staysInPlace && item.Recurrence is null;
             await items.UpsertAsync(item, ct).ConfigureAwait(false);
             await UpdateReminderAsync(item).ConfigureAwait(false);
 
@@ -188,6 +197,20 @@ public sealed class TaskService(
             }
 
             return next;
+        }, ct);
+
+    /// <summary>
+    /// 「完了したタスクを片付ける」。その場に残しているタスクを、すべてのリストで完了済みに移す（設計書 7.2）。
+    /// 同期で、ほかの端末でも完了済みに移る。
+    /// </summary>
+    public Task MoveStayingInPlaceTasksAsync(CancellationToken ct = default) =>
+        RunExclusiveAsync(async () =>
+        {
+            foreach (var item in await items.GetStayingInPlaceAsync(ct).ConfigureAwait(false))
+            {
+                item.StaysInPlace = false;
+                await items.UpsertAsync(item, ct).ConfigureAwait(false);
+            }
         }, ct);
 
     /// <summary>タイトルを変える。通知にはタイトルを出すので、リマインダーも予約し直す。</summary>

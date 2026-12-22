@@ -18,6 +18,12 @@ public class TaskItem : SyncEntity
     /// <summary>完了した日時（UTC）。</summary>
     public DateTimeOffset? CompletedAt { get; set; }
 
+    /// <summary>
+    /// 完了にしたが、まだ完了済みに移さず、一覧のその場に残しているか（設計書 7.2）。
+    /// 「完了したタスクを片付ける」で false にする。完了していないときは常に false。同期する（同期の形式 2.3）。
+    /// </summary>
+    public bool StaysInPlace { get; set; }
+
     /// <summary>重要フラグ。</summary>
     public bool IsImportant { get; set; }
 

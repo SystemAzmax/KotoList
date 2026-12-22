@@ -137,6 +137,27 @@ public sealed class RepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task その場に残しているタスクは_すべてと重要に出て_片付けるときに読める()
+    {
+        var list = await AddListAsync();
+        var staying = new TaskItem { ListId = list.Id, Title = "staying", SortKey = "V", IsImportant = true, IsCompleted = true, CompletedAt = clock.UtcNow, StaysInPlace = true };
+        var done = new TaskItem { ListId = list.Id, Title = "done", SortKey = "W", IsImportant = true, IsCompleted = true, CompletedAt = clock.UtcNow };
+        var active = new TaskItem { ListId = list.Id, Title = "active", SortKey = "X", IsImportant = true };
+        var deleted = new TaskItem { ListId = list.Id, Title = "deleted", SortKey = "Y", IsCompleted = true, StaysInPlace = true };
+        foreach (var item in new[] { staying, done, active, deleted })
+        {
+            await items.UpsertAsync(item, Ct);
+        }
+
+        await items.SoftDeleteAsync(deleted.Id, Ct);
+
+        (await items.GetSmartListAsync(SmartListKind.All, clock.Today, Ct)).Select(t => t.Title).ShouldBe(["staying", "active"]);
+        (await items.GetSmartListAsync(SmartListKind.Important, clock.Today, Ct)).Select(t => t.Title).ShouldBe(["staying", "active"]);
+        (await items.GetSmartListAsync(SmartListKind.Completed, clock.Today, Ct)).Select(t => t.Title).ShouldBe(["staying", "done"], ignoreOrder: true);
+        (await items.GetStayingInPlaceAsync(Ct)).ShouldHaveSingleItem().Title.ShouldBe("staying");
+    }
+
+    [Fact]
     public async Task GetSmartList_今日の予定は今日追加したものだけ()
     {
         var list = await AddListAsync();

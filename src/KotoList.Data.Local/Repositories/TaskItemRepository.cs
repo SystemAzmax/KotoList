@@ -48,6 +48,14 @@ public sealed class TaskItemRepository(IDbContextFactory<KotoListDbContext> fact
         return await db.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<TaskItem>> GetStayingInPlaceAsync(CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        return await db.Tasks.AsNoTracking()
+            .Where(t => t.StaysInPlace)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
     public async Task UpsertAsync(TaskItem item, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(item);

@@ -67,6 +67,9 @@ namespace KotoList.Data.Local.Migrations
                     b.Property<string>("SourceId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("StaysInPlace")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");

@@ -214,6 +214,7 @@ public static class SyncFormat
             writer.WriteString("sortKey", live ? task.SortKey : "");
             WriteNullableString(writer, "source", live ? task.Source : null);
             WriteNullableString(writer, "sourceId", live ? task.SourceId : null);
+            writer.WriteBoolean("staysInPlace", live && task.IsCompleted && task.StaysInPlace);
             writer.WriteStartArray("steps");
             if (live)
             {
@@ -261,6 +262,8 @@ public static class SyncFormat
         task.Note = obj.GetString("note");
         task.IsCompleted = obj.GetBoolean("isCompleted") ?? false;
         task.CompletedAt = obj.GetLenientTime("completedAt");
+        // 無ければ false（その場に残さない）。完了していなければ残さない
+        task.StaysInPlace = task.IsCompleted && (obj.GetBoolean("staysInPlace") ?? false);
         task.IsImportant = obj.GetBoolean("isImportant") ?? false;
         task.DueDate = obj.GetLenientDate("dueDate");
         task.ReminderAt = obj.GetLenientTime("reminderAt");

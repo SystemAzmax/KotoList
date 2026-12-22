@@ -202,6 +202,7 @@ public class SyncFormatTests
             Note = "低脂肪\n2 本",
             IsCompleted = true,
             CompletedAt = Updated,
+            StaysInPlace = true,
             IsImportant = true,
             DueDate = new DateOnly(2026, 12, 22),
             ReminderAt = new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero),
@@ -226,6 +227,7 @@ public class SyncFormatTests
         t.Note.ShouldBe("低脂肪\n2 本");
         t.IsCompleted.ShouldBeTrue();
         t.CompletedAt.ShouldBe(Updated);
+        t.StaysInPlace.ShouldBeTrue();
         t.IsImportant.ShouldBeTrue();
         t.DueDate.ShouldBe(new DateOnly(2026, 12, 22));
         t.ReminderAt.ShouldBe(task.ReminderAt);
@@ -294,6 +296,38 @@ public class SyncFormatTests
         read.Task.Title.ShouldBe("");
         read.Task.DueDate.ShouldBeNull();
         read.Steps.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(""", "isCompleted": true""", false)] // キーが無い（この版より前に書いたファイル）
+    [InlineData(""", "isCompleted": true, "staysInPlace": true""", true)]
+    [InlineData(""", "isCompleted": false, "staysInPlace": true""", false)] // 完了していなければ残さない
+    public void Task_その場に残しているかは_完了しているときだけ読む(string keys, bool expected)
+    {
+        var json = $$"""{ "formatVersion": 1, "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f", "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10", "updatedAt": "2026-12-21T03:10:00.000Z"{{keys}} }""";
+
+        SyncFormat.DecodeTask(Bytes(json)).Task.StaysInPlace.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Task_完了していないタスクと削除の記録には_その場に残す印を書かない()
+    {
+        var open = new TaskItem { ListId = Guid.NewGuid(), Title = "A", SortKey = "n", StaysInPlace = true, CreatedAt = Created, UpdatedAt = Updated };
+        var deleted = new TaskItem
+        {
+            ListId = Guid.NewGuid(),
+            Title = "B",
+            SortKey = "n",
+            IsCompleted = true,
+            StaysInPlace = true,
+            CreatedAt = Created,
+            UpdatedAt = Updated,
+            IsDeleted = true,
+            DeletedAt = Updated,
+        };
+
+        Encoding.UTF8.GetString(SyncFormat.EncodeTask(new SyncTaskRecord(open, []), DeviceId)).ShouldContain("\"staysInPlace\": false");
+        Encoding.UTF8.GetString(SyncFormat.EncodeTask(new SyncTaskRecord(deleted, []), DeviceId)).ShouldContain("\"staysInPlace\": false");
     }
 
     [Fact]
