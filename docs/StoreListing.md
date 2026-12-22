@@ -130,6 +130,6 @@ Keep your lists and tasks the same on your other Windows PCs with OneDrive, for 
 
 ## まだ決めていないこと
 
-- ~~スクリーンショット（日本語と英語。1366x768 以上を 1 枚以上。推奨は 4 枚程度）~~ → 済み。日本語と英語で 5 枚ずつ、1366x768 で撮った（`artifacts/store-screenshots/ja-JP` と `en-US`。Git の管理外）。ストアに並べる順は 01-myday（今日の予定）、02-list（リスト）、03-planned（予定）、04-import（To Do の取り込み）、05-dark（ダークテーマ）
+- ~~スクリーンショット（日本語と英語。1366x768 以上を 1 枚以上。推奨は 4 枚程度）~~ → 済み。日本語と英語で 5 枚ずつ、1366x768 で撮った（`artifacts/store-screenshots/ja-JP` と `en-US`。Git の管理外）。ストアに並べる順は 01-myday（今日の予定）、02-list（リスト）、03-planned（予定）、04-import（To Do の取り込み）、05-dark（ダークテーマ）。1.1.0 で 6 枚にして撮り直した（2026-12-22。Windows サンドボックスで、ストア用のパッケージを使った）。順は 01-myday、02-list、03-planned、04-sync（同期）、05-import（To Do の取り込み）、06-dark（ダークテーマ）。Partner Center では、前の 5 枚を消してから、言語ごとに 6 枚を上げる
 - ~~アプリアイコンとストアのロゴ（設計書 14 章）~~ → 済み。アプリのアイコンとパッケージ画像は `tools/IconGenerator/generate-icons.cs` で作る（docs/BuildGuide.md）。ストアのロゴには、同じスクリプトで作る 1024px の PNG を使う
 - ~~英語の発行元名（今は「あずま屋」。英語のプライバシーポリシーでは仮に「Azumaya」と書いた）~~ → 済み。ほかのアプリ（StoreReleaseKit の「名前と表記」）と同じく、発行元の表示名は日本語と英語とも「あずま屋」、開発元は「SystemAzmax」にした。プライバシーポリシーは、日本語と英語とも「SystemAzmax（開発者）」と書く
