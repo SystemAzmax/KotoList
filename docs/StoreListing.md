@@ -120,6 +120,12 @@ Keep your lists and tasks the same on your other Windows PCs with OneDrive, for 
 >
 > The "Import from Microsoft To Do" feature (Settings > Import from Microsoft To Do) signs in with a Microsoft account through Windows (WAM) and reads tasks via Microsoft Graph with the Tasks.Read permission only. Any Microsoft account that uses Microsoft To Do can be used to test it. The app never writes to To Do.
 
+## 制限付き機能（Restricted capabilities）
+
+パッケージに `runFullTrust` があるため、「申請オプション」で使う理由を求められる。審査の担当者に向けて英語で書き、500 文字（改行も 1 文字）に収める。下の文は 391 文字。承認されると、以後の更新では、権限を加えない限り書き直さなくてよい。
+
+> This is a desktop app (WinUI 3 / .NET 10), not a UWP app. runFullTrust is required to run its desktop executable in the MSIX package. It is a to-do list app that stores data on the user's PC. It only accesses its own app data, JSON files the user chooses for backup and restore, and, if the user turns on sync, its folder in the user's OneDrive. It does not require administrator privileges.
+
 ## まだ決めていないこと
 
 - ~~スクリーンショット（日本語と英語。1366x768 以上を 1 枚以上。推奨は 4 枚程度）~~ → 済み。日本語と英語で 5 枚ずつ、1366x768 で撮った（`artifacts/store-screenshots/ja-JP` と `en-US`。Git の管理外）。ストアに並べる順は 01-myday（今日の予定）、02-list（リスト）、03-planned（予定）、04-import（To Do の取り込み）、05-dark（ダークテーマ）。1.1.0 で 6 枚にして撮り直した（2026-12-22。Windows サンドボックスで、ストア用のパッケージを使った）。順は 01-myday、02-list、03-planned、04-sync（同期）、05-import（To Do の取り込み）、06-dark（ダークテーマ）。Partner Center では、前の 5 枚を消してから、言語ごとに 6 枚を上げる
