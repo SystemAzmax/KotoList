@@ -43,17 +43,9 @@ public sealed partial class SettingsView : UserControl
 
     // ---- 同期（設計書 10 章、同期の形式） ----
 
-    /// <summary>同期の項目を出すか（機能フラグ）。</summary>
-    public static bool IsSyncEnabled => FeatureFlags.IsSyncEnabled;
-
     /// <summary>同期の設定を読み直す（設定画面を開いたとき）。</summary>
     public async void RefreshSync()
     {
-        if (!IsSyncEnabled)
-        {
-            return;
-        }
-
         try
         {
             await Sync.LoadSettingsAsync();
@@ -278,10 +270,7 @@ public sealed partial class SettingsView : UserControl
             // 読み込みと同期が重ならないよう、読み込み終わるまで同期を止める。読み込めたら、
             // 次の同期を「この端末のデータを使う」として行う（同期の形式 3.8）
             var restored = false;
-            if (IsSyncEnabled)
-            {
-                await Sync.BeginBackupRestoreAsync();
-            }
+            await Sync.BeginBackupRestoreAsync();
 
             try
             {
@@ -305,10 +294,7 @@ public sealed partial class SettingsView : UserControl
             }
             finally
             {
-                if (IsSyncEnabled)
-                {
-                    await EndBackupRestoreAsync(restored);
-                }
+                await EndBackupRestoreAsync(restored);
             }
         }
         finally
@@ -343,7 +329,7 @@ public sealed partial class SettingsView : UserControl
                     file.ExportedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture),
                     file.ListCount,
                     file.TaskCount)
-                    + (IsSyncEnabled && Sync.IsEnabled ? "\n\n" + Strings.GetString("ImportDialog_SyncNote") : ""),
+                    + (Sync.IsEnabled ? "\n\n" + Strings.GetString("ImportDialog_SyncNote") : ""),
                 TextWrapping = TextWrapping.Wrap,
             },
             PrimaryButtonText = Strings.GetString("Dialog_Replace"),

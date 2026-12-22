@@ -35,21 +35,18 @@ public sealed partial class MainWindow : Window
 
         // 同期のきっかけ：前面に戻ったときと、前面にいる間の決まった間隔（同期の形式 4 章）。
         // 同期のきっかけはアプリに 1 つだけで、画面のスレッドで作る（ここが最初）
-        if (FeatureFlags.IsSyncEnabled)
+        var sync = App.Services.GetRequiredService<SyncViewModel>();
+        Activated += (_, e) =>
         {
-            var sync = App.Services.GetRequiredService<SyncViewModel>();
-            Activated += (_, e) =>
+            if (e.WindowActivationState == WindowActivationState.Deactivated)
             {
-                if (e.WindowActivationState == WindowActivationState.Deactivated)
-                {
-                    sync.OnDeactivated();
-                }
-                else
-                {
-                    sync.OnActivated();
-                }
-            };
-        }
+                sync.OnDeactivated();
+            }
+            else
+            {
+                sync.OnActivated();
+            }
+        };
     }
 
     /// <summary>タスクを開く（通知から開いたとき）。</summary>

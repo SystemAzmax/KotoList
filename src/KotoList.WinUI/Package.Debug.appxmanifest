@@ -18,7 +18,7 @@
   <Identity
     Name="F0C48714.KotoList.Dev"
     Publisher="CN=984901FF-A7B3-415C-B173-06EC90101C99"
-    Version="1.0.0.0" />
+    Version="1.1.0.0" />
 
   <!-- ストアとの関連付けで追加されたもの。PhonePublisherId が無いとマニフェストの検証で登録に失敗するため（DEP0700）、
        WinUI のテンプレートと同じく 0 の GUID を入れている -->

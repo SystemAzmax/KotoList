@@ -144,17 +144,14 @@ public sealed partial class ShellPage : Page
         ImportSuggestionBar.IsOpen = IsMsTodoImportEnabled && Settings.ShowImportSuggestion;
 
         // 同期（同期の形式 3.10、4 章）：同期の前に詳細ペインの編集中の内容を保存し、受け取ったら読み込み直す
-        if (Sync is { } sync)
-        {
-            sync.BeforeSync = ViewModel.SaveDetailChangesAsync;
-            sync.AfterDataReceived = ReloadAfterSyncAsync;
-            await sync.OnLaunchedAsync();
-        }
+        var sync = Sync;
+        sync.BeforeSync = ViewModel.SaveDetailChangesAsync;
+        sync.AfterDataReceived = ReloadAfterSyncAsync;
+        await sync.OnLaunchedAsync();
     }
 
-    /// <summary>同期のきっかけ。機能フラグが off なら null。</summary>
-    private static SyncViewModel? Sync =>
-        FeatureFlags.IsSyncEnabled ? App.Services.GetRequiredService<SyncViewModel>() : null;
+    /// <summary>同期のきっかけ（アプリに 1 つだけのもの）。</summary>
+    private static SyncViewModel Sync => App.Services.GetRequiredService<SyncViewModel>();
 
     /// <summary>
     /// 同期で受け取った変更を、リストと一覧と詳細ペインに反映する。設定画面を開いていたら、開いたままにする。
@@ -190,10 +187,7 @@ public sealed partial class ShellPage : Page
     public async Task ShowMsTodoImportAsync()
     {
         // 取り込む前に同期を済ませ、重複の確かめを同期したデータで行う（同期の形式 3.7）
-        if (Sync is { } sync)
-        {
-            await sync.SyncInBackgroundAsync();
-        }
+        await Sync.SyncInBackgroundAsync();
 
         var dialog = new MsTodoImportDialog { XamlRoot = XamlRoot, RequestedTheme = MainWindow.DialogTheme(XamlRoot) };
         await DialogQueue.ShowAsync(dialog);
@@ -205,10 +199,7 @@ public sealed partial class ShellPage : Page
             await ReloadAllAsync();
 
             // 取り込みは TaskService を通らないので、変えたことを知らせる代わりにここで同期する
-            if (Sync is { } syncAfterImport)
-            {
-                await syncAfterImport.SyncInBackgroundAsync();
-            }
+            await Sync.SyncInBackgroundAsync();
         }
     }
 

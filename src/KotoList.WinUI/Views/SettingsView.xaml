@@ -80,8 +80,8 @@
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 TextWrapping="Wrap" />
 
-            <!-- 同期（設計書 10 章、同期の形式）。機能フラグが off なら出さない -->
-            <StackPanel Spacing="8" Visibility="{x:Bind local:SettingsView.IsSyncEnabled}">
+            <!-- 同期（設計書 10 章、同期の形式） -->
+            <StackPanel Spacing="8">
                 <TextBlock x:Uid="SettingsSyncHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock
                     x:Uid="SettingsSyncDescription"

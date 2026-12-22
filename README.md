@@ -11,8 +11,9 @@ KotoList is a simple, lightweight task manager for Windows, made as a new home f
 - Get reminders as Windows notifications, even when the app is closed
 - See your tasks in My Day, Important, Planned, All, and Completed
 - Search titles, notes, and steps, and use keyboard shortcuts
+- Sync your lists and tasks with your other Windows PCs through OneDrive, for free
 - Back up all your data to a JSON file and restore it
-- All your data stays on your PC. No account to create, no ads
+- Your data stays on your PC and in your own OneDrive, and is never sent to the developer. No account to create, no ads
 
 ## Usage
 
@@ -43,8 +44,9 @@ The design document and the build guide are written in Japanese.
 | `src/KotoList.Core` | Domain models, interfaces, and domain logic (no dependencies) |
 | `src/KotoList.Data.Local` | Repositories with EF Core and SQLite |
 | `src/KotoList.Import.MsTodo` | Import from Microsoft To Do (Microsoft Graph and MSAL) |
+| `src/KotoList.Sync` | Sync through a OneDrive folder (Windows-independent net10.0; the format is in [docs/sync-format.md](docs/sync-format.md), in Japanese) |
 | `src/KotoList.ViewModels` | View models (UI-independent, net10.0) |
 | `src/KotoList.WinUI` | Windows UI (WinUI 3, single-project MSIX), Windows-specific services, and DI setup |
 | `tests/*` | xUnit v3, Shouldly, and NSubstitute |
 
-Dependencies: `WinUI → ViewModels → Core`, `WinUI → Data.Local / Import.MsTodo → Core`
+Dependencies: `WinUI → ViewModels → Core`, `WinUI → Data.Local / Import.MsTodo / Sync → Core`

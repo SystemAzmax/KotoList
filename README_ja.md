@@ -11,8 +11,9 @@ Microsoft To Do からの移行先になる、シンプルで軽い Windows 向�
 - リマインダーを Windows の通知で知らせる（アプリを閉じていても届く）
 - 「今日の予定」「重要」「予定」「すべて」「完了済み」でタスクをまとめて表示
 - タイトル・メモ・ステップを対象にした検索、キーボードのショートカット
+- OneDrive を使って、ほかの Windows のパソコンとリストとタスクを同期する（無料）
 - すべてのデータを JSON ファイルにバックアップ・復元
-- データはパソコンの中だけに保存する。アカウントの登録や広告は無い
+- データはパソコンと利用者自身の OneDrive にだけ保存し、開発者には送らない。アカウントの登録や広告は無い
 
 ## 使い方
 
@@ -41,8 +42,9 @@ Microsoft Store からインストールし、スタート メニューから「
 | `src/KotoList.Core` | ドメインモデル、インターフェース、ドメインロジック（依存なし） |
 | `src/KotoList.Data.Local` | EF Core + SQLite によるリポジトリの実装 |
 | `src/KotoList.Import.MsTodo` | Microsoft To Do からの取り込み（Microsoft Graph + MSAL） |
+| `src/KotoList.Sync` | OneDrive のフォルダーを使った同期（Windows に依存しない net10.0。形式は [docs/sync-format.md](docs/sync-format.md)） |
 | `src/KotoList.ViewModels` | ViewModel（UI 非依存、net10.0） |
 | `src/KotoList.WinUI` | Windows 版の UI（WinUI 3、単一プロジェクト MSIX）、Windows 固有のサービス、DI の構成 |
 | `tests/*` | xUnit v3 + Shouldly + NSubstitute |
 
-依存の向き: `WinUI → ViewModels → Core`、`WinUI → Data.Local / Import.MsTodo → Core`
+依存の向き: `WinUI → ViewModels → Core`、`WinUI → Data.Local / Import.MsTodo / Sync → Core`

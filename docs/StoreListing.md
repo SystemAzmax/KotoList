@@ -31,10 +31,11 @@ Partner Center の「ストア登録情報」に、言語ごとに入力する�
 
 Microsoft To Do からの取り込みに対応しています。Microsoft アカウントでサインインするだけで、To Do のリストとタスク（ステップ、メモ、期限、リマインダー、繰り返しを含む）をまとめて移せます。To Do のデータは読み取るだけで、変更しません。
 
-データはお使いのパソコンの中だけに保存します。アカウントの登録は要らず、広告もありません。
+OneDrive を使って、ほかの Windows のパソコンとリストとタスクをそろえられます（無料）。データはお使いのパソコンと、あなた自身の OneDrive にだけ保存し、開発者には送りません。アカウントの登録は要らず、広告もありません。
 
 ### 製品の機能
 
+- OneDrive を使って、ほかの Windows のパソコンとリストとタスクを同期（無料。オフラインでも使え、つながったら合わせます）
 - Microsoft To Do からリストとタスクをまとめて取り込み
 - リストとタスクの作成、並べ替え、別のリストへの移動
 - ステップ、メモ、期限、繰り返しの設定
@@ -42,9 +43,9 @@ Microsoft To Do からの取り込みに対応しています。Microsoft アカ
 - 「今日の予定」「重要」「予定」「すべて」「完了済み」でタスクをまとめて表示
 - タイトル・メモ・ステップを対象にした検索
 - キーボードだけで操作できるショートカット
-- ライト／ダークのテーマ
+- ライト／ダークのテーマ、日本語／英語の表示の切り替え
 - JSON ファイルへのバックアップと復元
-- データはパソコンの中だけに保存。アカウント登録不要、広告なし
+- データはパソコンとあなたの OneDrive にだけ保存。アカウント登録不要、広告なし
 
 ### 検索語
 
@@ -56,9 +57,13 @@ Microsoft To Do からの取り込みに対応しています。Microsoft アカ
 - Microsoft To Do 移行
 - 予定
 
-### 新機能（最初の版）
+### 新機能（1.1.0）
 
-最初の版です。
+- OneDrive を使った、ほかの Windows のパソコンとの同期を追加しました（無料）。設定の「同期」で「OneDrive で同期する」をオンにすると始まります
+- 表示の言語（Windows の設定に合わせる／日本語／English）を、設定で選べるようにしました
+- 設定画面のボタンの幅をそろえました
+
+（1.0.0 のときは「最初の版です。」）
 
 ### 宣伝用の画像（16:9 Super hero art）
 
@@ -79,10 +84,11 @@ KotoList is a simple, lightweight task manager. Keep your to-dos in lists and ge
 
 KotoList can import from Microsoft To Do. Just sign in with your Microsoft account to bring over your lists and tasks, including steps, notes, due dates, reminders, and repeats. KotoList only reads your To Do data and never changes it.
 
-All your data stays on your PC. No account to create, no ads.
+Keep your lists and tasks the same on your other Windows PCs with OneDrive, for free. Your data stays on your PC and in your own OneDrive, and is never sent to the developer. No account to create, no ads.
 
 ### Product features
 
+- Sync your lists and tasks with your other Windows PCs through OneDrive, for free. Works offline and catches up when you're back online
 - Import your lists and tasks from Microsoft To Do in one go
 - Create and reorder lists and tasks, and move tasks between lists
 - Add steps, notes, due dates, and repeats
@@ -90,9 +96,9 @@ All your data stays on your PC. No account to create, no ads.
 - See your tasks in My Day, Important, Planned, All, and Completed
 - Search titles, notes, and steps
 - Keyboard shortcuts for everything
-- Light and dark themes
+- Light and dark themes, and a choice of Japanese or English
 - Back up to and restore from a JSON file
-- Your data stays on your PC. No account, no ads
+- Your data stays on your PC and in your own OneDrive. No account, no ads
 
 ### Search terms
 
@@ -104,15 +110,21 @@ All your data stays on your PC. No account to create, no ads.
 - planner
 - productivity
 
-### What's new (first release)
+### What's new (1.1.0)
 
-First release.
+- Added sync with your other Windows PCs through OneDrive, for free. Turn on "Sync with OneDrive" under "Sync" in Settings to start
+- You can now choose the display language (Use Windows setting, 日本語, or English) in Settings
+- The buttons in Settings now have the same width
+
+(For 1.0.0: "First release.")
 
 ## 認定の注意事項（Notes for certification）
 
 審査の担当者に向けて、英語で書く。
 
 > KotoList works fully offline and stores all data locally. No account is required to use the app.
+>
+> The optional sync feature (Settings > Sync > "Sync with OneDrive", off by default) writes files to the user's own OneDrive folder (%OneDrive%\Apps\KotoList\sync); the OneDrive app for Windows uploads them. The app does not sign in or call any web service for sync, and no data is sent to the developer. To test it, sign in to the OneDrive app for Windows on the test PC. If OneDrive is not set up, the app shows a message asking the user to install OneDrive and sign in. Sync is free; there are no in-app purchases.
 >
 > The "Import from Microsoft To Do" feature (Settings > Import from Microsoft To Do) signs in with a Microsoft account through Windows (WAM) and reads tasks via Microsoft Graph with the Tasks.Read permission only. Any Microsoft account that uses Microsoft To Do can be used to test it. The app never writes to To Do.
 
