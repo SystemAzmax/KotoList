@@ -218,7 +218,8 @@ v2 に入れないもの：iOS 版（Uno Platform。設計書 2.2）、Android �
 - [x] 機能フラグを外す
 - [x] バージョンを 1.1.0 に上げる（`Package.appxmanifest`、`Package.Debug.appxmanifest`、`Directory.Build.props`。BuildGuide の「バージョンの上げ方」）
 - [x] BuildGuide の手順でストア用のパッケージを作り、日本語のリソースのパッケージが入っていることを確かめる
-- [ ] Partner Center でアプリを提出する
+- [x] Partner Center でアプリを提出する → 2026-12-22 に提出し、認定待ち
+- [ ] 認定に通って公開されたら、ストアからインストールしたことリストが 1.1.0 に更新されることを確かめる
 
 メモ（2026-12-22）
 
@@ -230,6 +231,7 @@ v2 に入れないもの：iOS 版（Uno Platform。設計書 2.2）、Android �
 - スクリーンショットの 04-import は、後ろに 1.0.0 の設定画面（「外観」「表示の言語」「同期」が無い）が写っていたので、撮り直した
 - ストア用のパッケージ：`artifacts\packages\KotoList.WinUI_1.1.0.0_x86_x64_arm64_bundle.msixupload`（警告なし）。バンドルに `KotoList.WinUI_1.1.0.0_language-ja.msix` が入っていることを確かめた
 - スクリーンショット：Windows サンドボックスで、ストア用のパッケージを入れ、サンプルのデータを同期フォルダーに置いて受け取らせて撮った（日本語と英語で 6 枚ずつ、1366x768。`artifacts/store-screenshots/`）。順は 01-myday（今日の予定）、02-list（リスト）、03-planned（予定）、04-sync（同期）、05-import（To Do の取り込み）、06-dark（ダークテーマ）。同期フォルダーの場所は、利用者の名前が写らないよう `C:\Users\user\OneDrive` にした
+- 提出：ストアの掲載情報は、Partner Center から書き出した CSV に、説明と製品の機能（11 項目）を入れて取り込んだ（`artifacts/store-listing/listingData.csv`。スクリーンショット、宣伝用の画像、新機能は書き出したときのまま）。申請オプションの制限付き機能（`runFullTrust`）の理由は、`docs/StoreListing.md` の「制限付き機能」の英文を入れた
 
 ---
 
