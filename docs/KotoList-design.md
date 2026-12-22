@@ -21,7 +21,7 @@
 ### 1.1 コンセプト
 - To Do から移ってきても迷わない、シンプルで軽いタスク管理
 - 目玉機能は **To Do からのワンクリック取り込み**
-- Windows 版は、端末間の同期（v2。1.1.0）も含めてすべて無料。将来の iOS 版を、試用期間のある有料のアプリにする（2026-12-22 に決定。10.2）
+- Windows 版は、端末間の同期（v2。1.1.0）も含めてすべて無料。Apple 版（iPhone、iPad、Mac、Apple Watch、Apple TV）を、試用期間のある有料のアプリにする（2026-12-22 に決定。10.2、10.3）
 
 ### 1.2 アプリ名に関する注意
 - 「To Do」「Microsoft」はアプリ名・アイコンに使わない（商標）。ストアの説明文で「Microsoft To Do からの取り込みに対応」と書くことは可
@@ -35,31 +35,27 @@
 |---|---|---|
 | **v1** | Windows 版。ローカル保存のみ。To Do 取り込み | 無料 |
 | **v2（1.1.0）** | 設定画面の改善（2.3）と、OneDrive のフォルダーを使った端末間同期（Windows 同士） | 無料（同期も無料） |
-| **将来** | Android / iOS / Mac 展開（UI は Uno Platform。2.2 を参照）。同期先に iCloud Drive を足す | Windows 版は無料のまま。iOS 版は試用期間のある有料のアプリ（10.3） |
+| **Apple 版（2026-12-22 に着手）** | iPhone、iPad、Mac、Apple Watch、Apple TV（SwiftUI。2.2、10.3）。同期先に iCloud Drive を足す | Windows 版は無料のまま。Apple 版は試用期間のある有料のアプリ（10.3） |
+| **将来** | Android（作るかは未定） | — |
 
 **v1 の目標公開時期：2027年春**（To Do の提供終了より十分前）
 
-v2 の作業の順番と、それぞれの終わりの条件は、[v2 実装計画書](KotoList-v2-plan.md)に書く。iOS 版は [iOS 版 実装計画書](KotoList-iOS-plan.md)に書く。
+v2 の作業の順番と、それぞれの終わりの条件は、[v2 実装計画書](KotoList-v2-plan.md)に書く。Apple 版の計画は、Apple 版の非公開のリポジトリ（`SystemAzmax/KotoList-Apple`）に置く。
 
 ### 2.1 Android 等への拡張に備える原則
 - UI 以外（モデル・保存・同期・取り込み・ViewModel）は **Windows 非依存の .NET ライブラリ**にする
 - Windows 固有 API（通知、ファイルパス、ストア課金）は**インターフェースの裏に隠し**、実装を WinUI プロジェクト側に置く
 
-### 2.2 モバイル版の UI 技術（2026 年 12 月に決定）
-- モバイル版（iOS は 2026-12-22 に着手。Android は未定）の UI は、**Uno Platform** で作る
+### 2.2 Apple 版の UI 技術（2026-12-22 に見直し）
+- Apple 版（iPhone、iPad、Mac、Apple Watch、Apple TV）は、かんたんルーレットの Apple 版と同じく **SwiftUI**（Swift）で作る
 - 理由
-  - WinUI の XAML を、ほぼそのまま使える
-  - ViewModel（CommunityToolkit.Mvvm）と、UI 以外のライブラリ（`net10.0`）を、そのまま使える
-  - Windows では本物の WinUI 3 で動くので、将来は Windows 版と 1 つのプロジェクトにまとめることもできる
-  - どの OS でも Skia で描くので、同じ Fluent の見た目になる。To Do 風のアプリなら、欠点になりにくい
-- .NET MAUI は、XAML の書き方が違い、画面を書き直す必要があるため見送った
-- 進め方
-  - v1 と v2 の Windows 版は、今の WinUI のプロジェクトのままにする。Uno のプロジェクトにまとめるかは、モバイル版が安定してから決める
-  - 着手したら、まず次の画面を iOS で試作して、どこまで再現できるかを確かめる：リストの一覧、タスクの詳細、ドラッグでの並べ替え
-  - 通知、設定、効果音、ストアの課金などは、すでにインターフェースの裏に隠してあるので、iOS 用の実装を足す
-  - 着手したときの Uno Platform の最新版を使う（すべての OS を Skia で描くのは 6.0 から。2026-12-22 の時点では 6.7 が最新の安定版のようだ。iOS 版の計画書のフェーズ I0 で確かめる）
-  - iOS 版のビルドと署名には、Xcode の入った Mac と、Apple Developer Program への登録が必要。どちらも、かんたんルーレットの Apple 版で使っているものがある（2026-12-22 に確かめた）
-  - 試作で思うように動かなければ、SwiftUI に切り替える（2026-12-22 に決定。判断は iOS 版の計画書のフェーズ I0 で行う）
+  - Apple Watch と Apple TV まで出したい。.NET（Uno Platform）は Apple Watch に対応していない
+  - かんたんルーレットの Apple 版で、Mac に SSH でつないでコマンドでビルドとテストをする作業の流れ、Swift での OneDrive（Microsoft Graph）と iCloud Drive の同期、App Store への提出までの経験がある
+  - それぞれの端末らしい見た目と操作にしやすい。通知、StoreKit、iCloud なども、そのまま使える
+- 引き換えになること：UI 以外のコード（モデル、繰り返しの計算、スマートリスト、並び順、同期の合わせ方）を Swift で書き直す。Windows 版と食い違わないように、Windows 版の C# のコードで期待値を出した共通のテストケース（JSON）で、両方の実装を確かめる（かんたんルーレットと同じやり方）
+- リポジトリ：Windows 版（このリポジトリ）は公開のまま。Apple 版は非公開のリポジトリ `SystemAzmax/KotoList-Apple` に置く（かんたんルーレットと同じ分け方）。Apple 版のプライバシーポリシーとサポートのページは、このリポジトリの `docs/` に置く
+- 見送った案：Uno Platform（2026 年 12 月に一度決め、2026-12-22 に見直した）。WinUI の XAML と C# のコードをそのまま使えるのが利点だったが、Apple Watch に対応していないこと、iOS では EF Core が実行時にモデルを組み立てられないという報告があることなどから見送った。.NET MAUI は、XAML の書き方が違い、画面を書き直す必要があるため、先に見送っていた
+- Android 版を作るときの UI の技術は、作ると決めたときに決める（Uno Platform も候補）
 
 ### 2.3 v2 で最優先で行うこと（2026 年 12 月に決定）
 v2 では、同期（10 章）より先に、設定画面の次の 2 つを行う。
@@ -271,7 +267,7 @@ public interface ITaskImporter                // 実装は Import.MsTodo
 }
 
 // 同期を使えるかの判定と購入（10.2）。Windows 版は同期が無料なので、常に「購入済み」と答える FreeEntitlementService（Core）を使う。
-// 判定と購入の流れ（SyncViewModel）は、将来の iOS 版で App Store の実装を足して使う。WinUI の StoreEntitlementService は、
+// 判定と購入の流れ（SyncViewModel）は、iOS 版を C# で作る案のために残したもの（Apple 版は Swift で作ることにしたので、残すかは未決。14 章）。WinUI の StoreEntitlementService は、
 // アドオンで売る案の実装を参考に残したもので、使っていない
 public interface IEntitlementService
 {
@@ -477,28 +473,29 @@ public interface ILocalChangeGate
   - かんたんルーレットの同期（形式、合わせ方、C# の実装）を流用する
   - 理由：サーバーの運用の費用と手間が無い。Windows では OneDrive のクライアントが同期するので、サインインもトークンも要らない。データが開発者に渡らないので、プライバシーの説明も簡単になる
   - 当初の案だった Supabase（認証＋ PostgreSQL）は見送った
-- 同期先は、まず OneDrive だけ。iCloud Drive は iOS 版と一緒に足す（iCloud for Windows から見えるフォルダーは、iOS 版のアプリが先に作る必要があるため）
+- 同期先は、まず OneDrive だけ。iCloud Drive は Apple 版と一緒に足す（iCloud for Windows から見えるフォルダーは、Apple 版のアプリが先に作る必要があるため）
 - 方式：ローカルを主とするオフラインファースト。リスト 1 件、タスク 1 件（ステップを含む）を 1 ファイルにし、`UpdatedAt` の新しいほうを採る（後勝ち）
 - 削除は、ファイルを消さずに削除の記録として伝え、90 日で消す
 - 処理は `KotoList.Sync`（Windows に依存しない `net10.0`）に置き、ファイルの読み書きは `ISyncFileSystem` の裏に隠す
 
 ### 10.2 課金（2026-12-22 に決定）
-- **Windows 版は、同期も含めてすべて無料**にする。お金をいただくのは、将来の iOS 版だけにする（10.3）
+- **Windows 版は、同期も含めてすべて無料**にする。お金をいただくのは、Apple 版だけにする（10.3）
   - 理由：同期まで無料の Microsoft To Do と比べられても、選んでもらいやすくする。利用者と評価を増やすことを先にする。Windows 版に購入の案内、試用期間、返金の扱いが要らなくなり、作りが単純になる
   - Windows 版で無料にした同期を、あとから有料に戻すことはしない（使えていた機能を有料にすると、強い反発を受けるため）
-- 判定と購入の仕組みは残す。`SyncViewModel` は、同期をオンにするときと起動したときに `IEntitlementService` で確かめる（購入していなければ購入の案内、ライセンスが無くなったら同期を止める）。Windows 版は常に「購入済み」と答える `FreeEntitlementService` を使うので、案内は出ない。iOS 版では App Store の実装を足して、この流れをそのまま使う
+- 判定と購入の仕組みは残す。`SyncViewModel` は、同期をオンにするときと起動したときに `IEntitlementService` で確かめる（購入していなければ購入の案内、ライセンスが無くなったら同期を止める）。Windows 版は常に「購入済み」と答える `FreeEntitlementService` を使うので、案内は出ない。iOS 版を C# で作るなら App Store の実装を足してこの流れを使う予定だったが、Apple 版は Swift で作ることにした（2026-12-22。2.2）ので、Apple 版では使わない。このコードを残すかは未決（14 章）
 - 見送った案
   - 2026-12-21 の案：Microsoft Store の買い切りのアドオン（持続型、無期限）で同期を売る。実装は `StoreEntitlementService`（`StoreContext` でアドオンのライセンスを確かめ、`RequestPurchaseAsync` で購入の画面を出す）で、参考に残してある。登録の予定だった内容は [StoreAddOns.md](StoreAddOns.md)
   - 当初の案：サブスクリプション型アドオン。購入をサーバーでアカウントに結びつけ、iOS でも同じプランを売る。サーバーをやめたので見送った
 
-### 10.3 将来の iOS 版
-作業の順番と終わりの条件は、[iOS 版 実装計画書](KotoList-iOS-plan.md)に書く（2026-12-22 に着手）。
+### 10.3 Apple 版（2026-12-22 に着手）
+作業の順番と終わりの条件は、Apple 版の非公開のリポジトリ（`SystemAzmax/KotoList-Apple`）の計画書に書く。
 
-- 対応する端末は iPhone と iPad（2026-12-22 に決定）。iPad では、リストの一覧とタスクを並べて表示する
-- 同期先は、OneDrive と iCloud Drive を選べるようにする（2026-12-22 に決定）
-- iOS 版も Uno Platform で同じ C# のコード（`KotoList.Sync`）を使い、同じ形式のファイルを読み書きする
-- 同期先：OneDrive は Microsoft Graph でアプリ専用フォルダーを直接読み書きする（`Files.ReadWrite.AppFolder`。To Do の取り込みと同じアプリの登録に足す）。iCloud Drive はアプリの iCloud のコンテナを使う。やり方は StoreReleaseKit の `templates/reference/クラウドのフォルダーで同期する（OneDrive と iCloud Drive）.md` に従う
-- 課金：iOS 版は、試用期間のある有料のアプリにする（2026-12-22 に決定）。App Store では、買ってからダウンロードする有料のアプリに試用期間を付けられないので、アプリ本体は無料で出し、機能を開ける買い切りのアプリ内課金と、0 円の「◯日間の試用」の項目を用意する形を考えている。細かい条件（Apple の審査ガイドライン 3.1.1）、試用の日数、価格は iOS 版の着手時に確かめて決める
+- 対応する端末：1.0 で iPhone、iPad、Mac、Apple Watch、Apple TV のすべて（2026-12-22 に決定）。iPad と Mac では、リストの一覧とタスクを並べて表示する
+- UI の技術：SwiftUI（2.2）
+- 同期の形式：Windows 版と同じ形式（[同期の形式](sync-format.md)）のファイルを、Swift で読み書きする。形式の決まりは、このリポジトリの `sync-format.md` を正とする。食い違いを防ぐため、Windows 版の C# のコードで期待値を出した共通のテストケースを作る（置き場所は Apple 版の着手時に決める）
+- 同期先：OneDrive と iCloud Drive を選べるようにする（2026-12-22 に決定）。OneDrive は Microsoft Graph でアプリ専用フォルダーを直接読み書きする（`Files.ReadWrite.AppFolder`。アプリの登録名を `KotoList` にそろえる）。iCloud Drive はアプリの iCloud のコンテナを使う。やり方は StoreReleaseKit の `templates/reference/クラウドのフォルダーで同期する（OneDrive と iCloud Drive）.md` と、かんたんルーレットの Apple 版の作りに従う
+- iCloud Drive で Windows 版と同期するには、Windows 版にも iCloud Drive を足す必要がある（かんたんルーレットでは Windows 版に足した）。足すかどうかと、その時期は未決（14 章）
+- 課金：Apple 版は、試用期間のある有料のアプリにする（2026-12-22 に決定）。App Store では、買ってからダウンロードする有料のアプリに試用期間を付けられないので、アプリ本体は無料で出し、機能を開ける買い切りのアプリ内課金と、0 円の「◯日間の試用」の項目を用意する形を考えている。1 回買えば iPhone、iPad、Mac、Apple TV で使えるようにする（Universal Purchase）。細かい条件（Apple の審査ガイドライン 3.1.1）、試用の日数、価格は Apple 版の着手時に確かめて決める
 
 ---
 
@@ -548,3 +545,6 @@ public interface ILocalChangeGate
   - 2026-12-21 に見直し：同期をサーバーでなく OneDrive のフォルダーで行うことにしたので、買い切りのアドオンにした（10.1、10.2）
   - 2026-12-22 に見直し：Windows 版は同期も含めてすべて無料にし、iOS 版を試用期間のある有料のアプリにする（10.2、10.3）
 - [x] 将来のモバイル版の UI 技術（MAUI／Uno Platform など）→ Uno Platform。WinUI の XAML と ViewModel をそのまま使えるため（2.2）
+  - 2026-12-22 に見直し：Apple 版（iPhone、iPad、Mac、Apple Watch、Apple TV）は SwiftUI で作り、非公開の別のリポジトリに置く（2.2、10.3）
+- [ ] 判定と購入の流れのコード（`IEntitlementService`、`SyncViewModel` の購入の案内、`StoreEntitlementService`）を残すか。Apple 版は Swift で作るので、C# のこの流れは使わない（10.2）
+- [ ] Windows 版に iCloud Drive を足すか、足すならいつか（10.3）。Apple 版の同期の作業に合わせて決める
