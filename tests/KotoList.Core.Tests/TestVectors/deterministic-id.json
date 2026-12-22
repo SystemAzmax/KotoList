@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "description": "決まった ID（UUID v5。windows-spec.md 1.1、4.2、sync-format.md 3.6、3.7、3.11。Windows 版 KotoList.Core/Domain/DeterministicId.cs）。kind：create（namespace と name から）・nextOccurrence（完了したタスクの ID から次の回の ID。名前は ID の小文字の文字列）・importedTask・importedList（取り込み元と元の ID から）。expected は小文字の UUID",
+  "note": "名前空間は 6f2c1d0e-8b4a-4c57-9e13-2a7d5b9c4f80。入力の UUID が大文字でも、小文字にしてから名前にする",
+  "windowsCommit": "3c433cf",
+  "cases": [
+    {
+      "name": "RFC 9562 の例（DNS の名前空間と www.example.com）",
+      "kind": "create",
+      "namespace": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "text": "www.example.com",
+      "expected": "2ed6657d-e927-568b-95e1-2665a8aea6a2"
+    },
+    {
+      "name": "ことリストの名前空間・空の名前",
+      "kind": "create",
+      "namespace": "6f2c1d0e-8b4a-4c57-9e13-2a7d5b9c4f80",
+      "text": "",
+      "expected": "01a3ce55-638b-5d8e-b68e-39716614f196"
+    },
+    {
+      "name": "ことリストの名前空間・ASCII",
+      "kind": "create",
+      "namespace": "6f2c1d0e-8b4a-4c57-9e13-2a7d5b9c4f80",
+      "text": "hello",
+      "expected": "cd1bbb5b-41bd-5985-95ef-7454b9f6d636"
+    },
+    {
+      "name": "ことリストの名前空間・日本語（UTF-8 にする）",
+      "kind": "create",
+      "namespace": "6f2c1d0e-8b4a-4c57-9e13-2a7d5b9c4f80",
+      "text": "牛乳を買う",
+      "expected": "872d2055-b9c9-5764-b817-0ff78f26cd69"
+    },
+    {
+      "name": "ことリストの名前空間・絵文字",
+      "kind": "create",
+      "namespace": "6f2c1d0e-8b4a-4c57-9e13-2a7d5b9c4f80",
+      "text": "\uD83E\uDD5B",
+      "expected": "b978a077-d67f-516d-9715-ed91c6b41d54"
+    },
+    {
+      "name": "ことリストの名前空間・長い名前",
+      "kind": "create",
+      "namespace": "6f2c1d0e-8b4a-4c57-9e13-2a7d5b9c4f80",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "b90a3ce1-9856-5426-9c20-05bd97500811"
+    },
+    {
+      "name": "nextOccurrence：小文字の ID",
+      "kind": "nextOccurrence",
+      "taskId": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+      "expected": "f0a0ad67-58e3-5df9-be62-fc8199e51fb3"
+    },
+    {
+      "name": "nextOccurrence：大文字で与えても小文字にする",
+      "kind": "nextOccurrence",
+      "taskId": "0193F0A3-1A2B-7C3D-8E4F-5A6B7C8D9E0F",
+      "expected": "f0a0ad67-58e3-5df9-be62-fc8199e51fb3"
+    },
+    {
+      "name": "nextOccurrence：決まった ID の次の回",
+      "kind": "nextOccurrence",
+      "taskId": "00000000-0000-4000-8000-000000000001",
+      "expected": "a7c259c8-cb50-5663-b1c1-e7c0e3959fd4"
+    },
+    {
+      "name": "nextOccurrence：次の回の次の回",
+      "kind": "nextOccurrence",
+      "taskId": "a7c259c8-cb50-5663-b1c1-e7c0e3959fd4",
+      "expected": "9b3660d9-0e67-57f3-905d-c9a446e25f98"
+    },
+    {
+      "name": "importedTask：To Do のタスク",
+      "kind": "importedTask",
+      "source": "mstodo",
+      "sourceId": "AAMkAGI2TG93AAA=",
+      "expected": "31e72f8c-862b-5c74-91b2-60fd376fe125"
+    },
+    {
+      "name": "importedTask：大文字・小文字はそのまま",
+      "kind": "importedTask",
+      "source": "mstodo",
+      "sourceId": "AAMKAGI2TG93AAA=",
+      "expected": "428c7e11-f858-5f0a-870c-4df1b568d50b"
+    },
+    {
+      "name": "importedList：To Do のリスト",
+      "kind": "importedList",
+      "source": "mstodo",
+      "sourceId": "AQMkADAwATM0MDAAMS1iNTcwLWI2NDIALTAwAi0wMAoALgAAAw==",
+      "expected": "2fe8628d-aa3e-5491-881a-c969c7100f22"
+    }
+  ]
+}

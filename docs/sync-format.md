@@ -283,6 +283,6 @@
 
 ## 6. テスト
 
-- ルーレットは C# と Swift の 2 つの実装があったので、共通のテストケース（JSON）を作った。ことリストも Apple 版を Swift で作ることにした（2026-12-22）ので、同じように共通のテストケースを作る。期待値は Windows 版の C# のコードで出し、`KotoList.Sync.Tests` でも同じファイルを読んで確かめる。置き場所と範囲は、Apple 版の着手時（計画書の A0）に決める
+- ルーレットは C# と Swift の 2 つの実装があったので、共通のテストケース（JSON）を作った。ことリストも Apple 版を Swift で作ることにした（2026-12-22）ので、同じように共通のテストケースを作った（Apple 版の A0。8 ファイル・363 ケース）。もとは Apple 版のリポジトリの `shared/test-vectors/` に置き、期待値は Windows 版の C# のコードで出す（作り方は同じリポジトリの `shared/README.md`）。Windows 版のテストには、そのコピーを置いて同じファイルを読んで確かめる：並び順・繰り返し・決まった ID・バックアップは `KotoList.Core.Tests`、次の回・スマートリストは `KotoList.Data.Local.Tests`、同期のファイルの読み書きと合わせ方は `KotoList.Sync.Tests`（どれも `TestVectors/` に置き、`SharedTestVectorTests`・`SyncMergeVectorTests` で読む）。コピーは手で直さず、Apple 版で作り直してからコピーし直す
 - ルーレットの 5 章のケースに、3.4〜3.7 のケースを足す
 - 同期フォルダーは一時フォルダー（`PlainSyncFileSystem`）で試す。2 台の端末は、2 つのデータベースと 2 つの端末の ID で作る

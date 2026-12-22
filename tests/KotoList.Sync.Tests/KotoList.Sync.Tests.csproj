@@ -21,6 +21,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Apple 版と共通のテストケース（SharedTestVectorTests で読む）。
+         もとは Apple 版のリポジトリの shared/test-vectors/。手で直さず、Apple 版で作り直してコピーする -->
+    <None Include="TestVectors\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\Shared\TestVectors.cs" Link="Shared\TestVectors.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\KotoList.Sync\KotoList.Sync.csproj" />
     <!-- 同期の処理（SyncService）を、2 つのデータベースで 2 台の端末として試すため -->
     <ProjectReference Include="..\..\src\KotoList.Data.Local\KotoList.Data.Local.csproj" />

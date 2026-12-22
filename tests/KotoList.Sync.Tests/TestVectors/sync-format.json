@@ -1,0 +1,1287 @@
+{
+  "version": 1,
+  "description": "同期のファイルの読み書き（sync-format.md 2 章。Windows 版 KotoList.Sync/SyncFormat.cs、SyncTimestamp.cs）。kind：decodeFolder・decodeList・decodeTask（input のファイルの中身を読む。bom が true なら先頭に UTF-8 の BOM を付けて読む。expected は読んだ記録（記録の形は shared/README.md。folder は formatVersion）か、error（invalidFormat・newerFormatVersion・notKotoListFolder））、encodeFolder・encodeList・encodeTask（input の記録を、deviceId の端末で書く。expected は書いたファイルの中身そのもの）、fileName（ファイル名から ID。決まった名前でなければ null）、parseTime（日時の文字列を読んで、同期の形式で書き直したもの。読めなければ null）、parseDate（日付）",
+  "note": "encode の expected は Windows 版が書くバイト列そのもの（キーは名前の順、字下げは空白 2 つ、改行は LF、最後に改行、日本語はエスケープしない）。Swift 版も同じバイト列にするのが目標（中身が同じかの判定は自分の書き方どうしで比べるので、違っても同期は壊れない）。decode で読んだタスクのステップの updatedAt はタスクの updatedAt",
+  "windowsCommit": "3c433cf",
+  "cases": [
+    {
+      "name": "folder：ふつう",
+      "kind": "decodeFolder",
+      "input": "{ \"app\": \"KotoList\", \"formatVersion\": 1 }",
+      "expected": {
+        "result": {
+          "formatVersion": 1
+        }
+      }
+    },
+    {
+      "name": "folder：キーの大文字・小文字は区別しない",
+      "kind": "decodeFolder",
+      "input": "{ \"App\": \"KotoList\", \"FORMATVERSION\": 1 }",
+      "expected": {
+        "result": {
+          "formatVersion": 1
+        }
+      }
+    },
+    {
+      "name": "folder：知らないキーは無視する",
+      "kind": "decodeFolder",
+      "input": "{ \"app\": \"KotoList\", \"formatVersion\": 1, \"createdBy\": \"future\" }",
+      "expected": {
+        "result": {
+          "formatVersion": 1
+        }
+      }
+    },
+    {
+      "name": "folder：app が違う",
+      "kind": "decodeFolder",
+      "input": "{ \"app\": \"AppRoulette\", \"formatVersion\": 1 }",
+      "expected": {
+        "error": "notKotoListFolder"
+      }
+    },
+    {
+      "name": "folder：app の大文字・小文字が違う",
+      "kind": "decodeFolder",
+      "input": "{ \"app\": \"kotolist\", \"formatVersion\": 1 }",
+      "expected": {
+        "error": "notKotoListFolder"
+      }
+    },
+    {
+      "name": "folder：app が無い",
+      "kind": "decodeFolder",
+      "input": "{ \"formatVersion\": 1 }",
+      "expected": {
+        "error": "notKotoListFolder"
+      }
+    },
+    {
+      "name": "folder：新しい版",
+      "kind": "decodeFolder",
+      "input": "{ \"app\": \"KotoList\", \"formatVersion\": 2 }",
+      "expected": {
+        "error": "newerFormatVersion"
+      }
+    },
+    {
+      "name": "folder：版が無い",
+      "kind": "decodeFolder",
+      "input": "{ \"app\": \"KotoList\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "folder：JSON でない",
+      "kind": "decodeFolder",
+      "input": "KotoList",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "encodeFolder：format.json",
+      "kind": "encodeFolder",
+      "expected": "{\n  \"app\": \"KotoList\",\n  \"formatVersion\": 1\n}\n"
+    },
+    {
+      "name": "list：同期の形式の文書の例",
+      "kind": "decodeList",
+      "input": "{\n  \"formatVersion\": 1,\n  \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"name\": \"買い物\",\n  \"emoji\": null,\n  \"color\": null,\n  \"sortKey\": \"n\",\n  \"isDefault\": false,\n  \"source\": null,\n  \"sourceId\": null,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"updatedAt\": \"2026-12-21T03:10:00.000Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\",\n  \"deletedAt\": null\n}",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "買い物",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:00:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z",
+          "updatedBy": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37"
+        }
+      }
+    },
+    {
+      "name": "list：BOM があっても読む",
+      "kind": "decodeList",
+      "input": "{\n  \"formatVersion\": 1,\n  \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"name\": \"買い物\",\n  \"emoji\": null,\n  \"color\": null,\n  \"sortKey\": \"n\",\n  \"isDefault\": false,\n  \"source\": null,\n  \"sourceId\": null,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"updatedAt\": \"2026-12-21T03:10:00.000Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\",\n  \"deletedAt\": null\n}",
+      "bom": true,
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "買い物",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:00:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z",
+          "updatedBy": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37"
+        }
+      }
+    },
+    {
+      "name": "list：すべての値",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"仕事\", \"emoji\": \"\uD83D\uDCBC\", \"color\": \"#0078D4\",\n  \"sortKey\": \"V\", \"isDefault\": true, \"source\": \"mstodo\", \"sourceId\": \"AAA=\",\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"updatedBy\": \"11111111-1111-4111-8111-111111111111\", \"deletedAt\": null }",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "仕事",
+          "emoji": "\uD83D\uDCBC",
+          "color": "#0078D4",
+          "sortKey": "V",
+          "isDefault": true,
+          "source": "mstodo",
+          "sourceId": "AAA=",
+          "createdAt": "2026-12-21T03:00:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z",
+          "updatedBy": "11111111-1111-4111-8111-111111111111"
+        }
+      }
+    },
+    {
+      "name": "list：キーの大文字・小文字は区別しない",
+      "kind": "decodeList",
+      "input": "{ \"FormatVersion\": 1, \"ID\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"Name\": \"買い物\", \"SORTKEY\": \"n\", \"IsDefault\": true,\n  \"CreatedAt\": \"2026-12-21T03:00:00.000Z\", \"UpdatedAt\": \"2026-12-21T03:10:00.000Z\", \"UpdatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "買い物",
+          "sortKey": "n",
+          "isDefault": true,
+          "createdAt": "2026-12-21T03:00:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z",
+          "updatedBy": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37"
+        }
+      }
+    },
+    {
+      "name": "list：UUID が大文字でも読み、小文字にする",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193F0A2-6B1C-7E4D-9A43-0E1F7F6D2B10\", \"name\": \"買い物\", \"sortKey\": \"n\",\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"updatedBy\": \"9D3E0A52-71B4-4F1E-8C55-2C6F0B9A1E37\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "買い物",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:00:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z",
+          "updatedBy": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37"
+        }
+      }
+    },
+    {
+      "name": "list：名前の前後の空白を取り、無ければ空",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"  買い物\u3000\\n\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "買い物",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "list：名前・sortKey・updatedBy が無い",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "",
+          "sortKey": "",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "list：createdAt が読めなければ updatedAt",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\", \"sortKey\": \"n\", \"createdAt\": \"昨日\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "a",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "list：updatedBy が UUID でなければ読めない",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"updatedBy\": \"pc-1\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：知らないキーは無視する",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"shared\": true, \"members\": [1, 2] }",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "a",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "list：formatVersion が小数なら切り捨てる",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1.9, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "a",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "list：削除の記録（中身は読まない）",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"残っていた名前\", \"sortKey\": \"n\", \"isDefault\": true,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\", \"deletedAt\": \"2026-12-22T00:00:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "",
+          "sortKey": "",
+          "createdAt": "2026-12-21T03:00:00.000Z",
+          "updatedAt": "2026-12-22T00:00:00.000Z",
+          "updatedBy": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+          "isDeleted": true,
+          "deletedAt": "2026-12-22T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "list：削除の記録は updatedAt が無くても読む",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"\", \"deletedAt\": \"2026-12-22T00:00:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "name": "",
+          "sortKey": "",
+          "createdAt": "2026-12-22T00:00:00.000Z",
+          "updatedAt": "2026-12-22T00:00:00.000Z",
+          "isDeleted": true,
+          "deletedAt": "2026-12-22T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "list：deletedAt が日時として読めなければ読めない",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"deletedAt\": \"消した\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：formatVersion が無ければ読めない",
+      "kind": "decodeList",
+      "input": "{ \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：formatVersion が 0 なら読めない",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 0, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：formatVersion が文字列なら読めない",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": \"1\", \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：formatVersion が新しい",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 2, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "error": "newerFormatVersion"
+      }
+    },
+    {
+      "name": "list：id が無ければ読めない",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"name\": \"a\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：id が UUID でなければ読めない",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"list-1\", \"name\": \"a\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：id が波かっこ付きなら読めない",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"{0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10}\", \"name\": \"a\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：updatedAt が無ければ読めない",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：updatedAt が日時として読めなければ読めない",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"name\": \"a\", \"updatedAt\": \"2026-13-01T00:00:00.000Z\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：JSON でなければ読めない",
+      "kind": "decodeList",
+      "input": "{ \"formatVersion\": 1, ",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：オブジェクトでなければ読めない",
+      "kind": "decodeList",
+      "input": "[1, 2, 3]",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "list：空のファイルは読めない",
+      "kind": "decodeList",
+      "input": "",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "task：同期の形式の文書の例",
+      "kind": "decodeTask",
+      "input": "{\n  \"formatVersion\": 1,\n  \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\",\n  \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"牛乳を買う\",\n  \"note\": null,\n  \"isCompleted\": false,\n  \"completedAt\": null,\n  \"staysInPlace\": false,\n  \"isImportant\": false,\n  \"dueDate\": \"2026-12-22\",\n  \"reminderAt\": \"2026-12-22T00:00:00.000Z\",\n  \"recurrence\": { \"frequency\": \"weekly\", \"interval\": 1, \"daysOfWeek\": [\"monday\"] },\n  \"myDayDate\": null,\n  \"sortKey\": \"n\",\n  \"source\": null,\n  \"sourceId\": null,\n  \"steps\": [\n    { \"id\": \"0193f0a3-5c6d-7e8f-9a0b-1c2d3e4f5a6b\", \"title\": \"低脂肪\", \"isCompleted\": false, \"sortKey\": \"n\", \"createdAt\": \"2026-12-21T03:00:00.000Z\" }\n  ],\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"updatedAt\": \"2026-12-21T03:10:00.000Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\",\n  \"deletedAt\": null\n}",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "牛乳を買う",
+          "dueDate": "2026-12-22",
+          "reminderAt": "2026-12-22T00:00:00.000Z",
+          "recurrence": {
+            "frequency": "weekly",
+            "interval": 1,
+            "daysOfWeek": [
+              "monday"
+            ]
+          },
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:00:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z",
+          "updatedBy": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+          "steps": [
+            {
+              "id": "0193f0a3-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+              "title": "低脂肪",
+              "sortKey": "n",
+              "createdAt": "2026-12-21T03:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "task：すべての値",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"書類\", \"note\": \"1 行目\\r\\n2 行目\", \"isCompleted\": true, \"completedAt\": \"2026-12-21T05:00:00.000Z\", \"staysInPlace\": true,\n  \"isImportant\": true, \"dueDate\": \"2026-12-22\", \"reminderAt\": \"2026-12-22T00:00:00.000Z\",\n  \"recurrence\": { \"frequency\": \"monthly\", \"interval\": 2, \"daysOfWeek\": [] }, \"myDayDate\": \"2026-12-21\", \"sortKey\": \"Vz\",\n  \"source\": \"mstodo\", \"sourceId\": \"AAA=\", \"steps\": [],\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"updatedBy\": \"11111111-1111-4111-8111-111111111111\", \"deletedAt\": null }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "書類",
+          "note": "1 行目\r\n2 行目",
+          "isCompleted": true,
+          "completedAt": "2026-12-21T05:00:00.000Z",
+          "staysInPlace": true,
+          "isImportant": true,
+          "dueDate": "2026-12-22",
+          "reminderAt": "2026-12-22T00:00:00.000Z",
+          "recurrence": {
+            "frequency": "monthly",
+            "interval": 2,
+            "daysOfWeek": []
+          },
+          "myDayDate": "2026-12-21",
+          "sortKey": "Vz",
+          "source": "mstodo",
+          "sourceId": "AAA=",
+          "createdAt": "2026-12-21T03:00:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z",
+          "updatedBy": "11111111-1111-4111-8111-111111111111"
+        }
+      }
+    },
+    {
+      "name": "task：staysInPlace が無ければ false",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"isCompleted\": true, \"completedAt\": \"2026-12-21T05:00:00.000Z\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "isCompleted": true,
+          "completedAt": "2026-12-21T05:00:00.000Z",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "task：完了していなければ staysInPlace は false",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"isCompleted\": false, \"staysInPlace\": true, \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "task：タイトルの前後の空白を取り、ステップのタイトルも取る",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"\\t牛乳 \", \"note\": \"  メモは取らない  \", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\",\n  \"steps\": [ { \"id\": \"0193f0a3-5c6d-7e8f-9a0b-1c2d3e4f5a6b\", \"title\": \" 低脂肪 \", \"sortKey\": \"V\", \"createdAt\": \"2026-12-21T03:00:00.000Z\" } ] }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "牛乳",
+          "note": "  メモは取らない  ",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z",
+          "steps": [
+            {
+              "id": "0193f0a3-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+              "title": "低脂肪",
+              "sortKey": "V",
+              "createdAt": "2026-12-21T03:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "task：日時は時差付き・小数の秒の桁数が違っても読み、ミリ秒より下は切り捨てる",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"isCompleted\": true,\n  \"completedAt\": \"2026-12-21T09:00:00+09:00\", \"reminderAt\": \"2026-12-22T00:00:00.1234567Z\",\n  \"createdAt\": \"2026-12-21T03:00:00.9Z\", \"updatedAt\": \"2026-12-20T22:10:00.999999-05:00\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "isCompleted": true,
+          "completedAt": "2026-12-21T00:00:00.000Z",
+          "reminderAt": "2026-12-22T00:00:00.123Z",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:00:00.900Z",
+          "updatedAt": "2026-12-21T03:10:00.999Z"
+        }
+      }
+    },
+    {
+      "name": "task：読めない日時と日付は null（createdAt は updatedAt）",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"isCompleted\": true, \"completedAt\": \"2026-12-21\", \"reminderAt\": \"2026-12-21T25:00:00.000Z\",\n  \"dueDate\": \"2026-13-01\", \"myDayDate\": \"2026/12/21\", \"createdAt\": 0, \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "isCompleted": true,
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "task：日付の前後の空白は取る",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"dueDate\": \" 2026-12-22 \", \"updatedAt\": \" 2026-12-21T03:10:00.000Z \" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "dueDate": "2026-12-22",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "task：日付がうるう年でない 2/29 なら null",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"dueDate\": \"2027-02-29\", \"myDayDate\": \"2028-02-29\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "myDayDate": "2028-02-29",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "recurrence：頻度の大文字・小文字は区別しない、間隔 0 は 1、知らない曜日と数は飛ばす",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\",\n  \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 0, \"daysOfWeek\": [\"SUNDAY\", \"funday\", 3, \"saturday\", \"monday\", \"monday\"] } }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "recurrence": {
+            "frequency": "weekly",
+            "interval": 1,
+            "daysOfWeek": [
+              "sunday",
+              "monday",
+              "saturday"
+            ]
+          },
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "recurrence：知らない頻度なら繰り返しなし",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\",\n  \"recurrence\": { \"frequency\": \"hourly\", \"interval\": 1, \"daysOfWeek\": [] } }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "recurrence：頻度が無ければ繰り返しなし",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"recurrence\": { \"interval\": 2 } }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "recurrence：間隔が小数なら切り捨て、無い・文字列なら 1、daysOfWeek が無くてもよい",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"recurrence\": { \"frequency\": \"daily\", \"interval\": 2.7 } }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 2,
+            "daysOfWeek": []
+          },
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "recurrence：間隔が文字列なら 1",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"recurrence\": { \"frequency\": \"yearly\", \"interval\": \"3\" } }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "recurrence": {
+            "frequency": "yearly",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "recurrence：間隔が負なら 1",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"recurrence\": { \"frequency\": \"daily\", \"interval\": -4 } }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "recurrence：オブジェクトでなければ繰り返しなし",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"recurrence\": \"weekly\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "steps：同じ id は先のものだけ、id が無い・読めないものは飛ばす、createdAt が無ければタスクの createdAt",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"createdAt\": \"2026-12-21T03:00:00.000Z\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\",\n  \"steps\": [\n    { \"id\": \"00000000-0000-4000-8000-000000000002\", \"title\": \"2 つめ\", \"isCompleted\": true, \"sortKey\": \"W\", \"createdAt\": \"2026-12-21T03:05:00.000Z\" },\n    { \"id\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"1 つめ\", \"sortKey\": \"V\" },\n    { \"id\": \"00000000-0000-4000-8000-000000000002\", \"title\": \"重なった\", \"sortKey\": \"X\" },\n    { \"title\": \"id なし\", \"sortKey\": \"Y\" },\n    { \"id\": \"step-5\", \"title\": \"読めない id\", \"sortKey\": \"Z\" },\n    { \"id\": \" 00000000-0000-4000-8000-000000000003 \", \"title\": \"id の前後の空白は取る\", \"sortKey\": \"a\" },\n    \"文字列\",\n    { \"id\": \"00000000-0000-4000-8000-000000000004\", \"sortKey\": \"b\", \"createdAt\": \"読めない\" }\n  ] }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:00:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z",
+          "steps": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "title": "1 つめ",
+              "sortKey": "V",
+              "createdAt": "2026-12-21T03:00:00.000Z"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000002",
+              "title": "2 つめ",
+              "isCompleted": true,
+              "sortKey": "W",
+              "createdAt": "2026-12-21T03:05:00.000Z"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000003",
+              "title": "id の前後の空白は取る",
+              "sortKey": "a",
+              "createdAt": "2026-12-21T03:00:00.000Z"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000004",
+              "title": "",
+              "sortKey": "b",
+              "createdAt": "2026-12-21T03:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "steps：配列でなければステップなし",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"steps\": { \"id\": \"00000000-0000-4000-8000-000000000001\" } }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "task：真偽が文字列なら false",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"a\", \"sortKey\": \"n\", \"isCompleted\": \"true\", \"isImportant\": 1, \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "a",
+          "sortKey": "n",
+          "createdAt": "2026-12-21T03:10:00.000Z",
+          "updatedAt": "2026-12-21T03:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "task：削除の記録（中身は読まない）",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\",\n  \"title\": \"残っていたタイトル\", \"note\": \"メモ\", \"isCompleted\": true, \"isImportant\": true, \"dueDate\": \"2026-12-22\", \"sortKey\": \"n\",\n  \"steps\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"s\", \"sortKey\": \"V\" } ],\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\", \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\", \"deletedAt\": \"2026-12-22T00:00:00.000Z\" }",
+      "expected": {
+        "result": {
+          "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+          "listId": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10",
+          "title": "",
+          "sortKey": "",
+          "createdAt": "2026-12-21T03:00:00.000Z",
+          "updatedAt": "2026-12-22T00:00:00.000Z",
+          "updatedBy": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+          "isDeleted": true,
+          "deletedAt": "2026-12-22T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "task：listId が無ければ読めない",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"title\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "task：listId が UUID でなければ読めない",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"inbox\", \"title\": \"a\", \"sortKey\": \"n\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "task：削除の記録でも listId が無ければ読めない",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 1, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"title\": \"\", \"deletedAt\": \"2026-12-22T00:00:00.000Z\" }",
+      "expected": {
+        "error": "invalidFormat"
+      }
+    },
+    {
+      "name": "task：formatVersion が新しい",
+      "kind": "decodeTask",
+      "input": "{ \"formatVersion\": 3, \"id\": \"0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f\", \"listId\": \"0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10\", \"title\": \"a\", \"updatedAt\": \"2026-12-21T03:10:00.000Z\" }",
+      "expected": {
+        "error": "newerFormatVersion"
+      }
+    },
+    {
+      "name": "encodeList：この端末で変えたもの（updatedBy に端末の ID を書く）",
+      "kind": "encodeList",
+      "deviceId": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "買い物",
+        "sortKey": "n",
+        "createdAt": "2026-12-21T03:00:00.000Z",
+        "updatedAt": "2026-12-21T03:10:00.123Z"
+      },
+      "expected": "{\n  \"color\": null,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"deletedAt\": null,\n  \"emoji\": null,\n  \"formatVersion\": 1,\n  \"id\": \"00000000-0000-4000-8000-000000000001\",\n  \"isDefault\": false,\n  \"name\": \"買い物\",\n  \"sortKey\": \"n\",\n  \"source\": null,\n  \"sourceId\": null,\n  \"updatedAt\": \"2026-12-21T03:10:00.123Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\"\n}\n"
+    },
+    {
+      "name": "encodeList：ほかの端末から受け取ったもの（updatedBy はそのまま）",
+      "kind": "encodeList",
+      "deviceId": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "仕事 \uD83D\uDCBC",
+        "emoji": "\uD83D\uDCBC",
+        "color": "#0078D4",
+        "sortKey": "Vz",
+        "isDefault": true,
+        "source": "mstodo",
+        "sourceId": "AAA=",
+        "createdAt": "2026-12-21T03:00:00.000Z",
+        "updatedAt": "2026-12-21T03:10:00.123Z",
+        "updatedBy": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected": "{\n  \"color\": \"#0078D4\",\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"deletedAt\": null,\n  \"emoji\": \"\\uD83D\\uDCBC\",\n  \"formatVersion\": 1,\n  \"id\": \"00000000-0000-4000-8000-000000000001\",\n  \"isDefault\": true,\n  \"name\": \"仕事 \\uD83D\\uDCBC\",\n  \"sortKey\": \"Vz\",\n  \"source\": \"mstodo\",\n  \"sourceId\": \"AAA=\",\n  \"updatedAt\": \"2026-12-21T03:10:00.123Z\",\n  \"updatedBy\": \"11111111-1111-4111-8111-111111111111\"\n}\n"
+    },
+    {
+      "name": "encodeList：特別な文字（引用符、逆斜線、改行、タブ、制御文字、<>&、'）",
+      "kind": "encodeList",
+      "deviceId": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "\"引用\" \\ 改行\n\tタブ \u0001 <b>&amp;</b> 'x' \u2028",
+        "sortKey": "n",
+        "createdAt": "2026-12-21T03:00:00.000Z",
+        "updatedAt": "2026-12-21T03:10:00.123Z"
+      },
+      "expected": "{\n  \"color\": null,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"deletedAt\": null,\n  \"emoji\": null,\n  \"formatVersion\": 1,\n  \"id\": \"00000000-0000-4000-8000-000000000001\",\n  \"isDefault\": false,\n  \"name\": \"\\\"引用\\\" \\\\ 改行\\n\\tタブ \\u0001 <b>&amp;</b> 'x' \\u2028\",\n  \"sortKey\": \"n\",\n  \"source\": null,\n  \"sourceId\": null,\n  \"updatedAt\": \"2026-12-21T03:10:00.123Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\"\n}\n"
+    },
+    {
+      "name": "encodeList：削除の記録（名前などは空にし、deletedAt と updatedAt は削除した日時）",
+      "kind": "encodeList",
+      "deviceId": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "消したリスト",
+        "emoji": "\uD83D\uDCBC",
+        "sortKey": "n",
+        "isDefault": true,
+        "source": "mstodo",
+        "sourceId": "AAA=",
+        "createdAt": "2026-12-21T03:00:00.000Z",
+        "updatedAt": "2026-12-21T03:10:00.123Z",
+        "isDeleted": true,
+        "deletedAt": "2026-12-22T00:00:00.000Z"
+      },
+      "expected": "{\n  \"color\": null,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"deletedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"emoji\": null,\n  \"formatVersion\": 1,\n  \"id\": \"00000000-0000-4000-8000-000000000001\",\n  \"isDefault\": false,\n  \"name\": \"\",\n  \"sortKey\": \"\",\n  \"source\": null,\n  \"sourceId\": null,\n  \"updatedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\"\n}\n"
+    },
+    {
+      "name": "encodeTask：この端末で変えたもの（ステップは sortKey、同じなら id の順）",
+      "kind": "encodeTask",
+      "deviceId": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "listId": "00000000-0000-4000-8000-000000000001",
+        "title": "牛乳を買う",
+        "dueDate": "2026-12-22",
+        "reminderAt": "2026-12-22T00:00:00.000Z",
+        "recurrence": {
+          "frequency": "weekly",
+          "interval": 1,
+          "daysOfWeek": [
+            "sunday",
+            "monday",
+            "saturday"
+          ]
+        },
+        "sortKey": "n",
+        "createdAt": "2026-12-21T03:00:00.000Z",
+        "updatedAt": "2026-12-21T03:10:00.123Z",
+        "steps": [
+          {
+            "id": "00000000-0000-4000-8000-000000000100",
+            "title": "1 つめ",
+            "sortKey": "V",
+            "createdAt": "2026-12-21T03:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000101",
+            "title": "2 つめ（同じキーで id が大きい）",
+            "isCompleted": true,
+            "sortKey": "V",
+            "createdAt": "2026-12-21T03:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000102",
+            "title": "3 つめ",
+            "sortKey": "W",
+            "createdAt": "2026-12-21T03:00:00.000Z"
+          }
+        ]
+      },
+      "expected": "{\n  \"completedAt\": null,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"deletedAt\": null,\n  \"dueDate\": \"2026-12-22\",\n  \"formatVersion\": 1,\n  \"id\": \"00000000-0000-4000-8000-000000000010\",\n  \"isCompleted\": false,\n  \"isImportant\": false,\n  \"listId\": \"00000000-0000-4000-8000-000000000001\",\n  \"myDayDate\": null,\n  \"note\": null,\n  \"recurrence\": {\n    \"daysOfWeek\": [\n      \"sunday\",\n      \"monday\",\n      \"saturday\"\n    ],\n    \"frequency\": \"weekly\",\n    \"interval\": 1\n  },\n  \"reminderAt\": \"2026-12-22T00:00:00.000Z\",\n  \"sortKey\": \"n\",\n  \"source\": null,\n  \"sourceId\": null,\n  \"staysInPlace\": false,\n  \"steps\": [\n    {\n      \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"isCompleted\": false,\n      \"sortKey\": \"V\",\n      \"title\": \"1 つめ\"\n    },\n    {\n      \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n      \"id\": \"00000000-0000-4000-8000-000000000101\",\n      \"isCompleted\": true,\n      \"sortKey\": \"V\",\n      \"title\": \"2 つめ（同じキーで id が大きい）\"\n    },\n    {\n      \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n      \"id\": \"00000000-0000-4000-8000-000000000102\",\n      \"isCompleted\": false,\n      \"sortKey\": \"W\",\n      \"title\": \"3 つめ\"\n    }\n  ],\n  \"title\": \"牛乳を買う\",\n  \"updatedAt\": \"2026-12-21T03:10:00.123Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\"\n}\n"
+    },
+    {
+      "name": "encodeTask：すべての値（ほかの端末から受け取ったもの）",
+      "kind": "encodeTask",
+      "deviceId": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "listId": "00000000-0000-4000-8000-000000000001",
+        "title": "書類",
+        "note": "1 行目\r\n2 行目",
+        "isCompleted": true,
+        "completedAt": "2026-12-21T05:00:00.000Z",
+        "staysInPlace": true,
+        "isImportant": true,
+        "dueDate": "2026-12-22",
+        "reminderAt": "2026-12-22T00:00:00.000Z",
+        "recurrence": {
+          "frequency": "monthly",
+          "interval": 2,
+          "daysOfWeek": []
+        },
+        "myDayDate": "2026-12-21",
+        "sortKey": "Vz",
+        "source": "mstodo",
+        "sourceId": "AAA=",
+        "createdAt": "2026-12-21T03:00:00.000Z",
+        "updatedAt": "2026-12-21T03:10:00.123Z",
+        "updatedBy": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected": "{\n  \"completedAt\": \"2026-12-21T05:00:00.000Z\",\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"deletedAt\": null,\n  \"dueDate\": \"2026-12-22\",\n  \"formatVersion\": 1,\n  \"id\": \"00000000-0000-4000-8000-000000000010\",\n  \"isCompleted\": true,\n  \"isImportant\": true,\n  \"listId\": \"00000000-0000-4000-8000-000000000001\",\n  \"myDayDate\": \"2026-12-21\",\n  \"note\": \"1 行目\\r\\n2 行目\",\n  \"recurrence\": {\n    \"daysOfWeek\": [],\n    \"frequency\": \"monthly\",\n    \"interval\": 2\n  },\n  \"reminderAt\": \"2026-12-22T00:00:00.000Z\",\n  \"sortKey\": \"Vz\",\n  \"source\": \"mstodo\",\n  \"sourceId\": \"AAA=\",\n  \"staysInPlace\": true,\n  \"steps\": [],\n  \"title\": \"書類\",\n  \"updatedAt\": \"2026-12-21T03:10:00.123Z\",\n  \"updatedBy\": \"11111111-1111-4111-8111-111111111111\"\n}\n"
+    },
+    {
+      "name": "encodeTask：完了していなければ staysInPlace は false で書く",
+      "kind": "encodeTask",
+      "deviceId": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "listId": "00000000-0000-4000-8000-000000000001",
+        "title": "a",
+        "staysInPlace": true,
+        "sortKey": "n",
+        "createdAt": "2026-12-21T03:00:00.000Z",
+        "updatedAt": "2026-12-21T03:10:00.123Z"
+      },
+      "expected": "{\n  \"completedAt\": null,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"deletedAt\": null,\n  \"dueDate\": null,\n  \"formatVersion\": 1,\n  \"id\": \"00000000-0000-4000-8000-000000000010\",\n  \"isCompleted\": false,\n  \"isImportant\": false,\n  \"listId\": \"00000000-0000-4000-8000-000000000001\",\n  \"myDayDate\": null,\n  \"note\": null,\n  \"recurrence\": null,\n  \"reminderAt\": null,\n  \"sortKey\": \"n\",\n  \"source\": null,\n  \"sourceId\": null,\n  \"staysInPlace\": false,\n  \"steps\": [],\n  \"title\": \"a\",\n  \"updatedAt\": \"2026-12-21T03:10:00.123Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\"\n}\n"
+    },
+    {
+      "name": "encodeTask：間隔 0 は 1 で書く",
+      "kind": "encodeTask",
+      "deviceId": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "listId": "00000000-0000-4000-8000-000000000001",
+        "title": "a",
+        "dueDate": "2026-12-22",
+        "recurrence": {
+          "frequency": "daily",
+          "interval": 0,
+          "daysOfWeek": []
+        },
+        "sortKey": "n",
+        "createdAt": "2026-12-21T03:00:00.000Z",
+        "updatedAt": "2026-12-21T03:10:00.123Z"
+      },
+      "expected": "{\n  \"completedAt\": null,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"deletedAt\": null,\n  \"dueDate\": \"2026-12-22\",\n  \"formatVersion\": 1,\n  \"id\": \"00000000-0000-4000-8000-000000000010\",\n  \"isCompleted\": false,\n  \"isImportant\": false,\n  \"listId\": \"00000000-0000-4000-8000-000000000001\",\n  \"myDayDate\": null,\n  \"note\": null,\n  \"recurrence\": {\n    \"daysOfWeek\": [],\n    \"frequency\": \"daily\",\n    \"interval\": 1\n  },\n  \"reminderAt\": null,\n  \"sortKey\": \"n\",\n  \"source\": null,\n  \"sourceId\": null,\n  \"staysInPlace\": false,\n  \"steps\": [],\n  \"title\": \"a\",\n  \"updatedAt\": \"2026-12-21T03:10:00.123Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\"\n}\n"
+    },
+    {
+      "name": "encodeTask：平日",
+      "kind": "encodeTask",
+      "deviceId": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "listId": "00000000-0000-4000-8000-000000000001",
+        "title": "a",
+        "dueDate": "2026-12-22",
+        "recurrence": {
+          "frequency": "weekly",
+          "interval": 1,
+          "daysOfWeek": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday"
+          ]
+        },
+        "sortKey": "n",
+        "createdAt": "2026-12-21T03:00:00.000Z",
+        "updatedAt": "2026-12-21T03:10:00.123Z"
+      },
+      "expected": "{\n  \"completedAt\": null,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"deletedAt\": null,\n  \"dueDate\": \"2026-12-22\",\n  \"formatVersion\": 1,\n  \"id\": \"00000000-0000-4000-8000-000000000010\",\n  \"isCompleted\": false,\n  \"isImportant\": false,\n  \"listId\": \"00000000-0000-4000-8000-000000000001\",\n  \"myDayDate\": null,\n  \"note\": null,\n  \"recurrence\": {\n    \"daysOfWeek\": [\n      \"monday\",\n      \"tuesday\",\n      \"wednesday\",\n      \"thursday\",\n      \"friday\"\n    ],\n    \"frequency\": \"weekly\",\n    \"interval\": 1\n  },\n  \"reminderAt\": null,\n  \"sortKey\": \"n\",\n  \"source\": null,\n  \"sourceId\": null,\n  \"staysInPlace\": false,\n  \"steps\": [],\n  \"title\": \"a\",\n  \"updatedAt\": \"2026-12-21T03:10:00.123Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\"\n}\n"
+    },
+    {
+      "name": "encodeTask：削除の記録（タイトルなどは空にし、ステップは書かず、listId は残す）",
+      "kind": "encodeTask",
+      "deviceId": "9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37",
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "listId": "00000000-0000-4000-8000-000000000001",
+        "title": "消したタスク",
+        "note": "メモ",
+        "isCompleted": true,
+        "completedAt": "2026-12-21T03:00:00.000Z",
+        "staysInPlace": true,
+        "isImportant": true,
+        "dueDate": "2026-12-22",
+        "reminderAt": "2026-12-21T03:00:00.000Z",
+        "recurrence": {
+          "frequency": "daily",
+          "interval": 1,
+          "daysOfWeek": []
+        },
+        "myDayDate": "2026-12-21",
+        "sortKey": "n",
+        "source": "mstodo",
+        "sourceId": "AAA=",
+        "createdAt": "2026-12-21T03:00:00.000Z",
+        "updatedAt": "2026-12-21T03:10:00.123Z",
+        "isDeleted": true,
+        "deletedAt": "2026-12-22T00:00:00.000Z",
+        "steps": [
+          {
+            "id": "00000000-0000-4000-8000-000000000100",
+            "title": "残らない",
+            "sortKey": "V",
+            "createdAt": "2026-12-21T03:00:00.000Z"
+          }
+        ]
+      },
+      "expected": "{\n  \"completedAt\": null,\n  \"createdAt\": \"2026-12-21T03:00:00.000Z\",\n  \"deletedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"dueDate\": null,\n  \"formatVersion\": 1,\n  \"id\": \"00000000-0000-4000-8000-000000000010\",\n  \"isCompleted\": false,\n  \"isImportant\": false,\n  \"listId\": \"00000000-0000-4000-8000-000000000001\",\n  \"myDayDate\": null,\n  \"note\": null,\n  \"recurrence\": null,\n  \"reminderAt\": null,\n  \"sortKey\": \"\",\n  \"source\": null,\n  \"sourceId\": null,\n  \"staysInPlace\": false,\n  \"steps\": [],\n  \"title\": \"\",\n  \"updatedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"updatedBy\": \"9d3e0a52-71b4-4f1e-8c55-2c6f0b9a1e37\"\n}\n"
+    },
+    {
+      "name": "fileName：小文字の UUID",
+      "kind": "fileName",
+      "input": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10.json",
+      "expected": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10"
+    },
+    {
+      "name": "fileName：大文字の UUID",
+      "kind": "fileName",
+      "input": "0193F0A2-6B1C-7E4D-9A43-0E1F7F6D2B10.json",
+      "expected": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10"
+    },
+    {
+      "name": "fileName：拡張子が大文字",
+      "kind": "fileName",
+      "input": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10.JSON",
+      "expected": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10"
+    },
+    {
+      "name": "fileName：一時ファイル",
+      "kind": "fileName",
+      "input": ".0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10.json",
+      "expected": null
+    },
+    {
+      "name": "fileName：OneDrive の競合のコピー",
+      "kind": "fileName",
+      "input": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10-DESKTOP-PC.json",
+      "expected": null
+    },
+    {
+      "name": "fileName：拡張子が違う",
+      "kind": "fileName",
+      "input": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b10.txt",
+      "expected": null
+    },
+    {
+      "name": "fileName：UUID でない",
+      "kind": "fileName",
+      "input": "0193f0a2-6b1c-7e4d-9a43-0e1f7f6d2b1x.json",
+      "expected": null
+    },
+    {
+      "name": "fileName：ハイフンなしの UUID",
+      "kind": "fileName",
+      "input": "0193f0a26b1c7e4d9a430e1f7f6d2b10.json",
+      "expected": null
+    },
+    {
+      "name": "fileName：format.json",
+      "kind": "fileName",
+      "input": "format.json",
+      "expected": null
+    },
+    {
+      "name": "parseTime：ミリ秒まで",
+      "kind": "parseTime",
+      "input": "2026-12-21T03:10:00.123Z",
+      "expected": "2026-12-21T03:10:00.123Z"
+    },
+    {
+      "name": "parseTime：小数の秒なし",
+      "kind": "parseTime",
+      "input": "2026-12-21T03:10:00Z",
+      "expected": "2026-12-21T03:10:00.000Z"
+    },
+    {
+      "name": "parseTime：小数の秒 1 桁",
+      "kind": "parseTime",
+      "input": "2026-12-21T03:10:00.5Z",
+      "expected": "2026-12-21T03:10:00.500Z"
+    },
+    {
+      "name": "parseTime：小数の秒 7 桁（切り捨て）",
+      "kind": "parseTime",
+      "input": "2026-12-21T03:10:00.9999999Z",
+      "expected": "2026-12-21T03:10:00.999Z"
+    },
+    {
+      "name": "parseTime：小数の秒 12 桁",
+      "kind": "parseTime",
+      "input": "2026-12-21T03:10:00.123456789012Z",
+      "expected": "2026-12-21T03:10:00.123Z"
+    },
+    {
+      "name": "parseTime：時差 +09:00",
+      "kind": "parseTime",
+      "input": "2026-12-21T12:10:00.000+09:00",
+      "expected": "2026-12-21T03:10:00.000Z"
+    },
+    {
+      "name": "parseTime：時差 -05:30 で日をまたぐ",
+      "kind": "parseTime",
+      "input": "2026-12-20T22:00:00.000-05:30",
+      "expected": "2026-12-21T03:30:00.000Z"
+    },
+    {
+      "name": "parseTime：時差 +00:00",
+      "kind": "parseTime",
+      "input": "2026-12-21T03:10:00.000+00:00",
+      "expected": "2026-12-21T03:10:00.000Z"
+    },
+    {
+      "name": "parseTime：前後の空白",
+      "kind": "parseTime",
+      "input": "  2026-12-21T03:10:00.000Z\n",
+      "expected": "2026-12-21T03:10:00.000Z"
+    },
+    {
+      "name": "parseTime：小文字の t と z は読めない",
+      "kind": "parseTime",
+      "input": "2026-12-21t03:10:00.000z",
+      "expected": null
+    },
+    {
+      "name": "parseTime：時差の書き方が違う（+0900）",
+      "kind": "parseTime",
+      "input": "2026-12-21T12:10:00.000+0900",
+      "expected": null
+    },
+    {
+      "name": "parseTime：時差なし",
+      "kind": "parseTime",
+      "input": "2026-12-21T03:10:00.000",
+      "expected": null
+    },
+    {
+      "name": "parseTime：日付だけ",
+      "kind": "parseTime",
+      "input": "2026-12-21",
+      "expected": null
+    },
+    {
+      "name": "parseTime：13 月",
+      "kind": "parseTime",
+      "input": "2026-13-21T03:10:00.000Z",
+      "expected": null
+    },
+    {
+      "name": "parseTime：2/30",
+      "kind": "parseTime",
+      "input": "2026-02-30T03:10:00.000Z",
+      "expected": null
+    },
+    {
+      "name": "parseTime：24 時",
+      "kind": "parseTime",
+      "input": "2026-12-21T24:00:00.000Z",
+      "expected": null
+    },
+    {
+      "name": "parseTime：60 秒",
+      "kind": "parseTime",
+      "input": "2026-12-21T03:10:60.000Z",
+      "expected": null
+    },
+    {
+      "name": "parseTime：うるう年の 2/29",
+      "kind": "parseTime",
+      "input": "2028-02-29T00:00:00.000Z",
+      "expected": "2028-02-29T00:00:00.000Z"
+    },
+    {
+      "name": "parseTime：空",
+      "kind": "parseTime",
+      "input": "",
+      "expected": null
+    },
+    {
+      "name": "parseTime：全角の数字",
+      "kind": "parseTime",
+      "input": "２０２６-12-21T03:10:00.000Z",
+      "expected": null
+    },
+    {
+      "name": "parseTime：小数点のあとが空",
+      "kind": "parseTime",
+      "input": "2026-12-21T03:10:00.Z",
+      "expected": null
+    },
+    {
+      "name": "parseDate：ふつう",
+      "kind": "parseDate",
+      "input": "2026-12-22",
+      "expected": "2026-12-22"
+    },
+    {
+      "name": "parseDate：前後の空白",
+      "kind": "parseDate",
+      "input": " 2026-12-22 ",
+      "expected": "2026-12-22"
+    },
+    {
+      "name": "parseDate：うるう年でない 2/29",
+      "kind": "parseDate",
+      "input": "2027-02-29",
+      "expected": null
+    },
+    {
+      "name": "parseDate：1 桁の月",
+      "kind": "parseDate",
+      "input": "2026-1-05",
+      "expected": null
+    },
+    {
+      "name": "parseDate：斜線",
+      "kind": "parseDate",
+      "input": "2026/12/22",
+      "expected": null
+    },
+    {
+      "name": "parseDate：日時",
+      "kind": "parseDate",
+      "input": "2026-12-22T00:00:00.000Z",
+      "expected": null
+    },
+    {
+      "name": "parseDate：空",
+      "kind": "parseDate",
+      "input": "",
+      "expected": null
+    }
+  ]
+}

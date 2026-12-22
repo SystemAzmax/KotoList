@@ -1,0 +1,1337 @@
+{
+  "version": 1,
+  "description": "タスクを完了にしたときの結果と、繰り返しの次の回（windows-spec.md 3.2、4.2。Windows 版 TaskService.SetCompletedAsync）。lists・tasks は完了にする前の端末の中（削除したものも含む。タスクの記録の形は shared/README.md）。now の時刻、today の日付に、completeTaskId を完了にする。staysInPlace は「その場に残す」を頼んだか。expected.completed は完了にしたあとのタスク、expected.next は作った次の回（作らなければ null）。次の回のステップは新しい ID になるので id を書かない",
+  "note": "次の回の ID は deterministic-id.json の nextOccurrence。次の回の createdAt・updatedAt は now（削除してあった同じ ID のものを戻したときは、createdAt は前の値のまま）。updatedBy は無い（この端末で変えたもの）",
+  "windowsCommit": "3c433cf",
+  "cases": [
+    {
+      "name": "繰り返し：毎日・期限とリマインダーとステップを引き継ぐ",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "朝の運動",
+          "note": "ストレッチ",
+          "isImportant": true,
+          "dueDate": "2026-12-10",
+          "reminderAt": "2026-12-10T00:00:00.000Z",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "myDayDate": "2026-12-10",
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z",
+          "steps": [
+            {
+              "id": "00000000-0000-4000-8000-000000000100",
+              "title": "体操",
+              "isCompleted": true,
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000101",
+              "title": "走る",
+              "sortKey": "W",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "後ろのタスク",
+          "sortKey": "X",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "朝の運動",
+          "note": "ストレッチ",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "isImportant": true,
+          "dueDate": "2026-12-10",
+          "reminderAt": "2026-12-10T00:00:00.000Z",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "myDayDate": "2026-12-10",
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z",
+          "steps": [
+            {
+              "id": "00000000-0000-4000-8000-000000000100",
+              "title": "体操",
+              "isCompleted": true,
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000101",
+              "title": "走る",
+              "sortKey": "W",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "朝の運動",
+          "note": "ストレッチ",
+          "isImportant": true,
+          "dueDate": "2026-12-11",
+          "reminderAt": "2026-12-11T00:00:00.000Z",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-10T03:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z",
+          "steps": [
+            {
+              "title": "体操",
+              "sortKey": "V",
+              "createdAt": "2026-12-10T03:00:00.000Z"
+            },
+            {
+              "title": "走る",
+              "sortKey": "W",
+              "createdAt": "2026-12-10T03:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "繰り返し：後ろにタスクが無ければ、完了したタスクのすぐ後ろ",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-11",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-10T03:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：後ろのキーと隣り合っていれば、間に入る長いキー",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "後ろ",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-11",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "VV",
+          "createdAt": "2026-12-10T03:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：別のリストのタスクは、並び順に使わない",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "listId": "00000000-0000-4000-8000-000000000002",
+          "title": "別のリスト",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "後ろ",
+          "sortKey": "Z",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-11",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "X",
+          "createdAt": "2026-12-10T03:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：完了したタスクのキーが正しくなければ、リストの末尾",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V0",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "ほか",
+          "sortKey": "X",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "空のキー",
+          "sortKey": "",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V0",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-11",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "Y",
+          "createdAt": "2026-12-10T03:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：毎週・月水金・金曜日の次は月曜日（リマインダーも 3 日ずらす）",
+      "now": "2026-12-11T03:00:00.000Z",
+      "today": "2026-12-11",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "ごみ出し",
+          "dueDate": "2026-12-11",
+          "reminderAt": "2026-12-10T23:30:00.000Z",
+          "recurrence": {
+            "frequency": "weekly",
+            "interval": 1,
+            "daysOfWeek": [
+              "monday",
+              "wednesday",
+              "friday"
+            ]
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "ごみ出し",
+          "isCompleted": true,
+          "completedAt": "2026-12-11T03:00:00.000Z",
+          "dueDate": "2026-12-11",
+          "reminderAt": "2026-12-10T23:30:00.000Z",
+          "recurrence": {
+            "frequency": "weekly",
+            "interval": 1,
+            "daysOfWeek": [
+              "monday",
+              "wednesday",
+              "friday"
+            ]
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-11T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "ごみ出し",
+          "dueDate": "2026-12-14",
+          "reminderAt": "2026-12-13T23:30:00.000Z",
+          "recurrence": {
+            "frequency": "weekly",
+            "interval": 1,
+            "daysOfWeek": [
+              "monday",
+              "wednesday",
+              "friday"
+            ]
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-11T03:00:00.000Z",
+          "updatedAt": "2026-12-11T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：毎月・1/31 の次は 2/28（リマインダーも 28 日ずらす）",
+      "now": "2027-01-31T03:00:00.000Z",
+      "today": "2027-01-31",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "家賃",
+          "dueDate": "2027-01-31",
+          "reminderAt": "2027-01-31T01:00:00.000Z",
+          "recurrence": {
+            "frequency": "monthly",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "家賃",
+          "isCompleted": true,
+          "completedAt": "2027-01-31T03:00:00.000Z",
+          "dueDate": "2027-01-31",
+          "reminderAt": "2027-01-31T01:00:00.000Z",
+          "recurrence": {
+            "frequency": "monthly",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2027-01-31T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "家賃",
+          "dueDate": "2027-02-28",
+          "reminderAt": "2027-02-28T01:00:00.000Z",
+          "recurrence": {
+            "frequency": "monthly",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2027-01-31T03:00:00.000Z",
+          "updatedAt": "2027-01-31T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：期限が無ければ今日を基準にする",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "期限なし",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 2,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "期限なし",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 2,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "期限なし",
+          "dueDate": "2026-12-12",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 2,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-10T03:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：期限が過ぎていても、期限を基準にする",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "遅れた",
+          "dueDate": "2026-12-01",
+          "recurrence": {
+            "frequency": "weekly",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "遅れた",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "dueDate": "2026-12-01",
+          "recurrence": {
+            "frequency": "weekly",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "遅れた",
+          "dueDate": "2026-12-08",
+          "recurrence": {
+            "frequency": "weekly",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-10T03:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：間隔 0 は 1 として次の日付を決め、規則はそのまま引き継ぐ",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "間隔 0",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 0,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "間隔 0",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 0,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "間隔 0",
+          "dueDate": "2026-12-11",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 0,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-10T03:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：取り込み元と今日の予定は引き継がない",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "取り込んだ",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "myDayDate": "2026-12-10",
+          "sortKey": "V",
+          "source": "mstodo",
+          "sourceId": "AAA=",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "取り込んだ",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "myDayDate": "2026-12-10",
+          "sortKey": "V",
+          "source": "mstodo",
+          "sourceId": "AAA=",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "取り込んだ",
+          "dueDate": "2026-12-11",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-10T03:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：その場に残すを頼んでも、繰り返しのタスクは残さない",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": true,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-11",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-10T03:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "繰り返し：次の回がもうあれば作らない",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-11",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": null
+      }
+    },
+    {
+      "name": "繰り返し：次の回が削除してあれば、作り直して戻す",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z",
+          "steps": [
+            {
+              "id": "00000000-0000-4000-8000-000000000100",
+              "title": "新しいステップ",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "前の次の回",
+          "dueDate": "2026-12-11",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z",
+          "isDeleted": true,
+          "deletedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "dueDate": "2026-12-10",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z",
+          "steps": [
+            {
+              "id": "00000000-0000-4000-8000-000000000100",
+              "title": "新しいステップ",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "next": {
+          "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "毎日",
+          "dueDate": "2026-12-11",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z",
+          "steps": [
+            {
+              "title": "新しいステップ",
+              "sortKey": "V",
+              "createdAt": "2026-12-10T03:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "繰り返しなし：その場に残すを頼めば残す",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "ふつう",
+          "dueDate": "2026-12-10",
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": true,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "ふつう",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "staysInPlace": true,
+          "dueDate": "2026-12-10",
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": null
+      }
+    },
+    {
+      "name": "繰り返しなし：その場に残すを頼まなければ残さない",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "ふつう",
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "ふつう",
+          "isCompleted": true,
+          "completedAt": "2026-12-10T03:00:00.000Z",
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-10T03:00:00.000Z"
+        },
+        "next": null
+      }
+    },
+    {
+      "name": "完了済みをもう一度完了にしても、何も変えない",
+      "now": "2026-12-10T03:00:00.000Z",
+      "today": "2026-12-10",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト A",
+          "sortKey": "V",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト B",
+          "sortKey": "W",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "完了済み",
+          "isCompleted": true,
+          "completedAt": "2026-12-09T03:00:00.000Z",
+          "dueDate": "2026-12-09",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "completeTaskId": "00000000-0000-4000-8000-000000000010",
+      "staysInPlace": false,
+      "expected": {
+        "completed": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "完了済み",
+          "isCompleted": true,
+          "completedAt": "2026-12-09T03:00:00.000Z",
+          "dueDate": "2026-12-09",
+          "recurrence": {
+            "frequency": "daily",
+            "interval": 1,
+            "daysOfWeek": []
+          },
+          "sortKey": "V",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        "next": null
+      }
+    }
+  ]
+}

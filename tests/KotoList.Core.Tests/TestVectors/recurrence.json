@@ -1,0 +1,445 @@
+{
+  "version": 1,
+  "description": "繰り返しの次の日付（windows-spec.md 4.1。Windows 版 KotoList.Core/Domain/RecurrenceCalculator.cs）。rule は同期の形式と同じ書き方（frequency は小文字、interval、daysOfWeek は日曜から順の小文字の曜日。空なら曜日なし）。current は今回の日付、expected は次の日付",
+  "note": "週の始まりは日曜日に固定。interval が 1 未満なら 1 として扱う（rule の interval は与えたまま書いてある）",
+  "windowsCommit": "3c433cf",
+  "cases": [
+    {
+      "name": "毎日",
+      "rule": {
+        "frequency": "daily",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2026-12-11"
+    },
+    {
+      "name": "3 日ごと",
+      "rule": {
+        "frequency": "daily",
+        "interval": 3,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2026-12-13"
+    },
+    {
+      "name": "間隔 0 は 1",
+      "rule": {
+        "frequency": "daily",
+        "interval": 0,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2026-12-11"
+    },
+    {
+      "name": "間隔が負なら 1",
+      "rule": {
+        "frequency": "daily",
+        "interval": -2,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2026-12-11"
+    },
+    {
+      "name": "毎日・年をまたぐ",
+      "rule": {
+        "frequency": "daily",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-31",
+      "expected": "2027-01-01"
+    },
+    {
+      "name": "毎日・うるう年の 2/28",
+      "rule": {
+        "frequency": "daily",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2028-02-28",
+      "expected": "2028-02-29"
+    },
+    {
+      "name": "毎日・うるう年でない 2/28",
+      "rule": {
+        "frequency": "daily",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2027-02-28",
+      "expected": "2027-03-01"
+    },
+    {
+      "name": "100 日ごと",
+      "rule": {
+        "frequency": "daily",
+        "interval": 100,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2027-03-20"
+    },
+    {
+      "name": "毎週・曜日なし",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2026-12-17"
+    },
+    {
+      "name": "2 週間ごと・曜日なし",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 2,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2026-12-24"
+    },
+    {
+      "name": "毎週・月水金・木曜日から",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": [
+          "monday",
+          "wednesday",
+          "friday"
+        ]
+      },
+      "current": "2026-12-10",
+      "expected": "2026-12-11"
+    },
+    {
+      "name": "毎週・月水金・金曜日から（次の週）",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": [
+          "monday",
+          "wednesday",
+          "friday"
+        ]
+      },
+      "current": "2026-12-11",
+      "expected": "2026-12-14"
+    },
+    {
+      "name": "毎週・月水金・土曜日から",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": [
+          "monday",
+          "wednesday",
+          "friday"
+        ]
+      },
+      "current": "2026-12-12",
+      "expected": "2026-12-14"
+    },
+    {
+      "name": "毎週・月水金・日曜日から（同じ週の月曜日）",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": [
+          "monday",
+          "wednesday",
+          "friday"
+        ]
+      },
+      "current": "2026-12-13",
+      "expected": "2026-12-14"
+    },
+    {
+      "name": "2 週間ごと・月曜日・金曜日から",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 2,
+        "daysOfWeek": [
+          "monday"
+        ]
+      },
+      "current": "2026-12-11",
+      "expected": "2026-12-21"
+    },
+    {
+      "name": "2 週間ごと・月水金・月曜日から（同じ週の水曜日）",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 2,
+        "daysOfWeek": [
+          "monday",
+          "wednesday",
+          "friday"
+        ]
+      },
+      "current": "2026-12-07",
+      "expected": "2026-12-09"
+    },
+    {
+      "name": "3 週間ごと・日曜日・日曜日から",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 3,
+        "daysOfWeek": [
+          "sunday"
+        ]
+      },
+      "current": "2026-12-13",
+      "expected": "2027-01-03"
+    },
+    {
+      "name": "毎週・土曜日・土曜日から",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": [
+          "saturday"
+        ]
+      },
+      "current": "2026-12-12",
+      "expected": "2026-12-19"
+    },
+    {
+      "name": "毎週・日曜日と土曜日・日曜日から",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": [
+          "sunday",
+          "saturday"
+        ]
+      },
+      "current": "2026-12-13",
+      "expected": "2026-12-19"
+    },
+    {
+      "name": "毎週・平日・金曜日から",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday"
+        ]
+      },
+      "current": "2026-12-11",
+      "expected": "2026-12-14"
+    },
+    {
+      "name": "毎週・平日・土曜日から",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday"
+        ]
+      },
+      "current": "2026-12-12",
+      "expected": "2026-12-14"
+    },
+    {
+      "name": "毎週・すべての曜日",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": [
+          "sunday",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday"
+        ]
+      },
+      "current": "2026-12-12",
+      "expected": "2026-12-13"
+    },
+    {
+      "name": "毎週・月曜日・年をまたぐ",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 1,
+        "daysOfWeek": [
+          "monday"
+        ]
+      },
+      "current": "2026-12-29",
+      "expected": "2027-01-04"
+    },
+    {
+      "name": "毎週・曜日なし・間隔 0",
+      "rule": {
+        "frequency": "weekly",
+        "interval": 0,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2026-12-17"
+    },
+    {
+      "name": "毎月",
+      "rule": {
+        "frequency": "monthly",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2027-01-10"
+    },
+    {
+      "name": "毎月・1/31 は 2/28",
+      "rule": {
+        "frequency": "monthly",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2027-01-31",
+      "expected": "2027-02-28"
+    },
+    {
+      "name": "毎月・うるう年の 1/31 は 2/29",
+      "rule": {
+        "frequency": "monthly",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2028-01-31",
+      "expected": "2028-02-29"
+    },
+    {
+      "name": "毎月・3/31 は 4/30",
+      "rule": {
+        "frequency": "monthly",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2027-03-31",
+      "expected": "2027-04-30"
+    },
+    {
+      "name": "毎月・2/28 は 3/28",
+      "rule": {
+        "frequency": "monthly",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2027-02-28",
+      "expected": "2027-03-28"
+    },
+    {
+      "name": "3 か月ごと・11/30 は 2/29",
+      "rule": {
+        "frequency": "monthly",
+        "interval": 3,
+        "daysOfWeek": []
+      },
+      "current": "2027-11-30",
+      "expected": "2028-02-29"
+    },
+    {
+      "name": "毎月・年をまたぐ",
+      "rule": {
+        "frequency": "monthly",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-31",
+      "expected": "2027-01-31"
+    },
+    {
+      "name": "13 か月ごと",
+      "rule": {
+        "frequency": "monthly",
+        "interval": 13,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2028-01-10"
+    },
+    {
+      "name": "毎年",
+      "rule": {
+        "frequency": "yearly",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2026-12-10",
+      "expected": "2027-12-10"
+    },
+    {
+      "name": "毎年・2/29 は 2/28",
+      "rule": {
+        "frequency": "yearly",
+        "interval": 1,
+        "daysOfWeek": []
+      },
+      "current": "2028-02-29",
+      "expected": "2029-02-28"
+    },
+    {
+      "name": "4 年ごと・2/29 は 2/29",
+      "rule": {
+        "frequency": "yearly",
+        "interval": 4,
+        "daysOfWeek": []
+      },
+      "current": "2028-02-29",
+      "expected": "2032-02-29"
+    },
+    {
+      "name": "毎年・曜日は無視する",
+      "rule": {
+        "frequency": "yearly",
+        "interval": 1,
+        "daysOfWeek": [
+          "monday"
+        ]
+      },
+      "current": "2026-12-10",
+      "expected": "2027-12-10"
+    },
+    {
+      "name": "毎月・曜日は無視する",
+      "rule": {
+        "frequency": "monthly",
+        "interval": 1,
+        "daysOfWeek": [
+          "monday"
+        ]
+      },
+      "current": "2026-12-10",
+      "expected": "2027-01-10"
+    },
+    {
+      "name": "毎日・曜日は無視する",
+      "rule": {
+        "frequency": "daily",
+        "interval": 1,
+        "daysOfWeek": [
+          "monday"
+        ]
+      },
+      "current": "2026-12-10",
+      "expected": "2026-12-11"
+    }
+  ]
+}

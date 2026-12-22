@@ -1,0 +1,681 @@
+{
+  "version": 1,
+  "description": "並び順のキー（windows-spec.md 2 章。Windows 版 KotoList.Core/Domain/SortKeyGenerator.cs）。op：between（before と after の間。null は端）・after・before・isValid・reorder（keys を並べ替えたあとの順に並べた今のキー、movedIndex は動かした位置。結果は新しいキーの並び）。expected は result（文字列・真偽・文字列の配列）か、error（argument：形式が正しくない・順番が逆・範囲の外）",
+  "note": "キーは 0-9A-Za-z の 62 文字。比べるのは文字列の序数比較（バイトの順）",
+  "windowsCommit": "3c433cf",
+  "cases": [
+    {
+      "name": "between：両方 null は真ん中の文字",
+      "op": "between",
+      "before": null,
+      "after": null,
+      "expected": {
+        "result": "V"
+      }
+    },
+    {
+      "name": "between：前だけ（末尾に足す）",
+      "op": "between",
+      "before": "V",
+      "after": null,
+      "expected": {
+        "result": "W"
+      }
+    },
+    {
+      "name": "between：後ろだけ（先頭に足す）",
+      "op": "between",
+      "before": null,
+      "after": "V",
+      "expected": {
+        "result": "U"
+      }
+    },
+    {
+      "name": "between：間に 1 文字で入る",
+      "op": "between",
+      "before": "V",
+      "after": "X",
+      "expected": {
+        "result": "W"
+      }
+    },
+    {
+      "name": "between：隣り合う 1 文字",
+      "op": "between",
+      "before": "V",
+      "after": "W",
+      "expected": {
+        "result": "VV"
+      }
+    },
+    {
+      "name": "between：離れた 1 文字",
+      "op": "between",
+      "before": "1",
+      "after": "z",
+      "expected": {
+        "result": "V"
+      }
+    },
+    {
+      "name": "between：共通の接頭辞",
+      "op": "between",
+      "before": "VV",
+      "after": "VX",
+      "expected": {
+        "result": "VW"
+      }
+    },
+    {
+      "name": "between：長さが違う（前が短い）",
+      "op": "between",
+      "before": "V",
+      "after": "V1",
+      "expected": {
+        "result": "V0V"
+      }
+    },
+    {
+      "name": "between：長さが違う（後ろが短い）",
+      "op": "between",
+      "before": "VzzV",
+      "after": "W",
+      "expected": {
+        "result": "Vzzl"
+      }
+    },
+    {
+      "name": "between：後ろが長く 1 桁目が隣り合う",
+      "op": "between",
+      "before": "V",
+      "after": "WV",
+      "expected": {
+        "result": "W"
+      }
+    },
+    {
+      "name": "between：0 で始まるキー",
+      "op": "between",
+      "before": "0V",
+      "after": "1",
+      "expected": {
+        "result": "0l"
+      }
+    },
+    {
+      "name": "between：先頭への追加を重ねたもの",
+      "op": "between",
+      "before": null,
+      "after": "0V",
+      "expected": {
+        "result": "0U"
+      }
+    },
+    {
+      "name": "between：z の後ろ",
+      "op": "between",
+      "before": "z",
+      "after": null,
+      "expected": {
+        "result": "zV"
+      }
+    },
+    {
+      "name": "between：zz の後ろ",
+      "op": "between",
+      "before": "zz",
+      "after": null,
+      "expected": {
+        "result": "zzV"
+      }
+    },
+    {
+      "name": "between：1 の前",
+      "op": "between",
+      "before": null,
+      "after": "1",
+      "expected": {
+        "result": "0V"
+      }
+    },
+    {
+      "name": "between：大文字と小文字の間",
+      "op": "between",
+      "before": "Z",
+      "after": "a",
+      "expected": {
+        "result": "ZV"
+      }
+    },
+    {
+      "name": "between：9 と A の間",
+      "op": "between",
+      "before": "9",
+      "after": "A",
+      "expected": {
+        "result": "9V"
+      }
+    },
+    {
+      "name": "between：順番が逆は error",
+      "op": "between",
+      "before": "W",
+      "after": "V",
+      "expected": {
+        "error": "argument"
+      }
+    },
+    {
+      "name": "between：同じキーは error",
+      "op": "between",
+      "before": "V",
+      "after": "V",
+      "expected": {
+        "error": "argument"
+      }
+    },
+    {
+      "name": "between：末尾が 0 のキーは error",
+      "op": "between",
+      "before": "V0",
+      "after": null,
+      "expected": {
+        "error": "argument"
+      }
+    },
+    {
+      "name": "between：空のキーは error",
+      "op": "between",
+      "before": "",
+      "after": "V",
+      "expected": {
+        "error": "argument"
+      }
+    },
+    {
+      "name": "between：使えない文字は error",
+      "op": "between",
+      "before": "a-b",
+      "after": null,
+      "expected": {
+        "error": "argument"
+      }
+    },
+    {
+      "name": "between：全角は error",
+      "op": "between",
+      "before": "Ａ",
+      "after": null,
+      "expected": {
+        "error": "argument"
+      }
+    },
+    {
+      "name": "after：null は真ん中",
+      "op": "after",
+      "key": null,
+      "expected": {
+        "result": "V"
+      }
+    },
+    {
+      "name": "after：空は真ん中",
+      "op": "after",
+      "key": "",
+      "expected": {
+        "result": "V"
+      }
+    },
+    {
+      "name": "after：1 つ大きい文字",
+      "op": "after",
+      "key": "V",
+      "expected": {
+        "result": "W"
+      }
+    },
+    {
+      "name": "after：9 の次は A",
+      "op": "after",
+      "key": "9",
+      "expected": {
+        "result": "A"
+      }
+    },
+    {
+      "name": "after：Z の次は a",
+      "op": "after",
+      "key": "Z",
+      "expected": {
+        "result": "a"
+      }
+    },
+    {
+      "name": "after：z は桁を足す",
+      "op": "after",
+      "key": "z",
+      "expected": {
+        "result": "zV"
+      }
+    },
+    {
+      "name": "after：zz は桁を足す",
+      "op": "after",
+      "key": "zz",
+      "expected": {
+        "result": "zzV"
+      }
+    },
+    {
+      "name": "after：2 文字目以降は捨てる",
+      "op": "after",
+      "key": "Az",
+      "expected": {
+        "result": "B"
+      }
+    },
+    {
+      "name": "after：末尾が 0 は error",
+      "op": "after",
+      "key": "V0",
+      "expected": {
+        "error": "argument"
+      }
+    },
+    {
+      "name": "before：null は真ん中",
+      "op": "before",
+      "key": null,
+      "expected": {
+        "result": "V"
+      }
+    },
+    {
+      "name": "before：1 つ小さい文字",
+      "op": "before",
+      "key": "V",
+      "expected": {
+        "result": "U"
+      }
+    },
+    {
+      "name": "before：a の前は Z",
+      "op": "before",
+      "key": "a",
+      "expected": {
+        "result": "Z"
+      }
+    },
+    {
+      "name": "before：A の前は 9",
+      "op": "before",
+      "key": "A",
+      "expected": {
+        "result": "9"
+      }
+    },
+    {
+      "name": "before：2 の前は 1",
+      "op": "before",
+      "key": "2",
+      "expected": {
+        "result": "1"
+      }
+    },
+    {
+      "name": "before：1 の前は 0V",
+      "op": "before",
+      "key": "1",
+      "expected": {
+        "result": "0V"
+      }
+    },
+    {
+      "name": "before：0V の前",
+      "op": "before",
+      "key": "0V",
+      "expected": {
+        "result": "0U"
+      }
+    },
+    {
+      "name": "before：01 の前",
+      "op": "before",
+      "key": "01",
+      "expected": {
+        "result": "00V"
+      }
+    },
+    {
+      "name": "before：001 の前",
+      "op": "before",
+      "key": "001",
+      "expected": {
+        "result": "000V"
+      }
+    },
+    {
+      "name": "before：使えない文字は error",
+      "op": "before",
+      "key": "あ",
+      "expected": {
+        "error": "argument"
+      }
+    },
+    {
+      "name": "isValid：null",
+      "op": "isValid",
+      "key": null,
+      "expected": {
+        "result": false
+      }
+    },
+    {
+      "name": "isValid：空",
+      "op": "isValid",
+      "key": "",
+      "expected": {
+        "result": false
+      }
+    },
+    {
+      "name": "isValid：1 文字",
+      "op": "isValid",
+      "key": "V",
+      "expected": {
+        "result": true
+      }
+    },
+    {
+      "name": "isValid：0 だけ",
+      "op": "isValid",
+      "key": "0",
+      "expected": {
+        "result": false
+      }
+    },
+    {
+      "name": "isValid：末尾が 0",
+      "op": "isValid",
+      "key": "V0",
+      "expected": {
+        "result": false
+      }
+    },
+    {
+      "name": "isValid：途中の 0 はよい",
+      "op": "isValid",
+      "key": "00V",
+      "expected": {
+        "result": true
+      }
+    },
+    {
+      "name": "isValid：空白",
+      "op": "isValid",
+      "key": "a b",
+      "expected": {
+        "result": false
+      }
+    },
+    {
+      "name": "isValid：全角",
+      "op": "isValid",
+      "key": "ＡＢ",
+      "expected": {
+        "result": false
+      }
+    },
+    {
+      "name": "isValid：すべての種類の文字",
+      "op": "isValid",
+      "key": "zZ09a",
+      "expected": {
+        "result": true
+      }
+    },
+    {
+      "name": "reorder：真ん中に動かした",
+      "op": "reorder",
+      "keys": [
+        "V",
+        "X",
+        "W"
+      ],
+      "movedIndex": 1,
+      "expected": {
+        "result": [
+          "V",
+          "VV",
+          "W"
+        ]
+      }
+    },
+    {
+      "name": "reorder：先頭に動かした",
+      "op": "reorder",
+      "keys": [
+        "X",
+        "V",
+        "W"
+      ],
+      "movedIndex": 0,
+      "expected": {
+        "result": [
+          "U",
+          "V",
+          "W"
+        ]
+      }
+    },
+    {
+      "name": "reorder：末尾に動かした",
+      "op": "reorder",
+      "keys": [
+        "V",
+        "W",
+        "U"
+      ],
+      "movedIndex": 2,
+      "expected": {
+        "result": [
+          "V",
+          "W",
+          "X"
+        ]
+      }
+    },
+    {
+      "name": "reorder：1 件だけ",
+      "op": "reorder",
+      "keys": [
+        "V"
+      ],
+      "movedIndex": 0,
+      "expected": {
+        "result": [
+          "V"
+        ]
+      }
+    },
+    {
+      "name": "reorder：前後が隣り合う",
+      "op": "reorder",
+      "keys": [
+        "V",
+        "A",
+        "W"
+      ],
+      "movedIndex": 1,
+      "expected": {
+        "result": [
+          "V",
+          "VV",
+          "W"
+        ]
+      }
+    },
+    {
+      "name": "reorder：前後が重複していれば付け直す",
+      "op": "reorder",
+      "keys": [
+        "V",
+        "V",
+        "V"
+      ],
+      "movedIndex": 1,
+      "expected": {
+        "result": [
+          "V",
+          "W",
+          "X"
+        ]
+      }
+    },
+    {
+      "name": "reorder：前後が逆順なら付け直す",
+      "op": "reorder",
+      "keys": [
+        "X",
+        "A",
+        "V"
+      ],
+      "movedIndex": 1,
+      "expected": {
+        "result": [
+          "V",
+          "W",
+          "X"
+        ]
+      }
+    },
+    {
+      "name": "reorder：前が空なら付け直す",
+      "op": "reorder",
+      "keys": [
+        "",
+        "A",
+        "W"
+      ],
+      "movedIndex": 1,
+      "expected": {
+        "result": [
+          "V",
+          "W",
+          "X"
+        ]
+      }
+    },
+    {
+      "name": "reorder：後ろが null なら付け直す",
+      "op": "reorder",
+      "keys": [
+        "V",
+        "A",
+        null
+      ],
+      "movedIndex": 1,
+      "expected": {
+        "result": [
+          "V",
+          "W",
+          "X"
+        ]
+      }
+    },
+    {
+      "name": "reorder：前後が正しければ、ほかの重複はそのまま",
+      "op": "reorder",
+      "keys": [
+        "V",
+        "V",
+        "W",
+        "A",
+        "X"
+      ],
+      "movedIndex": 3,
+      "expected": {
+        "result": [
+          "V",
+          "V",
+          "W",
+          "WV",
+          "X"
+        ]
+      }
+    },
+    {
+      "name": "reorder：動かしたもの自身の形式は問わない",
+      "op": "reorder",
+      "keys": [
+        "V",
+        "",
+        "X"
+      ],
+      "movedIndex": 1,
+      "expected": {
+        "result": [
+          "V",
+          "W",
+          "X"
+        ]
+      }
+    },
+    {
+      "name": "reorder：10 件を付け直す",
+      "op": "reorder",
+      "keys": [
+        "V",
+        "V",
+        "V",
+        "V",
+        "V",
+        "V",
+        "V",
+        "V",
+        "V",
+        "V"
+      ],
+      "movedIndex": 4,
+      "expected": {
+        "result": [
+          "V",
+          "W",
+          "X",
+          "Y",
+          "Z",
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      }
+    },
+    {
+      "name": "reorder：位置が範囲の外は error",
+      "op": "reorder",
+      "keys": [
+        "V",
+        "W"
+      ],
+      "movedIndex": 2,
+      "expected": {
+        "error": "argument"
+      }
+    },
+    {
+      "name": "reorder：位置が負は error",
+      "op": "reorder",
+      "keys": [
+        "V",
+        "W"
+      ],
+      "movedIndex": -1,
+      "expected": {
+        "error": "argument"
+      }
+    }
+  ]
+}

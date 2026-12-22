@@ -1,0 +1,5379 @@
+{
+  "version": 1,
+  "description": "同期の合わせ方（sync-format.md 3 章。Windows 版 KotoList.Sync/SyncMerge.cs）。kind：merge（SyncMerge.Merge）・hasUserData（SyncMerge.HasUserData。端末の中の lists・tasks に、既定のリストのほかに削除していないものがあるか）。merge の入力：deviceId（この端末）、now、local（端末の中のリストとタスク。削除の記録を含む。updatedBy が無いものはこの端末で変えたもの）、remote（同期フォルダーから読めたリストとタスク。updatedBy が無いものは空の文字列として比べる。unreadableListIds・unreadableTaskIds は決まった名前だが読めなかったファイルの ID）、bookkeeping（前の同期で覚えた ID）、startMode（null・merge・useRemote・useLocal）、pendingDecision（null・deleteAll・restoreAll）。expected：listsToApply・tasksToApply（端末の中に値のまま保存するもの）、listsToPurge・tasksToPurge（保存したあとで端末の中から消す ID）、listWrites・taskWrites（同期フォルダーに書くもの。updatedBy が無ければこの端末の ID を書く）、listRemovals・taskRemovals（同期フォルダーから消すファイルの ID）、bookkeeping（次の同期で使う ID）、pending（消された可能性があるもののまとめ。無ければ null）、changesLocalData",
+  "note": "記録の形は shared/README.md。expected の配列はすべて ID の小文字の文字列の順（pending.groups はリストの sortKey の順、同じなら ID の順）。タスクのステップは記録の中で sortKey → id の順に書いてあるが、比べるときは順を問わない",
+  "windowsCommit": "3c433cf",
+  "cases": [
+    {
+      "name": "同期フォルダーにしかないものは取り込み、書かない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "端末の中にしかなく見たことがないものは、この端末で作ったものとして書く",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "steps": [
+              {
+                "id": "00000000-0000-4000-8000-000000000100",
+                "title": "ステップ",
+                "sortKey": "V",
+                "createdAt": "2026-12-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "remote": {
+        "lists": [],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "steps": [
+              {
+                "id": "00000000-0000-4000-8000-000000000100",
+                "title": "ステップ",
+                "sortKey": "V",
+                "createdAt": "2026-12-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "両方にあれば更新日時の新しいほうを採る（同期フォルダーが新しい）",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "古い名前",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "古い",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "新しい名前",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "新しい",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "新しい名前",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "新しい",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "両方にあれば更新日時の新しいほうを採る（端末の中が新しい）",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "新しい名前",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "新しい",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "古い名前",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "古い",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "新しい名前",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "新しい",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "更新日時はミリ秒まで比べる",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "1 ミリ秒あと",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.001Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "先",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "1 ミリ秒あと",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.001Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "更新日時が同じなら削除の記録を採る（同期フォルダーが削除の記録）",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "99999999-9999-4999-8999-999999999999"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "更新日時が同じなら削除の記録を採る（端末の中が削除の記録）",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "99999999-9999-4999-8999-999999999999"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "更新日時が同じで削除でもなければ、最後に変えた端末の ID が大きいほう（この端末が大きい）",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "この端末",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "ほかの端末",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "この端末",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "更新日時が同じで削除でもなければ、最後に変えた端末の ID が大きいほう（ほかの端末が大きい）",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "この端末",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "ほかの端末",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "99999999-9999-4999-8999-999999999999"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "ほかの端末",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "99999999-9999-4999-8999-999999999999"
+          }
+        ],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "同期フォルダーのものに updatedBy が無ければ空の文字列として比べる",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "端末の中",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "updatedBy なし",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "端末の中",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "日時も端末も同じで中身が違えば、同期フォルダーのほうを採る",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "端末の中",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "同期フォルダー",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "同期フォルダー",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "中身が同じなら保存も書き出しもしない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "steps": [
+              {
+                "id": "00000000-0000-4000-8000-000000000100",
+                "title": "同じ",
+                "sortKey": "V",
+                "createdAt": "2026-12-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "55555555-5555-4555-8555-555555555555",
+            "steps": [
+              {
+                "id": "00000000-0000-4000-8000-000000000100",
+                "title": "同じ",
+                "sortKey": "V",
+                "createdAt": "2026-12-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "ステップが違えば中身が違うものとして扱う",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "steps": [
+              {
+                "id": "00000000-0000-4000-8000-000000000100",
+                "title": "前",
+                "sortKey": "V",
+                "createdAt": "2026-12-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "steps": [
+              {
+                "id": "00000000-0000-4000-8000-000000000100",
+                "title": "あと",
+                "sortKey": "V",
+                "createdAt": "2026-12-01T00:00:00.000Z"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000101",
+                "title": "足した",
+                "sortKey": "V",
+                "createdAt": "2026-12-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "steps": [
+              {
+                "id": "00000000-0000-4000-8000-000000000100",
+                "title": "あと",
+                "sortKey": "V",
+                "createdAt": "2026-12-01T00:00:00.000Z"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000101",
+                "title": "足した",
+                "sortKey": "V",
+                "createdAt": "2026-12-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "その場に残していたタスクを片付けたのが伝わる",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "isCompleted": true,
+            "completedAt": "2026-12-01T00:00:00.000Z",
+            "staysInPlace": true,
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "isCompleted": true,
+            "completedAt": "2026-12-01T00:00:00.000Z",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "isCompleted": true,
+            "completedAt": "2026-12-01T00:00:00.000Z",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "読めなかったファイルの ID は、取り込みも書き出しもしない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [],
+        "tasks": [],
+        "unreadableListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "unreadableTaskIds": [
+          "00000000-0000-4000-8000-000000000010",
+          "00000000-0000-4000-8000-000000000011"
+        ]
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010",
+            "00000000-0000-4000-8000-000000000011"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "読めなかったリストのタスクは、取り込みも書き出しもせず、既定のリストにも移さない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "端末の中だけ",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "同期フォルダーだけ",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001",
+            "00000000-0000-4000-8000-000000000004"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000011"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "端末の中だけの削除の記録は、見たことがなければ書く",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "端末の中だけの削除の記録は、見たことがあれば消す",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "端末の中に無いものの削除の記録は保存しない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "削除から 90 日たった同期フォルダーの削除の記録は、端末の中と同期フォルダーから消す（ちょうど 90 日を含む）",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-08-23T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-08-23T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-22T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-09-22T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-21T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-09-21T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-12T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-09-12T00:00:00.000Z"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010",
+          "00000000-0000-4000-8000-000000000011"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-22T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-09-22T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-21T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-09-21T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "tasksToPurge": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "taskRemovals": [
+          "00000000-0000-4000-8000-000000000010",
+          "00000000-0000-4000-8000-000000000011"
+        ],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010",
+            "00000000-0000-4000-8000-000000000011"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "削除から 90 日たっていない削除の記録は残す（1 ミリ秒前）",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-08-23T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-22T00:00:00.001Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-09-22T00:00:00.001Z"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-22T00:00:00.001Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-09-22T00:00:00.001Z"
+          }
+        ],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "端末の中の削除の記録が 90 日たったら、端末の中と同期フォルダーから消す",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-17T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-09-17T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-17T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-09-17T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-16T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-09-16T00:00:00.000Z"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [
+          "00000000-0000-4000-8000-000000000010",
+          "00000000-0000-4000-8000-000000000011"
+        ],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "削除の記録どうしは、削除した日時と端末が同じなら同じものとする",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "端末の中には名前が残っている",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "削除の記録どうしでも、端末が違えば大きいほうを採る",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "受け取った削除の記録のリストが端末の中に無ければ、端末の中の前のリストのまま保存する",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "同じリストの別々のタスクを 2 台で変えても、両方残る",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "この端末で変えた",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "ほかの端末で変えた",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010",
+          "00000000-0000-4000-8000-000000000011"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "ほかの端末で変えた",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "この端末で変えた",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010",
+            "00000000-0000-4000-8000-000000000011"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "見たことがあるのに同期フォルダーに無いものは、保留にして聞く",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "買い物",
+            "sortKey": "W",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "仕事",
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "U",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "見たことがない（この端末で作った）",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "仕事",
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "U",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000001",
+          "00000000-0000-4000-8000-000000000002",
+          "00000000-0000-4000-8000-000000000004"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010",
+          "00000000-0000-4000-8000-000000000011",
+          "00000000-0000-4000-8000-000000000012",
+          "00000000-0000-4000-8000-000000000013"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "見たことがない（この端末で作った）",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000002",
+            "00000000-0000-4000-8000-000000000004"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000013"
+          ],
+          "pendingListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "pendingTaskIds": [
+            "00000000-0000-4000-8000-000000000010",
+            "00000000-0000-4000-8000-000000000011",
+            "00000000-0000-4000-8000-000000000012"
+          ]
+        },
+        "pending": {
+          "listCount": 1,
+          "taskCount": 3,
+          "groups": [
+            {
+              "listName": "仕事",
+              "isListPending": false,
+              "taskCount": 1
+            },
+            {
+              "listName": "買い物",
+              "isListPending": true,
+              "taskCount": 2
+            }
+          ]
+        },
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "保留中のものは、選ぶまで書き戻しも削除もしない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "買い物",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "pendingTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ]
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [],
+          "seenTaskIds": [],
+          "pendingListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "pendingTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ]
+        },
+        "pending": {
+          "listCount": 1,
+          "taskCount": 1,
+          "groups": [
+            {
+              "listName": "買い物",
+              "isListPending": true,
+              "taskCount": 1
+            }
+          ]
+        },
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "すべて削除するを選ぶと、端末の中から消し、同期フォルダーには何も書かない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "買い物",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "pendingTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ]
+      },
+      "startMode": null,
+      "pendingDecision": "deleteAll",
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "買い物",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "tasksToPurge": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "すべて戻すを選ぶと、今の日時とこの端末で書き戻す",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "買い物",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "pendingTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ]
+      },
+      "startMode": null,
+      "pendingDecision": "restoreAll",
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "買い物",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "買い物",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "選んだあとに新しく保留になったものには、選んだことを使わない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000004",
+            "title": "前から保留",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000004",
+            "title": "今回から保留",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000004"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010",
+          "00000000-0000-4000-8000-000000000011"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ]
+      },
+      "startMode": null,
+      "pendingDecision": "deleteAll",
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000004",
+            "title": "前から保留",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000004"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": [
+            "00000000-0000-4000-8000-000000000011"
+          ]
+        },
+        "pending": {
+          "listCount": 0,
+          "taskCount": 1,
+          "groups": [
+            {
+              "listName": "タスク",
+              "isListPending": false,
+              "taskCount": 1
+            }
+          ]
+        },
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "保留中のものが同期フォルダーに現れたら、保留を外してふつうに合わせる",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "この端末のほうが新しい",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "戻ってきた",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "pendingTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ]
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "戻ってきた",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "この端末のほうが新しい",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "保留中のものが削除の記録になっていたら、保留から外す",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ]
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "見たことがある ID は、今回の同期フォルダーの ID（削除の記録と読めなかったものを含む）に置き換える",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [
+          "00000000-0000-4000-8000-000000000003"
+        ],
+        "unreadableTaskIds": [
+          "00000000-0000-4000-8000-000000000011"
+        ]
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000090"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000091"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001",
+            "00000000-0000-4000-8000-000000000002",
+            "00000000-0000-4000-8000-000000000003"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010",
+            "00000000-0000-4000-8000-000000000011"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "既定のリストが 2 つになったら、作成日時の古いほうにまとめる",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "この端末のタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Tasks",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-02T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "ほかの端末のタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": "merge",
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Tasks",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-02T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "ほかの端末のタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Tasks",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-02T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "この端末のタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "ほかの端末のタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000012"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "既定のリストの作成日時が同じなら、ID の小さいほうにまとめる",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Tasks",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Tasks",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "既定のリストが 1 つなら何もしない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "仕事",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "仕事",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001",
+            "00000000-0000-4000-8000-000000000002"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "まとめられた既定のリストのタスクでも、ファイルが読めなかったものは移さず書かない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-02T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "移す",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "読めなかった",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Tasks",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": [
+          "00000000-0000-4000-8000-000000000011"
+        ]
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Tasks",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-02T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "移す",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-02T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "移す",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000011"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "削除の記録の既定のリストは、まとめる数に入れない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001",
+            "00000000-0000-4000-8000-000000000002"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "削除されたリストのタスクを削除より後に変えていたら、既定のリストに移す",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "買い物",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "削除より後に変えた",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "変えていない",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000001",
+          "00000000-0000-4000-8000-000000000004"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010",
+          "00000000-0000-4000-8000-000000000011"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000004",
+            "title": "削除より後に変えた",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000004",
+            "title": "削除より後に変えた",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001",
+            "00000000-0000-4000-8000-000000000004"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010",
+            "00000000-0000-4000-8000-000000000011"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "削除されたリストのタスクでも、ファイルが読めなかったものは移さず書かない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ]
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001",
+            "00000000-0000-4000-8000-000000000004"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "どこにも無いリストを指す受け取ったタスクは、既定のリストに移す",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000003",
+            "title": "行き先の無いタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000004",
+            "title": "行き先の無いタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000004",
+            "title": "行き先の無いタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000004"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "既定のリストが無ければ、行き先の無いタスクは今回は取り込まない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000003",
+            "title": "行き先の無いタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "リストを削除して中のタスクも削除の記録になっていれば、そのまま受け取る",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000001",
+          "00000000-0000-4000-8000-000000000004"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001",
+            "00000000-0000-4000-8000-000000000004"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "繰り返しの次の回を 2 台で作ったら、同じ ID なので後に作ったほうの 1 つになる",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "isCompleted": true,
+            "completedAt": "2026-12-01T00:00:00.000Z",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          },
+          {
+            "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "この端末で作った次の回",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "isCompleted": true,
+            "completedAt": "2026-12-01T00:00:00.000Z",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "ほかの端末で作った次の回",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": null,
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "isCompleted": true,
+            "completedAt": "2026-12-01T00:00:00.000Z",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          },
+          {
+            "id": "7118c093-453a-5c4c-bea2-b1082195536d",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "この端末で作った次の回",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000010",
+            "7118c093-453a-5c4c-bea2-b1082195536d"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": false
+      }
+    },
+    {
+      "name": "合わせるを選ぶと、覚えた ID を使わずに合わせる",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "前に見たことがある",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "seenTaskIds": [
+          "00000000-0000-4000-8000-000000000010",
+          "00000000-0000-4000-8000-000000000011"
+        ],
+        "pendingListIds": [],
+        "pendingTaskIds": [
+          "00000000-0000-4000-8000-000000000010"
+        ]
+      },
+      "startMode": "merge",
+      "pendingDecision": "deleteAll",
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "リスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "前に見たことがある",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000002"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "同期先のデータを使うを選ぶと、この端末だけのものを消し、同期先のものを取り込む",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "この端末だけ",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "この端末のほうが新しい",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Tasks",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "同期先",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-12-02T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-09-21T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111",
+            "isDeleted": true,
+            "deletedAt": "2026-09-21T00:00:00.000Z"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": "useRemote",
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Tasks",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "この端末だけ",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "同期先",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "listsToPurge": [
+          "00000000-0000-4000-8000-000000000002",
+          "00000000-0000-4000-8000-000000000004"
+        ],
+        "tasksToPurge": [
+          "00000000-0000-4000-8000-000000000010",
+          "00000000-0000-4000-8000-000000000011"
+        ],
+        "listWrites": [],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [
+          "00000000-0000-4000-8000-000000000014"
+        ],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000012",
+            "00000000-0000-4000-8000-000000000013",
+            "00000000-0000-4000-8000-000000000014"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "同期先のデータを使うを選んでも、同期先に既定のリストが無ければこの端末の既定のリストを残す",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "2 つめの既定",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-02T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": []
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "買い物",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": "useRemote",
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "買い物",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "2 つめの既定",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-02T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [],
+        "listsToPurge": [
+          "00000000-0000-4000-8000-000000000003"
+        ],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "seenTaskIds": [],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "この端末のデータを使うを選ぶと、今の日時で書き、同期先だけのものは削除の記録にする",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "",
+            "sortKey": "",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "同期先の名前",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-03T00:00:00.000Z",
+            "updatedBy": "99999999-9999-4999-8999-999999999999"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "同期先だけ",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "同期先だけ",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-02T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [],
+        "unreadableTaskIds": []
+      },
+      "bookkeeping": {
+        "seenListIds": [
+          "00000000-0000-4000-8000-000000000002"
+        ],
+        "seenTaskIds": [],
+        "pendingListIds": [
+          "00000000-0000-4000-8000-000000000002"
+        ],
+        "pendingTaskIds": []
+      },
+      "startMode": "useLocal",
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listsToPurge": [],
+        "tasksToPurge": [
+          "00000000-0000-4000-8000-000000000011"
+        ],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "同期先だけ",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "taskWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "タスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "同期先だけ",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z",
+            "isDeleted": true,
+            "deletedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000001",
+            "00000000-0000-4000-8000-000000000002"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000012",
+            "00000000-0000-4000-8000-000000000013"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "この端末のデータを使うでも、読めなかったファイルは上書きしない",
+      "kind": "merge",
+      "deviceId": "55555555-5555-4555-8555-555555555555",
+      "now": "2026-12-21T00:00:00.000Z",
+      "local": {
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "読めなかったリスト",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "読めなかったリストのタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "読めなかったタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      },
+      "remote": {
+        "lists": [],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "読めなかったリストの同期先のタスク",
+            "sortKey": "n",
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-01T00:00:00.000Z",
+            "updatedBy": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "unreadableListIds": [
+          "00000000-0000-4000-8000-000000000002"
+        ],
+        "unreadableTaskIds": [
+          "00000000-0000-4000-8000-000000000011"
+        ]
+      },
+      "bookkeeping": {
+        "seenListIds": [],
+        "seenTaskIds": [],
+        "pendingListIds": [],
+        "pendingTaskIds": []
+      },
+      "startMode": "useLocal",
+      "pendingDecision": null,
+      "expected": {
+        "listsToApply": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "tasksToApply": [],
+        "listsToPurge": [],
+        "tasksToPurge": [],
+        "listWrites": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "n",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z",
+            "updatedAt": "2026-12-21T00:00:00.000Z"
+          }
+        ],
+        "taskWrites": [],
+        "listRemovals": [],
+        "taskRemovals": [],
+        "bookkeeping": {
+          "seenListIds": [
+            "00000000-0000-4000-8000-000000000002"
+          ],
+          "seenTaskIds": [
+            "00000000-0000-4000-8000-000000000011",
+            "00000000-0000-4000-8000-000000000012"
+          ],
+          "pendingListIds": [],
+          "pendingTaskIds": []
+        },
+        "pending": null,
+        "changesLocalData": true
+      }
+    },
+    {
+      "name": "hasUserData：何も無い",
+      "kind": "hasUserData",
+      "lists": [],
+      "tasks": [],
+      "expected": false
+    },
+    {
+      "name": "hasUserData：既定のリストだけならデータが無いとみなす",
+      "kind": "hasUserData",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト",
+          "sortKey": "n",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [],
+      "expected": false
+    },
+    {
+      "name": "hasUserData：既定でないリストがあればデータがある",
+      "kind": "hasUserData",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト",
+          "sortKey": "n",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "リスト",
+          "sortKey": "n",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [],
+      "expected": true
+    },
+    {
+      "name": "hasUserData：タスクがあればデータがある",
+      "kind": "hasUserData",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト",
+          "sortKey": "n",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "タスク",
+          "sortKey": "n",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "expected": true
+    },
+    {
+      "name": "hasUserData：削除の記録は数えない",
+      "kind": "hasUserData",
+      "lists": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "リスト",
+          "sortKey": "n",
+          "isDefault": true,
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "",
+          "sortKey": "",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z",
+          "isDeleted": true,
+          "deletedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "listId": "00000000-0000-4000-8000-000000000001",
+          "title": "",
+          "sortKey": "",
+          "createdAt": "2026-12-01T00:00:00.000Z",
+          "updatedAt": "2026-12-01T00:00:00.000Z",
+          "isDeleted": true,
+          "deletedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ],
+      "expected": false
+    }
+  ]
+}

@@ -1,0 +1,1398 @@
+{
+  "version": 1,
+  "description": "バックアップのファイルの読み書き（windows-spec.md 7 章。Windows 版 KotoList.Core/Backup/BackupService.cs）。kind：read（input のファイルの中身を読む。expected は読んだ中身か、error（notBackup・newerVersion・corrupted。JSON として読めない・format が違う・値の型が違う・UUID や日付や日時や列挙の名前として読めないものは notBackup、必要な値が無い・空の UUID・ID が重なる・行き先が無いものは corrupted））・write（input の中身を exportedAt に書き出す。expected は Windows 版が書くファイルの中身そのもの）。中身の形：exportedAt と、lists（id・name・emoji・color・sortKey・isDefault・source・sourceId・createdAt）、tasks（id・listId・title・note・isCompleted・completedAt・isImportant・dueDate・reminderAt・recurrence・myDayDate・sortKey・source・sourceId・createdAt）、steps（id・taskId・title・isCompleted・sortKey・createdAt）。null・false のキーは書かない。日時は UTC でミリ秒まで（ミリ秒より下は切り捨てて比べる）。recurrence は同期の形式と同じ書き方（小文字）",
+  "note": "ファイルの中の書き方は同期の形式と違う：frequency は \"Weekly\" のように大文字始まり、daysOfWeek は \"Monday, Friday\" のような 1 つの文字列（フラグの列挙。Weekdays・Weekend に当てはまれば、その名前を使う。すべての曜日は \"Weekdays, Weekend\"、平日と日曜日は \"Weekdays, Sunday\"）、日時は .NET の書き方（+00:00 の時差付きで、ミリ秒より下も書き、末尾の 0 は書かない）、null のキーは書かないが false は書く、日本語と \" は \\uXXXX でエスケープする。改行は Environment.NewLine（Windows の PC では CRLF。この期待値は Mac で出したので LF）。Windows 版はキー名の大文字・小文字を区別して読む。write の expected は Windows 版のバイト列（改行を除く）で、Swift 版は書き方を合わせなくてよい（Windows 版が読めればよい。read のケースに Apple 版が書く形の例がある）",
+  "windowsCommit": "3c433cf",
+  "cases": [
+    {
+      "name": "write：すべての値（staysInPlace は書かない）",
+      "kind": "write",
+      "input": {
+        "exportedAt": "2026-12-22T01:02:03.456Z",
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "U",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "仕事 \uD83D\uDCBC",
+            "emoji": "\uD83D\uDCBC",
+            "color": "#0078D4",
+            "sortKey": "V",
+            "source": "mstodo",
+            "sourceId": "AAA=",
+            "createdAt": "2026-12-01T00:00:00.123Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "牛乳を買う",
+            "note": "1 行目\r\n2 行目 \"引用\"",
+            "isImportant": true,
+            "dueDate": "2026-12-22",
+            "reminderAt": "2026-12-22T00:00:00.000Z",
+            "recurrence": {
+              "frequency": "weekly",
+              "interval": 2,
+              "daysOfWeek": [
+                "monday",
+                "friday"
+              ]
+            },
+            "myDayDate": "2026-12-21",
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "listId": "00000000-0000-4000-8000-000000000002",
+            "title": "完了済み",
+            "isCompleted": true,
+            "completedAt": "2026-12-20T05:06:07.890Z",
+            "sortKey": "W",
+            "source": "mstodo",
+            "sourceId": "BBB=",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "steps": [
+          {
+            "id": "00000000-0000-4000-8000-000000000100",
+            "taskId": "00000000-0000-4000-8000-000000000010",
+            "title": "低脂肪",
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000101",
+            "taskId": "00000000-0000-4000-8000-000000000010",
+            "title": "2 本",
+            "isCompleted": true,
+            "sortKey": "W",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "expected": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T01:02:03.456+00:00\",\n  \"lists\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000001\",\n      \"name\": \"\\u30BF\\u30B9\\u30AF\",\n      \"sortKey\": \"U\",\n      \"isDefault\": true,\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    },\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000002\",\n      \"name\": \"\\u4ED5\\u4E8B \\uD83D\\uDCBC\",\n      \"emoji\": \"\\uD83D\\uDCBC\",\n      \"color\": \"#0078D4\",\n      \"sortKey\": \"V\",\n      \"isDefault\": false,\n      \"source\": \"mstodo\",\n      \"sourceId\": \"AAA=\",\n      \"createdAt\": \"2026-12-01T00:00:00.1234567+00:00\"\n    }\n  ],\n  \"tasks\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000010\",\n      \"listId\": \"00000000-0000-4000-8000-000000000001\",\n      \"title\": \"\\u725B\\u4E73\\u3092\\u8CB7\\u3046\",\n      \"note\": \"1 \\u884C\\u76EE\\r\\n2 \\u884C\\u76EE \\u0022\\u5F15\\u7528\\u0022\",\n      \"isCompleted\": false,\n      \"isImportant\": true,\n      \"dueDate\": \"2026-12-22\",\n      \"reminderAt\": \"2026-12-22T00:00:00+00:00\",\n      \"recurrence\": {\n        \"frequency\": \"Weekly\",\n        \"interval\": 2,\n        \"daysOfWeek\": \"Monday, Friday\"\n      },\n      \"myDayDate\": \"2026-12-21\",\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    },\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000011\",\n      \"listId\": \"00000000-0000-4000-8000-000000000002\",\n      \"title\": \"\\u5B8C\\u4E86\\u6E08\\u307F\",\n      \"isCompleted\": true,\n      \"completedAt\": \"2026-12-20T05:06:07.89+00:00\",\n      \"isImportant\": false,\n      \"sortKey\": \"W\",\n      \"source\": \"mstodo\",\n      \"sourceId\": \"BBB=\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"taskId\": \"00000000-0000-4000-8000-000000000010\",\n      \"title\": \"\\u4F4E\\u8102\\u80AA\",\n      \"isCompleted\": false,\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    },\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000101\",\n      \"taskId\": \"00000000-0000-4000-8000-000000000010\",\n      \"title\": \"2 \\u672C\",\n      \"isCompleted\": true,\n      \"sortKey\": \"W\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ]\n}"
+    },
+    {
+      "name": "write：曜日なし",
+      "kind": "write",
+      "input": {
+        "exportedAt": "2026-12-22T00:00:00.000Z",
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "U",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "a",
+            "dueDate": "2026-12-22",
+            "recurrence": {
+              "frequency": "weekly",
+              "interval": 1,
+              "daysOfWeek": []
+            },
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "steps": []
+      },
+      "expected": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00+00:00\",\n  \"lists\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000001\",\n      \"name\": \"\\u30BF\\u30B9\\u30AF\",\n      \"sortKey\": \"U\",\n      \"isDefault\": true,\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"tasks\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000010\",\n      \"listId\": \"00000000-0000-4000-8000-000000000001\",\n      \"title\": \"a\",\n      \"isCompleted\": false,\n      \"isImportant\": false,\n      \"dueDate\": \"2026-12-22\",\n      \"recurrence\": {\n        \"frequency\": \"Weekly\",\n        \"interval\": 1,\n        \"daysOfWeek\": \"None\"\n      },\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"steps\": []\n}"
+    },
+    {
+      "name": "write：曜日 1 つ",
+      "kind": "write",
+      "input": {
+        "exportedAt": "2026-12-22T00:00:00.000Z",
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "U",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "a",
+            "dueDate": "2026-12-22",
+            "recurrence": {
+              "frequency": "weekly",
+              "interval": 1,
+              "daysOfWeek": [
+                "sunday"
+              ]
+            },
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "steps": []
+      },
+      "expected": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00+00:00\",\n  \"lists\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000001\",\n      \"name\": \"\\u30BF\\u30B9\\u30AF\",\n      \"sortKey\": \"U\",\n      \"isDefault\": true,\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"tasks\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000010\",\n      \"listId\": \"00000000-0000-4000-8000-000000000001\",\n      \"title\": \"a\",\n      \"isCompleted\": false,\n      \"isImportant\": false,\n      \"dueDate\": \"2026-12-22\",\n      \"recurrence\": {\n        \"frequency\": \"Weekly\",\n        \"interval\": 1,\n        \"daysOfWeek\": \"Sunday\"\n      },\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"steps\": []\n}"
+    },
+    {
+      "name": "write：平日",
+      "kind": "write",
+      "input": {
+        "exportedAt": "2026-12-22T00:00:00.000Z",
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "U",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "a",
+            "dueDate": "2026-12-22",
+            "recurrence": {
+              "frequency": "weekly",
+              "interval": 1,
+              "daysOfWeek": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday"
+              ]
+            },
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "steps": []
+      },
+      "expected": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00+00:00\",\n  \"lists\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000001\",\n      \"name\": \"\\u30BF\\u30B9\\u30AF\",\n      \"sortKey\": \"U\",\n      \"isDefault\": true,\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"tasks\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000010\",\n      \"listId\": \"00000000-0000-4000-8000-000000000001\",\n      \"title\": \"a\",\n      \"isCompleted\": false,\n      \"isImportant\": false,\n      \"dueDate\": \"2026-12-22\",\n      \"recurrence\": {\n        \"frequency\": \"Weekly\",\n        \"interval\": 1,\n        \"daysOfWeek\": \"Weekdays\"\n      },\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"steps\": []\n}"
+    },
+    {
+      "name": "write：土日",
+      "kind": "write",
+      "input": {
+        "exportedAt": "2026-12-22T00:00:00.000Z",
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "U",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "a",
+            "dueDate": "2026-12-22",
+            "recurrence": {
+              "frequency": "weekly",
+              "interval": 1,
+              "daysOfWeek": [
+                "sunday",
+                "saturday"
+              ]
+            },
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "steps": []
+      },
+      "expected": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00+00:00\",\n  \"lists\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000001\",\n      \"name\": \"\\u30BF\\u30B9\\u30AF\",\n      \"sortKey\": \"U\",\n      \"isDefault\": true,\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"tasks\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000010\",\n      \"listId\": \"00000000-0000-4000-8000-000000000001\",\n      \"title\": \"a\",\n      \"isCompleted\": false,\n      \"isImportant\": false,\n      \"dueDate\": \"2026-12-22\",\n      \"recurrence\": {\n        \"frequency\": \"Weekly\",\n        \"interval\": 1,\n        \"daysOfWeek\": \"Weekend\"\n      },\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"steps\": []\n}"
+    },
+    {
+      "name": "write：すべての曜日",
+      "kind": "write",
+      "input": {
+        "exportedAt": "2026-12-22T00:00:00.000Z",
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "U",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "a",
+            "dueDate": "2026-12-22",
+            "recurrence": {
+              "frequency": "weekly",
+              "interval": 1,
+              "daysOfWeek": [
+                "sunday",
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday"
+              ]
+            },
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "steps": []
+      },
+      "expected": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00+00:00\",\n  \"lists\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000001\",\n      \"name\": \"\\u30BF\\u30B9\\u30AF\",\n      \"sortKey\": \"U\",\n      \"isDefault\": true,\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"tasks\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000010\",\n      \"listId\": \"00000000-0000-4000-8000-000000000001\",\n      \"title\": \"a\",\n      \"isCompleted\": false,\n      \"isImportant\": false,\n      \"dueDate\": \"2026-12-22\",\n      \"recurrence\": {\n        \"frequency\": \"Weekly\",\n        \"interval\": 1,\n        \"daysOfWeek\": \"Weekdays, Weekend\"\n      },\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"steps\": []\n}"
+    },
+    {
+      "name": "write：月火（定義の名前に無い組み合わせ）",
+      "kind": "write",
+      "input": {
+        "exportedAt": "2026-12-22T00:00:00.000Z",
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "U",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "a",
+            "dueDate": "2026-12-22",
+            "recurrence": {
+              "frequency": "weekly",
+              "interval": 1,
+              "daysOfWeek": [
+                "monday",
+                "tuesday"
+              ]
+            },
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "steps": []
+      },
+      "expected": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00+00:00\",\n  \"lists\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000001\",\n      \"name\": \"\\u30BF\\u30B9\\u30AF\",\n      \"sortKey\": \"U\",\n      \"isDefault\": true,\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"tasks\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000010\",\n      \"listId\": \"00000000-0000-4000-8000-000000000001\",\n      \"title\": \"a\",\n      \"isCompleted\": false,\n      \"isImportant\": false,\n      \"dueDate\": \"2026-12-22\",\n      \"recurrence\": {\n        \"frequency\": \"Weekly\",\n        \"interval\": 1,\n        \"daysOfWeek\": \"Monday, Tuesday\"\n      },\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"steps\": []\n}"
+    },
+    {
+      "name": "write：平日と日曜日",
+      "kind": "write",
+      "input": {
+        "exportedAt": "2026-12-22T00:00:00.000Z",
+        "lists": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "タスク",
+            "sortKey": "U",
+            "isDefault": true,
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "listId": "00000000-0000-4000-8000-000000000001",
+            "title": "a",
+            "dueDate": "2026-12-22",
+            "recurrence": {
+              "frequency": "weekly",
+              "interval": 1,
+              "daysOfWeek": [
+                "sunday",
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday"
+              ]
+            },
+            "sortKey": "V",
+            "createdAt": "2026-12-01T00:00:00.000Z"
+          }
+        ],
+        "steps": []
+      },
+      "expected": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00+00:00\",\n  \"lists\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000001\",\n      \"name\": \"\\u30BF\\u30B9\\u30AF\",\n      \"sortKey\": \"U\",\n      \"isDefault\": true,\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"tasks\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000010\",\n      \"listId\": \"00000000-0000-4000-8000-000000000001\",\n      \"title\": \"a\",\n      \"isCompleted\": false,\n      \"isImportant\": false,\n      \"dueDate\": \"2026-12-22\",\n      \"recurrence\": {\n        \"frequency\": \"Weekly\",\n        \"interval\": 1,\n        \"daysOfWeek\": \"Weekdays, Sunday\"\n      },\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"steps\": []\n}"
+    },
+    {
+      "name": "write：空",
+      "kind": "write",
+      "input": {
+        "exportedAt": "2026-12-22T00:00:00.000Z",
+        "lists": [],
+        "tasks": [],
+        "steps": []
+      },
+      "expected": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00+00:00\",\n  \"lists\": [],\n  \"tasks\": [],\n  \"steps\": []\n}"
+    },
+    {
+      "name": "read：Windows 版が書いたもの（write のすべての値）",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T01:02:03.456+00:00\",\n  \"lists\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000001\",\n      \"name\": \"\\u30BF\\u30B9\\u30AF\",\n      \"sortKey\": \"U\",\n      \"isDefault\": true,\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    },\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000002\",\n      \"name\": \"\\u4ED5\\u4E8B \\uD83D\\uDCBC\",\n      \"emoji\": \"\\uD83D\\uDCBC\",\n      \"color\": \"#0078D4\",\n      \"sortKey\": \"V\",\n      \"isDefault\": false,\n      \"source\": \"mstodo\",\n      \"sourceId\": \"AAA=\",\n      \"createdAt\": \"2026-12-01T00:00:00.1234567+00:00\"\n    }\n  ],\n  \"tasks\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000010\",\n      \"listId\": \"00000000-0000-4000-8000-000000000001\",\n      \"title\": \"\\u725B\\u4E73\\u3092\\u8CB7\\u3046\",\n      \"note\": \"1 \\u884C\\u76EE\\r\\n2 \\u884C\\u76EE \\u0022\\u5F15\\u7528\\u0022\",\n      \"isCompleted\": false,\n      \"isImportant\": true,\n      \"dueDate\": \"2026-12-22\",\n      \"reminderAt\": \"2026-12-22T00:00:00+00:00\",\n      \"recurrence\": {\n        \"frequency\": \"Weekly\",\n        \"interval\": 2,\n        \"daysOfWeek\": \"Monday, Friday\"\n      },\n      \"myDayDate\": \"2026-12-21\",\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    },\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000011\",\n      \"listId\": \"00000000-0000-4000-8000-000000000002\",\n      \"title\": \"\\u5B8C\\u4E86\\u6E08\\u307F\",\n      \"isCompleted\": true,\n      \"completedAt\": \"2026-12-20T05:06:07.89+00:00\",\n      \"isImportant\": false,\n      \"sortKey\": \"W\",\n      \"source\": \"mstodo\",\n      \"sourceId\": \"BBB=\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ],\n  \"steps\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"taskId\": \"00000000-0000-4000-8000-000000000010\",\n      \"title\": \"\\u4F4E\\u8102\\u80AA\",\n      \"isCompleted\": false,\n      \"sortKey\": \"V\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    },\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000101\",\n      \"taskId\": \"00000000-0000-4000-8000-000000000010\",\n      \"title\": \"2 \\u672C\",\n      \"isCompleted\": true,\n      \"sortKey\": \"W\",\n      \"createdAt\": \"2026-12-01T00:00:00+00:00\"\n    }\n  ]\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T01:02:03.456Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000002",
+              "name": "仕事 \uD83D\uDCBC",
+              "emoji": "\uD83D\uDCBC",
+              "color": "#0078D4",
+              "sortKey": "V",
+              "source": "mstodo",
+              "sourceId": "AAA=",
+              "createdAt": "2026-12-01T00:00:00.123Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳を買う",
+              "note": "1 行目\r\n2 行目 \"引用\"",
+              "isImportant": true,
+              "dueDate": "2026-12-22",
+              "reminderAt": "2026-12-22T00:00:00.000Z",
+              "recurrence": {
+                "frequency": "weekly",
+                "interval": 2,
+                "daysOfWeek": [
+                  "monday",
+                  "friday"
+                ]
+              },
+              "myDayDate": "2026-12-21",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000011",
+              "listId": "00000000-0000-4000-8000-000000000002",
+              "title": "完了済み",
+              "isCompleted": true,
+              "completedAt": "2026-12-20T05:06:07.890Z",
+              "sortKey": "W",
+              "source": "mstodo",
+              "sourceId": "BBB=",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": [
+            {
+              "id": "00000000-0000-4000-8000-000000000100",
+              "taskId": "00000000-0000-4000-8000-000000000010",
+              "title": "低脂肪",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000101",
+              "taskId": "00000000-0000-4000-8000-000000000010",
+              "title": "2 本",
+              "isCompleted": true,
+              "sortKey": "W",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "read：Apple 版が書く形の例（UTC の Z、ミリ秒、エスケープしない日本語）",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"isCompleted\": true, \"completedAt\": \"2026-12-20T05:06:07.890Z\", \"dueDate\": \"2026-12-22\", \"reminderAt\": \"2026-12-22T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 2, \"daysOfWeek\": \"Monday, Friday\" }, \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"steps\": [ { \"id\": \"00000000-0000-4000-8000-000000000100\", \"taskId\": \"00000000-0000-4000-8000-000000000010\", \"title\": \"低脂肪\", \"isCompleted\": false, \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ]\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "isCompleted": true,
+              "completedAt": "2026-12-20T05:06:07.890Z",
+              "dueDate": "2026-12-22",
+              "reminderAt": "2026-12-22T00:00:00.000Z",
+              "recurrence": {
+                "frequency": "weekly",
+                "interval": 2,
+                "daysOfWeek": [
+                  "monday",
+                  "friday"
+                ]
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": [
+            {
+              "id": "00000000-0000-4000-8000-000000000100",
+              "taskId": "00000000-0000-4000-8000-000000000010",
+              "title": "低脂肪",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "read：daysOfWeek が None",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 1, \"daysOfWeek\": \"None\" } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "weekly",
+                "interval": 1,
+                "daysOfWeek": []
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：daysOfWeek が Weekdays",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 1, \"daysOfWeek\": \"Weekdays\" } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "weekly",
+                "interval": 1,
+                "daysOfWeek": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ]
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：daysOfWeek が Weekend",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 1, \"daysOfWeek\": \"Weekend\" } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "weekly",
+                "interval": 1,
+                "daysOfWeek": [
+                  "sunday",
+                  "saturday"
+                ]
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：daysOfWeek を名前で並べる（空白なし）",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 1, \"daysOfWeek\": \"Monday,Friday\" } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "weekly",
+                "interval": 1,
+                "daysOfWeek": [
+                  "monday",
+                  "friday"
+                ]
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：daysOfWeek の大文字・小文字は区別しない",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 1, \"daysOfWeek\": \"monday, FRIDAY\" } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "weekly",
+                "interval": 1,
+                "daysOfWeek": [
+                  "monday",
+                  "friday"
+                ]
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：daysOfWeek が数",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 1, \"daysOfWeek\": 34 } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "weekly",
+                "interval": 1,
+                "daysOfWeek": [
+                  "monday",
+                  "friday"
+                ]
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：daysOfWeek が無い",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 1 } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "weekly",
+                "interval": 1,
+                "daysOfWeek": []
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：daysOfWeek が配列なら読めない",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 1, \"daysOfWeek\": [\"Monday\"] } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：daysOfWeek が知らない名前なら読めない",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Weekly\", \"interval\": 1, \"daysOfWeek\": \"Funday\" } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：frequency が小文字でも読む",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"monthly\", \"interval\": 1 } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "monthly",
+                "interval": 1,
+                "daysOfWeek": []
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：frequency が数",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": 3, \"interval\": 1 } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "yearly",
+                "interval": 1,
+                "daysOfWeek": []
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：frequency が知らない名前なら読めない",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Hourly\", \"interval\": 1 } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：interval が無ければ 1",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Daily\" } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "daily",
+                "interval": 1,
+                "daysOfWeek": []
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：interval が 0 なら 1",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Daily\", \"interval\": 0 } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "daily",
+                "interval": 1,
+                "daysOfWeek": []
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：interval が負なら 1",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": { \"frequency\": \"Daily\", \"interval\": -3 } } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "recurrence": {
+                "frequency": "daily",
+                "interval": 1,
+                "daysOfWeek": []
+              },
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：recurrence が null",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"recurrence\": null } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：日時の時差は UTC にする",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"reminderAt\": \"2026-12-22T09:00:00+09:00\", \"isCompleted\": true, \"completedAt\": \"2026-12-20T05:06:07.8901234-05:00\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "isCompleted": true,
+              "completedAt": "2026-12-20T10:06:07.890Z",
+              "reminderAt": "2026-12-22T00:00:00.000Z",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：日付が日付として読めなければ読めない",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"dueDate\": \"2026-13-01\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：日時が日時として読めなければ読めない",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"reminderAt\": \"明日\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：知らないキーは無視する",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"staysInPlace\": true, \"updatedAt\": \"2026-12-21T00:00:00.000Z\", \"color\": \"red\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：キー名の大文字・小文字は区別する（Title は読まない → タイトルが無いので壊れている）",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"Title\": \"a\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "corrupted"
+      }
+    },
+    {
+      "name": "read：format のキーが大文字なら、ことリストのバックアップではない",
+      "kind": "read",
+      "input": "{ \"Format\": \"kotolist-backup\", \"Version\": 1, \"Lists\": [] }",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：lists・tasks・steps が無ければ空",
+      "kind": "read",
+      "input": "{ \"format\": \"kotolist-backup\", \"version\": 1, \"exportedAt\": \"2026-12-22T00:00:00.000Z\" }",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [],
+          "tasks": [],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：lists が null なら空",
+      "kind": "read",
+      "input": "{ \"format\": \"kotolist-backup\", \"version\": 1, \"exportedAt\": \"2026-12-22T00:00:00.000Z\", \"lists\": null, \"tasks\": null, \"steps\": null }",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [],
+          "tasks": [],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：exportedAt が無ければ 0001-01-01",
+      "kind": "read",
+      "input": "{ \"format\": \"kotolist-backup\", \"version\": 1 }",
+      "expected": {
+        "result": {
+          "exportedAt": "0001-01-01T00:00:00.000Z",
+          "lists": [],
+          "tasks": [],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：version が 0 でも読む",
+      "kind": "read",
+      "input": "{ \"format\": \"kotolist-backup\", \"version\": 0, \"exportedAt\": \"2026-12-22T00:00:00.000Z\" }",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [],
+          "tasks": [],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：version が新しい",
+      "kind": "read",
+      "input": "{ \"format\": \"kotolist-backup\", \"version\": 2, \"exportedAt\": \"2026-12-22T00:00:00.000Z\" }",
+      "expected": {
+        "error": "newerVersion"
+      }
+    },
+    {
+      "name": "read：format が違う",
+      "kind": "read",
+      "input": "{ \"format\": \"approulette-backup\", \"version\": 1 }",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：format が無い",
+      "kind": "read",
+      "input": "{ \"version\": 1, \"lists\": [] }",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：JSON でない",
+      "kind": "read",
+      "input": "kotolist-backup",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：オブジェクトでない",
+      "kind": "read",
+      "input": "[ { \"format\": \"kotolist-backup\" } ]",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：空のファイル",
+      "kind": "read",
+      "input": "",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：BOM 付き",
+      "kind": "read",
+      "input": "\uFEFF{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：既定のリストが 2 つなら最初の 1 つだけ",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" },\n  { \"id\": \"00000000-0000-4000-8000-000000000002\", \"name\": \"Tasks\", \"sortKey\": \"V\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000002",
+              "name": "Tasks",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "牛乳",
+              "sortKey": "V",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：既定のリストが無くても読む",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"a\", \"sortKey\": \"U\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "a",
+              "sortKey": "U",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：リストの名前が無ければ壊れている",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"sortKey\": \"U\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "corrupted"
+      }
+    },
+    {
+      "name": "read：名前が空文字なら読む",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"\", \"sortKey\": \"\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "",
+              "sortKey": "",
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：sortKey が無ければ壊れている",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"a\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "corrupted"
+      }
+    },
+    {
+      "name": "read：id が無ければ壊れている",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"a\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "corrupted"
+      }
+    },
+    {
+      "name": "read：id が UUID でなければ読めない",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"task-1\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"a\", \"sortKey\": \"V\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "notBackup"
+      }
+    },
+    {
+      "name": "read：id が大文字の UUID でも読む",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"0193F0A3-1A2B-7C3D-8E4F-5A6B7C8D9E0F\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"a\", \"sortKey\": \"V\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "タスク",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "0193f0a3-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "a",
+              "sortKey": "V",
+              "createdAt": "0001-01-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：リストとタスクで id が重なれば壊れている",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"a\", \"sortKey\": \"V\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "corrupted"
+      }
+    },
+    {
+      "name": "read：タスクの id が重なれば壊れている",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"a\", \"sortKey\": \"V\" },\n  { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"b\", \"sortKey\": \"W\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "corrupted"
+      }
+    },
+    {
+      "name": "read：行き先の無いタスクは壊れている",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000009\", \"title\": \"a\", \"sortKey\": \"V\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "corrupted"
+      }
+    },
+    {
+      "name": "read：行き先の無いステップは壊れている",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"steps\": [ { \"id\": \"00000000-0000-4000-8000-000000000100\", \"taskId\": \"00000000-0000-4000-8000-000000000009\", \"title\": \"s\", \"sortKey\": \"V\" } ]\n}",
+      "expected": {
+        "error": "corrupted"
+      }
+    },
+    {
+      "name": "read：createdAt が無ければ 0001-01-01",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"a\", \"sortKey\": \"U\", \"isDefault\": true } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"a\", \"sortKey\": \"V\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "result": {
+          "exportedAt": "2026-12-22T00:00:00.000Z",
+          "lists": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "a",
+              "sortKey": "U",
+              "isDefault": true,
+              "createdAt": "0001-01-01T00:00:00.000Z"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "listId": "00000000-0000-4000-8000-000000000001",
+              "title": "a",
+              "sortKey": "V",
+              "createdAt": "0001-01-01T00:00:00.000Z"
+            }
+          ],
+          "steps": []
+        }
+      }
+    },
+    {
+      "name": "read：空の UUID は壊れている",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-0000-0000-000000000000\", \"name\": \"a\", \"sortKey\": \"U\" } ],\n  \"tasks\": [],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "corrupted"
+      }
+    },
+    {
+      "name": "read：真偽が文字列なら読めない",
+      "kind": "read",
+      "input": "{\n  \"format\": \"kotolist-backup\",\n  \"version\": 1,\n  \"exportedAt\": \"2026-12-22T00:00:00.000Z\",\n  \"lists\": [ { \"id\": \"00000000-0000-4000-8000-000000000001\", \"name\": \"タスク\", \"sortKey\": \"U\", \"isDefault\": true, \"createdAt\": \"2026-12-01T00:00:00.000Z\" } ],\n  \"tasks\": [ { \"id\": \"00000000-0000-4000-8000-000000000010\", \"listId\": \"00000000-0000-4000-8000-000000000001\", \"title\": \"牛乳\", \"sortKey\": \"V\", \"createdAt\": \"2026-12-01T00:00:00.000Z\", \"isImportant\": \"true\" } ],\n  \"steps\": []\n}",
+      "expected": {
+        "error": "notBackup"
+      }
+    }
+  ]
+}
