@@ -57,13 +57,9 @@ OneDrive を使って、ほかの Windows のパソコンとリストとタス�
 - Microsoft To Do 移行
 - 予定
 
-### 新機能（1.1.0）
+### 新機能
 
-- OneDrive を使った、ほかの Windows のパソコンとの同期を追加しました（無料）。設定の「同期」で「OneDrive で同期する」をオンにすると始まります
-- 表示の言語（Windows の設定に合わせる／日本語／English）を、設定で選べるようにしました
-- 設定画面のボタンの幅をそろえました
-
-（1.0.0 のときは「最初の版です。」）
+[リリースノート](ReleaseNotes.md) の、そのバージョンの日本語の文面を使う。
 
 ### 宣伝用の画像（16:9 Super hero art）
 
@@ -110,13 +106,9 @@ Keep your lists and tasks the same on your other Windows PCs with OneDrive, for 
 - planner
 - productivity
 
-### What's new (1.1.0)
+### What's new
 
-- Added sync with your other Windows PCs through OneDrive, for free. Turn on "Sync with OneDrive" under "Sync" in Settings to start
-- You can now choose the display language (Use Windows setting, 日本語, or English) in Settings
-- The buttons in Settings now have the same width
-
-(For 1.0.0: "First release.")
+[リリースノート](ReleaseNotes.md) の、そのバージョンの英語の文面を使う。
 
 ## 認定の注意事項（Notes for certification）
 
