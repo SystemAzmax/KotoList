@@ -535,7 +535,7 @@ public interface ILocalChangeGate
 
 ## 14. 未決事項
 
-- [ ] Partner Center での名前予約（ことリスト／KotoList）
+- [x] Partner Center での名前予約（ことリスト／KotoList）→ 済み。1.0.0 をこの名前で公開した
 - [x] アプリアイコンのデザイン → 青緑の角丸の四角に、チェック済みの行が並ぶ白いカード（4 つの候補から選んだ）。`tools/IconGenerator/generate-icons.cs` で描く
 - [x] リマインダーの予約方式の検証（アプリ未起動時の通知）→ 予約トーストで、アプリを終了したあとも予約が残り、時刻に通知が届くことを確認した
 - [x] Graph API で「今日の予定」の状態が取れるかの確認 → 取れない（todoTask に該当するプロパティが無い）。期限の日付は、実際の To Do のデータで 1 日ずれずに取り込めることを確認した
