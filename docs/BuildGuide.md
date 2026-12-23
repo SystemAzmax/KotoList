@@ -252,6 +252,20 @@ Microsoft Entra ID にアプリを登録し、クライアント ID を `App.xam
    書き込みの権限（`Tasks.ReadWrite`）は追加しない
 6. 控えたクライアント ID を `MsTodoClientId` に設定する（クライアント ID は秘密の値ではないので、コードに書いてよい）
 
+### Apple 版との共用（消さないこと）
+
+この登録 `KotoList` は、Apple 版（`SystemAzmax/KotoList-Apple`）の OneDrive での同期でも使う（2026-12-23 に決定）。
+同期のアプリ専用フォルダーの名前は登録名で決まり、Windows 版の同期フォルダー `Apps\KotoList` と同じにする必要があるため、登録を分けず、名前も変えない（[同期の形式](sync-format.md) 2 章）。
+
+Apple 版のために足した次のものは、Windows 版では使わないが、**消さない**。消すと Apple 版でサインインや同期ができなくなる。
+
+- リダイレクト URI: `msauth.com.systemazmax.KotoList://auth`
+- Microsoft Graph の委任されたアクセス許可: `Files.ReadWrite.AppFolder`、`offline_access`
+
+Windows 版は、サインインのときに `Tasks.Read` だけを求めるので、これらを足しても動きと同意の画面は変わらない。
+
+### 登録に使うアカウント
+
 アプリを登録するディレクトリと、取り込むときにサインインするアカウントは別でよい（手順 2 で個人用アカウントも受け付けるため）。
 
 - 個人用 Microsoft アカウントだけでは、アプリを登録するディレクトリが無い。
