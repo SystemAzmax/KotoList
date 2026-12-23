@@ -496,6 +496,39 @@ public class SyncViewModelTests
         viewModel.FolderPath.ShouldBe(ICloudFolder);
     }
 
+    [Fact]
+    public async Task 同期をやめたら_場所と日時を出さず_出さないことを知らせる()
+    {
+        await viewModel.OnLaunchedAsync();
+        viewModel.HasFolderPath.ShouldBeTrue();
+        viewModel.ShowsLastSyncedAt.ShouldBeTrue();
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        viewModel.Target = SyncTarget.Off;
+        await WaitUntilAsync(() => viewModel.Status == SyncStatus.Off && !viewModel.HasFolderPath);
+
+        viewModel.ShowsLastSyncedAt.ShouldBeFalse();
+        changed.ShouldContain(nameof(SyncViewModel.HasFolderPath));
+        changed.ShouldContain(nameof(SyncViewModel.ShowsLastSyncedAt));
+    }
+
+    [Fact]
+    public async Task 同期先を変えて合わせ方をあとでにしたら_前の同期先の日時を出さない()
+    {
+        await viewModel.OnLaunchedAsync();
+        viewModel.ShowsLastSyncedAt.ShouldBeTrue();
+        SetICloudSettings();
+        SetOutcomes(new SyncOutcome(SyncOutcomeKind.StartModeRequired) { StartPrompt = new SyncStartPrompt(1, 1, 1, 1) });
+        prompts.ChooseStartModeAsync(Arg.Any<SyncStartPrompt>()).Returns((SyncStartMode?)null);
+
+        viewModel.Target = SyncTarget.ICloudDrive;
+        await WaitUntilAsync(() => viewModel.Status == SyncStatus.StartPostponed);
+
+        viewModel.LastSyncedAt.ShouldBeNull();
+        viewModel.ShowsLastSyncedAt.ShouldBeFalse();
+    }
+
     // ---- 購入（設計書 10.2） ----
 
     [Fact]

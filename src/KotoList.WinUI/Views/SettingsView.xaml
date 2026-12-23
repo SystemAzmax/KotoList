@@ -100,13 +100,13 @@
                     IsTextSelectionEnabled="True"
                     Text="{x:Bind local:SettingsView.SyncFolderText(Sync.FolderPath), Mode=OneWay}"
                     TextWrapping="Wrap"
-                    Visibility="{x:Bind local:SettingsView.VisibleIfText(Sync.FolderPath), Mode=OneWay}" />
+                    Visibility="{x:Bind Sync.HasFolderPath, Mode=OneWay}" />
                 <TextBlock
                     Text="{x:Bind local:SettingsView.SyncStatusText(Sync.Status), Mode=OneWay}"
                     TextWrapping="Wrap" />
                 <TextBlock
                     Text="{x:Bind local:SettingsView.LastSyncedText(Sync.LastSyncedAt), Mode=OneWay}"
-                    Visibility="{x:Bind local:SettingsView.VisibleIfLastSynced(Sync.IsEnabled, Sync.LastSyncedAt), Mode=OneWay}" />
+                    Visibility="{x:Bind Sync.ShowsLastSyncedAt, Mode=OneWay}" />
                 <TextBlock
                     Foreground="{ThemeResource SystemFillColorCautionBrush}"
                     Text="{x:Bind local:SettingsView.UnreadableText(Sync.UnreadableFileCount), Mode=OneWay}"

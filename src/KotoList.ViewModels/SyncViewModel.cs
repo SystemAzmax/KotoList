@@ -133,6 +133,7 @@ public sealed partial class SyncViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEnabled))]
+    [NotifyPropertyChangedFor(nameof(ShowsLastSyncedAt))]
     [NotifyCanExecuteChangedFor(nameof(SyncNowCommand))]
     public partial SyncTarget Target { get; set; }
 
@@ -153,7 +154,14 @@ public sealed partial class SyncViewModel : ObservableObject
 
     /// <summary>最後に同期した日時。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLastSyncedAt))]
     public partial DateTimeOffset? LastSyncedAt { get; private set; }
+
+    /// <summary>
+    /// 最後に同期した日時を出すか（オンにしていて、同期したことがあるとき）。
+    /// x:Bind の関数は、値が null に変わったときに呼ばれず前の表示が残るので、出すかどうかは bool で知らせる。
+    /// </summary>
+    public bool ShowsLastSyncedAt => IsEnabled && LastSyncedAt is not null;
 
     /// <summary>最後の同期で読めなかったファイルの数。</summary>
     [ObservableProperty]
@@ -161,7 +169,11 @@ public sealed partial class SyncViewModel : ObservableObject
 
     /// <summary>同期フォルダーの場所。同期していない、または同期先のフォルダーが無ければ null。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFolderPath))]
     public partial string? FolderPath { get; private set; }
+
+    /// <summary>同期フォルダーの場所を出すか（bool にする理由は <see cref="ShowsLastSyncedAt"/> と同じ）。</summary>
+    public bool HasFolderPath => FolderPath is not null;
 
     /// <summary>同期の前に行うこと（詳細ペインで編集中の内容を保存する。同期の形式 3.10）。</summary>
     public Func<Task>? BeforeSync { get; set; }

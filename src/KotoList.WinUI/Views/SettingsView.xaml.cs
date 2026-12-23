@@ -69,17 +69,10 @@ public sealed partial class SettingsView : UserControl
 
     public static string SyncFolderText(string? folderPath) => Format("Sync_FolderFormat", folderPath ?? "");
 
-    public static Visibility VisibleIfText(string? text) =>
-        string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
-
     public static string SyncStatusText(SyncStatus status) => Strings.GetString($"SyncStatus_{status}");
 
     public static string LastSyncedText(DateTimeOffset? lastSyncedAt) =>
         lastSyncedAt is { } at ? Format("Sync_LastSyncedFormat", at.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)) : "";
-
-    /// <summary>最後に同期した日時を出すか（オンにしていて、同期したことがあるとき）。</summary>
-    public static Visibility VisibleIfLastSynced(bool isEnabled, DateTimeOffset? lastSyncedAt) =>
-        isEnabled && lastSyncedAt is not null ? Visibility.Visible : Visibility.Collapsed;
 
     public static string UnreadableText(int count) => Format("Sync_UnreadableFormat", count);
 
