@@ -473,7 +473,7 @@ public interface ILocalChangeGate
   - かんたんルーレットの同期（形式、合わせ方、C# の実装）を流用する
   - 理由：サーバーの運用の費用と手間が無い。Windows では OneDrive のクライアントが同期するので、サインインもトークンも要らない。データが開発者に渡らないので、プライバシーの説明も簡単になる
   - 当初の案だった Supabase（認証＋ PostgreSQL）は見送った
-- 同期先は、まず OneDrive だけ。iCloud Drive は Apple 版と一緒に足す（iCloud for Windows から見えるフォルダーは、Apple 版のアプリが先に作る必要があるため）
+- Windows 版の同期先は、まず OneDrive だけ。iCloud Drive は Apple 版の同期の作業（A5）の中で足す（2026-12-23 に決定。10.3。iCloud for Windows から見えるフォルダーは、Apple 版のアプリが先に作る必要があるため）
 - 方式：ローカルを主とするオフラインファースト。リスト 1 件、タスク 1 件（ステップを含む）を 1 ファイルにし、`UpdatedAt` の新しいほうを採る（後勝ち）
 - 削除は、ファイルを消さずに削除の記録として伝え、90 日で消す
 - 処理は `KotoList.Sync`（Windows に依存しない `net10.0`）に置き、ファイルの読み書きは `ISyncFileSystem` の裏に隠す
@@ -494,7 +494,7 @@ public interface ILocalChangeGate
 - UI の技術：SwiftUI（2.2）
 - 同期の形式：Windows 版と同じ形式（[同期の形式](sync-format.md)）のファイルを、Swift で読み書きする。形式の決まりは、このリポジトリの `sync-format.md` を正とする。食い違いを防ぐため、Windows 版の C# のコードで期待値を出した共通のテストケースを作る（置き場所は Apple 版の着手時に決める）
 - 同期先：OneDrive と iCloud Drive を選べるようにする（2026-12-22 に決定）。OneDrive は Microsoft Graph でアプリ専用フォルダーを直接読み書きする（`Files.ReadWrite.AppFolder`。アプリの登録名を `KotoList` にそろえる）。iCloud Drive はアプリの iCloud のコンテナを使う。やり方は StoreReleaseKit の `templates/reference/クラウドのフォルダーで同期する（OneDrive と iCloud Drive）.md` と、かんたんルーレットの Apple 版の作りに従う
-- iCloud Drive で Windows 版と同期するには、Windows 版にも iCloud Drive を足す必要がある（かんたんルーレットでは Windows 版に足した）。足すかどうかと、その時期は未決（14 章）
+- iCloud Drive で Windows 版と同期するには、Windows 版にも iCloud Drive を足す必要がある（かんたんルーレットでは Windows 版に足した）。Apple 版の A5 の中で、A5-8 の前に足す（2026-12-23 に決定）。フォルダーの場所は [同期の形式](sync-format.md) の 2 章
 - 課金：Apple 版は、試用期間のある有料のアプリにする（2026-12-22 に決定）。App Store では、買ってからダウンロードする有料のアプリに試用期間を付けられないので、アプリ本体は無料で出し、機能を開ける買い切りのアプリ内課金と、0 円の「◯日間の試用」の項目を用意する形を考えている。1 回買えば iPhone、iPad、Mac、Apple TV で使えるようにする（Universal Purchase）。細かい条件（Apple の審査ガイドライン 3.1.1）、試用の日数、価格は Apple 版の着手時に確かめて決める
 
 ---
@@ -547,4 +547,4 @@ public interface ILocalChangeGate
 - [x] 将来のモバイル版の UI 技術（MAUI／Uno Platform など）→ Uno Platform。WinUI の XAML と ViewModel をそのまま使えるため（2.2）
   - 2026-12-22 に見直し：Apple 版（iPhone、iPad、Mac、Apple Watch、Apple TV）は SwiftUI で作り、非公開の別のリポジトリに置く（2.2、10.3）
 - [ ] 判定と購入の流れのコード（`IEntitlementService`、`SyncViewModel` の購入の案内、`StoreEntitlementService`）を残すか。Apple 版は Swift で作るので、C# のこの流れは使わない（10.2）
-- [ ] Windows 版に iCloud Drive を足すか、足すならいつか（10.3）。Apple 版の同期の作業に合わせて決める
+- [x] Windows 版に iCloud Drive を足すか、足すならいつか → 足す。Apple 版の同期の作業（A5）の中で、A5-8 の前に行う（2026-12-23 に決定。10.3）

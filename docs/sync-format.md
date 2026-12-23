@@ -9,8 +9,8 @@
 
 ## 1. 方針
 
-- 同期は、利用者自身の OneDrive の**フォルダー**にファイルを置いて行う。開発者のサーバーは使わない
-- 同期先は、まず OneDrive だけ。iCloud Drive は Apple 版と一緒に足す（同じ形式のファイルを置く）
+- 同期は、利用者自身のクラウド（OneDrive か iCloud Drive）の**フォルダー**にファイルを置いて行う。開発者のサーバーは使わない
+- 同期先は OneDrive と iCloud Drive。どちらにも同じ形式のファイルを置く。Apple 版は、計画の A5-6 で iCloud Drive を足した。Windows 版は今は OneDrive だけで、iCloud Drive は Apple 版の A5-8 の前に足す予定
 - 各端末は、これまでどおり端末の中（SQLite）に保存して動く（オフラインでも使える）。同期は、端末の中のデータと同期フォルダーのファイルを**合わせる**処理として行う
 - ぶつかったときは、リスト・タスクごとに**新しく変えたほうを採る**（後勝ち）
 - 同期フォルダーのファイルは、自分のアプリの版で読める形式のときだけ書く（新しい形式のファイルは読まず、上書きもしない）
@@ -32,6 +32,7 @@
 | 同期先 | Windows 版 | Apple 版 |
 |---|---|---|
 | OneDrive | `%OneDrive%\Apps\KotoList\sync\` | Microsoft Graph でアプリ専用フォルダー（`special/approot`）の `sync` を読み書きする。アプリ専用フォルダーは Entra のアプリの登録名のフォルダー（`Apps/<登録名>`）になるので、登録名を `KotoList` にそろえる |
+| iCloud Drive | iCloud for Windows のフォルダー `%USERPROFILE%\iCloudDrive\iCloud~com~systemazmax~KotoList\sync\`（エクスプローラーには「KotoList」と出る。コンテナの `Documents` は挟まらない）。このフォルダーが無ければ Windows 版は作らず、「先に iPhone・iPad・Mac のことリストで iCloud Drive の同期をオンにしてください」と知らせる（Apple のアプリのコンテナの一部なので） | iCloud のコンテナ `iCloud.com.systemazmax.KotoList` の `Documents/sync/`。Info.plist の `NSUbiquitousContainers` で、利用者の iCloud Drive に「KotoList」として見せる（iCloud Drive › KotoList › sync）。読み書きと削除は `NSFileCoordinator` を通し、中身がまだ届いていないファイルはダウンロードを待ってから読む。待ちきれなければ読めなかったものとして扱い、上書きしない（3.1 の 1） |
 
 - 決まった名前に合わないファイル（一時ファイル、OneDrive が作る「〜-PC名.json」のような競合のコピーなど）は読まずに飛ばす。消しもしない
 - タスクのファイルは 1 つのフォルダーに置く。**見送り**：タスクが多いとき（数千件）の速さは、1.1.0 では測らない（2 台での確認で問題がなかったため。2026-12-22）。遅いという報告が来たら測り、遅ければ分け方を変える
@@ -133,7 +134,7 @@
 | 値 | 内容 |
 |---|---|
 | 端末の ID | 2.5 |
-| 同期のオン・オフ | 同期先（今は OneDrive だけ）とフォルダーの場所 |
+| 同期のオン・オフ | 同期先（Windows 版は今は OneDrive だけ）とフォルダーの場所 |
 | 見たことがある ID | 最後に同期したときに、同期フォルダーにあったリストとタスクの ID（削除の記録も含む）。リストとタスクを分けて持つ |
 | 保留中の ID | 3.9 で利用者がまだ選んでいない ID |
 | 最後に同期した日時 | 画面に出すため。3.9 の「この端末で変更あり」の判定にも使う |
