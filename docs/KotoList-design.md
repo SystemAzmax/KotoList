@@ -494,7 +494,7 @@ public interface ILocalChangeGate
 - UI の技術：SwiftUI（2.2）
 - 同期の形式：Windows 版と同じ形式（[同期の形式](sync-format.md)）のファイルを、Swift で読み書きする。形式の決まりは、このリポジトリの `sync-format.md` を正とする。食い違いを防ぐため、Windows 版の C# のコードで期待値を出した共通のテストケースを作る（置き場所は Apple 版の着手時に決める）
 - 同期先：OneDrive と iCloud Drive を選べるようにする（2026-12-22 に決定）。OneDrive は Microsoft Graph でアプリ専用フォルダーを直接読み書きする（`Files.ReadWrite.AppFolder`。アプリの登録名を `KotoList` にそろえる）。iCloud Drive はアプリの iCloud のコンテナを使う。やり方は StoreReleaseKit の `templates/reference/クラウドのフォルダーで同期する（OneDrive と iCloud Drive）.md` と、かんたんルーレットの Apple 版の作りに従う
-- iCloud Drive で Windows 版と同期するには、Windows 版にも iCloud Drive を足す必要がある（かんたんルーレットでは Windows 版に足した）。Apple 版の A5 の中で足すと決め（2026-12-23）、同じ日に実装した。両方向の確認は A5-8 で行う。フォルダーの場所は [同期の形式](sync-format.md) の 2 章
+- iCloud Drive で Windows 版と同期するには、Windows 版にも iCloud Drive を足す必要がある（かんたんルーレットでは Windows 版に足した）。Apple 版の A5 の中で足すと決め（2026-12-23）、同じ日に実装した。Windows 版と Apple 版の両方向で同期できることも、同じ日に A5-8 で確かめた（結果は Apple 版のリポジトリの手順書 `doc/A5 実機確認の手順.md` の 11.2）。フォルダーの場所は [同期の形式](sync-format.md) の 2 章
 - 課金：Apple 版は、試用期間のある有料のアプリにする（2026-12-22 に決定）。App Store では、買ってからダウンロードする有料のアプリに試用期間を付けられないので、アプリ本体は無料で出し、機能を開ける買い切りのアプリ内課金と、0 円の「◯日間の試用」の項目を用意する形を考えている。1 回買えば iPhone、iPad、Mac、Apple TV で使えるようにする（Universal Purchase）。細かい条件（Apple の審査ガイドライン 3.1.1）、試用の日数、価格は Apple 版の着手時に確かめて決める
 
 ---
