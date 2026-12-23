@@ -660,10 +660,19 @@
     <value>同期</value>
   </data>
   <data name="SettingsSyncDescription.Text" xml:space="preserve">
-    <value>OneDrive の同期フォルダーを使って、この PC とほかの Windows の PC のリストとタスクをそろえます。データはあなたの OneDrive に保存され、開発者には送られません。テーマや言語などの設定は同期しません。同期をオフにしても、この PC のデータと同期フォルダーのファイルは消えません。</value>
+    <value>OneDrive か iCloud Drive の同期フォルダーを使って、この PC とほかの端末のリストとタスクをそろえます。すべての端末で同じ同期先を選んでください。データはあなたの OneDrive か iCloud Drive に保存され、開発者には送られません。テーマや言語などの設定は同期しません。同期をやめても、同期先を変えても、この PC のデータと同期フォルダーのファイルは消えません。</value>
   </data>
-  <data name="SyncToggle.Header" xml:space="preserve">
-    <value>OneDrive で同期する</value>
+  <data name="SyncTargetComboBox.Header" xml:space="preserve">
+    <value>同期先</value>
+  </data>
+  <data name="SyncTargetOffItem.Content" xml:space="preserve">
+    <value>同期しない</value>
+  </data>
+  <data name="SyncTargetOneDriveItem.Content" xml:space="preserve">
+    <value>OneDrive</value>
+  </data>
+  <data name="SyncTargetICloudDriveItem.Content" xml:space="preserve">
+    <value>iCloud Drive</value>
   </data>
   <data name="SyncNowButton.Content" xml:space="preserve">
     <value>今すぐ同期</value>
@@ -694,6 +703,12 @@
   </data>
   <data name="SyncStatus_OneDriveNotFound" xml:space="preserve">
     <value>OneDrive が見つかりません。OneDrive をインストールして、Microsoft アカウントでサインインしてください。</value>
+  </data>
+  <data name="SyncStatus_ICloudDriveNotFound" xml:space="preserve">
+    <value>iCloud Drive が見つかりません。iCloud for Windows をインストールし、iPhone・iPad・Mac と同じ Apple アカウントでサインインして、iCloud Drive をオンにしてください。</value>
+  </data>
+  <data name="SyncStatus_ICloudFolderNotFound" xml:space="preserve">
+    <value>iCloud Drive にことリストのフォルダーがありません。先に iPhone・iPad・Mac のことリストで iCloud Drive の同期をオンにしてください。</value>
   </data>
   <data name="SyncStatus_NeedsAppUpdate" xml:space="preserve">
     <value>同期フォルダーが新しい版のことリストで作られているため、同期できません。アプリを更新してください。</value>
@@ -727,7 +742,7 @@
     <value>同期フォルダーのデータを使う（この PC のリストとタスクは消えます）</value>
   </data>
   <data name="SyncStart_UseLocal" xml:space="preserve">
-    <value>この PC のデータを使う（ほかの PC のリストとタスクは消えます）</value>
+    <value>この PC のデータを使う（ほかの端末のリストとタスクは消えます）</value>
   </data>
   <data name="SyncStartDialog_Start" xml:space="preserve">
     <value>同期を始める</value>
@@ -740,20 +755,20 @@
     <comment>{0}、{1} はこの PC のリストとタスクの数</comment>
   </data>
   <data name="SyncStartConfirm_UseLocalTitle" xml:space="preserve">
-    <value>ほかの PC のデータを消しますか？</value>
+    <value>ほかの端末のデータを消しますか？</value>
   </data>
   <data name="SyncStartConfirm_UseLocalMessageFormat" xml:space="preserve">
-    <value>同期フォルダーのリスト {0} 件とタスク {1} 件を消して、この PC のデータに置き換えます。ほかの PC でも、次に同期したときに消えます。元に戻せません。</value>
+    <value>同期フォルダーのリスト {0} 件とタスク {1} 件を消して、この PC のデータに置き換えます。ほかの端末でも、次に同期したときに消えます。元に戻せません。</value>
     <comment>{0}、{1} は同期フォルダーのリストとタスクの数</comment>
   </data>
   <data name="SyncStartConfirm_Continue" xml:space="preserve">
     <value>続ける</value>
   </data>
   <data name="SyncPendingDialog_Title" xml:space="preserve">
-    <value>ほかの PC で削除された可能性があるデータ</value>
+    <value>ほかの端末で削除された可能性があるデータ</value>
   </data>
   <data name="SyncPendingDialog_MessageFormat" xml:space="preserve">
-    <value>この PC はしばらく同期していなかったため、ほかの PC で削除されたかもしれないリスト {0} 件とタスク {1} 件があります。どうするか選んでください。</value>
+    <value>この PC はしばらく同期していなかったため、ほかの端末で削除されたかもしれないリスト {0} 件とタスク {1} 件があります。どうするか選んでください。</value>
     <comment>{0}、{1} はリストとタスクの数</comment>
   </data>
   <data name="SyncPendingGroup_ListFormat" xml:space="preserve">
@@ -778,7 +793,7 @@
     <value>すべて戻す</value>
   </data>
   <data name="ImportDialog_SyncNote" xml:space="preserve">
-    <value>同期がオンなので、読み込んだあとの同期で、ほかの PC のデータもこの内容に置き換わります。</value>
+    <value>同期がオンなので、読み込んだあとの同期で、ほかの端末のデータもこの内容に置き換わります。</value>
   </data>
   <data name="SyncPurchaseDialog_Title" xml:space="preserve">
     <value>同期のアドオンの購入</value>

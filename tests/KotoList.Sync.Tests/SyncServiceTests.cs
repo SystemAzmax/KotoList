@@ -374,7 +374,55 @@ public sealed class SyncServiceTests : IAsyncLifetime
         a.FolderPath = null;
 
         (await a.EnableAndSyncAsync()).Kind.ShouldBe(SyncOutcomeKind.OneDriveNotFound);
-        (await a.Sync.GetSettingsAsync(Ct)).ShouldBe(new SyncSettings(true, null, null));
+        (await a.Sync.GetSettingsAsync(Ct)).ShouldBe(new SyncSettings(SyncTarget.OneDrive, null, null));
+    }
+
+    [Fact]
+    public async Task iCloudDriveにことリストのフォルダーが無ければ知らせ_できたら同期する()
+    {
+        (await a.EnableAndSyncAsync(target: SyncTarget.ICloudDrive)).Kind.ShouldBe(SyncOutcomeKind.ICloudFolderNotFound);
+        Directory.Exists(SyncFolder).ShouldBeFalse();
+
+        a.ICloudFolderPath = SyncFolder + "-icloud";
+
+        (await a.SyncAsync()).Kind.ShouldBe(SyncOutcomeKind.Synced);
+        Directory.Exists(a.ICloudFolderPath).ShouldBeTrue();
+        Directory.Exists(SyncFolder).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task 同期先を変えて戻しても_データは消えず_前の同期先のファイルも残る()
+    {
+        await a.Tasks.AddTaskAsync((await a.GetListsAsync())[0].Id, "A のタスク", ct: Ct);
+        await a.EnableAndSyncAsync();
+        var files = ReadFolder();
+        a.ICloudFolderPath = SyncFolder + "-icloud";
+
+        // 空の同期先に変えても、「ほかの端末で消された」とはみなさず、この端末のものを書く
+        var moved = await a.EnableAndSyncAsync(target: SyncTarget.ICloudDrive);
+
+        moved.Kind.ShouldBe(SyncOutcomeKind.Synced);
+        moved.Pending.ShouldBeNull();
+        (await a.GetTasksAsync()).ShouldHaveSingleItem().Title.ShouldBe("A のタスク");
+        Directory.GetFiles(Path.Combine(a.ICloudFolderPath, SyncFormat.TasksDirectoryName)).ShouldHaveSingleItem();
+        ReadFolder().ShouldBe(files);
+
+        // 前の同期先に戻すと、両方にデータがあるので合わせ方を聞く
+        (await a.EnableAndSyncAsync()).Kind.ShouldBe(SyncOutcomeKind.StartModeRequired);
+        (await a.SyncAsync(new SyncRequest(StartMode: SyncStartMode.Merge))).Kind.ShouldBe(SyncOutcomeKind.Synced);
+        (await a.GetTasksAsync()).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task 同じ同期先をもう一度選んでも_覚えたことを忘れない()
+    {
+        await a.EnableAndSyncAsync();
+        var before = await a.Sync.GetSettingsAsync(Ct);
+
+        await a.Sync.EnableAsync(SyncTarget.OneDrive, Ct);
+
+        before.LastSyncedAt.ShouldNotBeNull();
+        (await a.Sync.GetSettingsAsync(Ct)).ShouldBe(before);
     }
 
     [Fact]

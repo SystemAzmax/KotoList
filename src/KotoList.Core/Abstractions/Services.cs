@@ -95,10 +95,11 @@ public interface ISyncService
     Task<SyncSettings> GetSettingsAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// 同期をオンにする。前の同期で覚えたことは忘れ、はじめての同期として始める（同期の形式 3.8）。
-    /// 同期そのものは行わない。
+    /// 同期をオンにする、または同期先を変える。前の同期で覚えたことは忘れ、はじめての同期として始める（同期の形式 3.8）。
+    /// すでにその同期先で同期していれば何もしない。端末の中のデータと、前の同期先のファイルはそのまま残す。同期そのものは行わない。
     /// </summary>
-    Task EnableAsync(CancellationToken ct = default);
+    /// <param name="target">同期先（<see cref="SyncTarget.Off"/> 以外）。</param>
+    Task EnableAsync(SyncTarget target, CancellationToken ct = default);
 
     /// <summary>同期をオフにする。端末の中のデータと同期フォルダーのファイルはそのまま残す。</summary>
     Task DisableAsync(CancellationToken ct = default);

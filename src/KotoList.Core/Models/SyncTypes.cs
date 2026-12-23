@@ -1,5 +1,18 @@
 namespace KotoList.Core.Models;
 
+/// <summary>同期先（同期の形式 2 章）。どこでも同じ形式のファイルを置き、違うのは場所だけ。設定画面の並びも、この値の順。</summary>
+public enum SyncTarget
+{
+    /// <summary>同期していない。</summary>
+    Off = 0,
+
+    /// <summary>OneDrive（Windows では <c>%OneDrive%\Apps\KotoList\sync\</c>）。</summary>
+    OneDrive = 1,
+
+    /// <summary>iCloud Drive（Windows では iCloud for Windows が見せる、Apple 版のコンテナの中の <c>sync\</c>）。</summary>
+    ICloudDrive = 2,
+}
+
 /// <summary>同期を始めるときの合わせ方（同期の形式 3.8）。</summary>
 public enum SyncStartMode
 {
@@ -34,6 +47,15 @@ public enum SyncOutcomeKind
 
     /// <summary>OneDrive が無い（<c>%OneDrive%</c> が無い）。</summary>
     OneDriveNotFound,
+
+    /// <summary>iCloud Drive（iCloud for Windows）が無い。</summary>
+    ICloudDriveNotFound,
+
+    /// <summary>
+    /// iCloud Drive に、ことリストのフォルダー（Apple 版のコンテナ）がまだ無い。Windows 版からは作らず、
+    /// 先に Apple 版で iCloud Drive の同期をオンにしてもらう（同期の形式 2 章）。
+    /// </summary>
+    ICloudFolderNotFound,
 
     /// <summary>同期フォルダーの形式が新しい（アプリの更新が必要）。何も書いていない。</summary>
     NeedsAppUpdate,
@@ -92,10 +114,14 @@ public sealed record SyncOutcome(SyncOutcomeKind Kind)
 }
 
 /// <summary>同期の設定と状態（設定画面に出す）。</summary>
-/// <param name="IsEnabled">同期をオンにしているか。</param>
-/// <param name="FolderPath">同期フォルダーの場所。OneDrive が無ければ null。</param>
+/// <param name="Target">同期先。</param>
+/// <param name="FolderPath">同期フォルダーの場所。同期していない、または同期先のフォルダーが無ければ null。</param>
 /// <param name="LastSyncedAt">最後に同期した日時。</param>
-public sealed record SyncSettings(bool IsEnabled, string? FolderPath, DateTimeOffset? LastSyncedAt);
+public sealed record SyncSettings(SyncTarget Target, string? FolderPath, DateTimeOffset? LastSyncedAt)
+{
+    /// <summary>同期をオンにしているか。</summary>
+    public bool IsEnabled => Target != SyncTarget.Off;
+}
 
 /// <summary>同期のアドオン（買い切り）のライセンスの状態（設計書 10.2）。</summary>
 public enum SyncLicenseState

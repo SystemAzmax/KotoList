@@ -87,7 +87,15 @@
                     x:Uid="SettingsSyncDescription"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap" />
-                <ToggleSwitch x:Uid="SyncToggle" IsOn="{x:Bind Sync.IsEnabled, Mode=TwoWay}" />
+                <!-- 項目の並びは SyncTarget の値と同じ（同期しない、OneDrive、iCloud Drive） -->
+                <ComboBox
+                    x:Uid="SyncTargetComboBox"
+                    MinWidth="260"
+                    SelectedIndex="{x:Bind local:SettingsView.SyncTargetIndex(Sync.Target), Mode=TwoWay, BindBack=SetSyncTargetIndex}">
+                    <ComboBoxItem x:Uid="SyncTargetOffItem" />
+                    <ComboBoxItem x:Uid="SyncTargetOneDriveItem" />
+                    <ComboBoxItem x:Uid="SyncTargetICloudDriveItem" />
+                </ComboBox>
                 <TextBlock
                     IsTextSelectionEnabled="True"
                     Text="{x:Bind local:SettingsView.SyncFolderText(Sync.FolderPath), Mode=OneWay}"

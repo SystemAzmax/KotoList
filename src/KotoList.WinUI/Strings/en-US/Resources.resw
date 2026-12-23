@@ -660,10 +660,19 @@
     <value>Sync</value>
   </data>
   <data name="SettingsSyncDescription.Text" xml:space="preserve">
-    <value>Keep your lists and tasks the same on this PC and your other Windows PCs by using a sync folder in OneDrive. Your data is stored in your own OneDrive and is never sent to the developer. Settings such as the theme and language are not synced. Turning sync off doesn't delete the data on this PC or the files in the sync folder.</value>
+    <value>Keep your lists and tasks the same on this PC and your other devices by using a sync folder in OneDrive or iCloud Drive. Choose the same option on all your devices. Your data is stored in your own OneDrive or iCloud Drive and is never sent to the developer. Settings such as the theme and language are not synced. Turning sync off or changing where you sync doesn't delete the data on this PC or the files in the sync folder.</value>
   </data>
-  <data name="SyncToggle.Header" xml:space="preserve">
-    <value>Sync with OneDrive</value>
+  <data name="SyncTargetComboBox.Header" xml:space="preserve">
+    <value>Sync to</value>
+  </data>
+  <data name="SyncTargetOffItem.Content" xml:space="preserve">
+    <value>Don't sync</value>
+  </data>
+  <data name="SyncTargetOneDriveItem.Content" xml:space="preserve">
+    <value>OneDrive</value>
+  </data>
+  <data name="SyncTargetICloudDriveItem.Content" xml:space="preserve">
+    <value>iCloud Drive</value>
   </data>
   <data name="SyncNowButton.Content" xml:space="preserve">
     <value>Sync now</value>
@@ -694,6 +703,12 @@
   </data>
   <data name="SyncStatus_OneDriveNotFound" xml:space="preserve">
     <value>OneDrive wasn't found. Install OneDrive and sign in with your Microsoft account.</value>
+  </data>
+  <data name="SyncStatus_ICloudDriveNotFound" xml:space="preserve">
+    <value>iCloud Drive wasn't found. Install iCloud for Windows, sign in with the same Apple Account as your iPhone, iPad, or Mac, and turn on iCloud Drive.</value>
+  </data>
+  <data name="SyncStatus_ICloudFolderNotFound" xml:space="preserve">
+    <value>The KotoList folder isn't in iCloud Drive yet. First, turn on iCloud Drive sync in KotoList on your iPhone, iPad, or Mac.</value>
   </data>
   <data name="SyncStatus_NeedsAppUpdate" xml:space="preserve">
     <value>The sync folder was created by a newer version of KotoList, so it can't be synced. Please update the app.</value>
@@ -727,7 +742,7 @@ Sync folder — lists: {2}, tasks: {3}</value>
     <value>Use the data in the sync folder (the lists and tasks on this PC will be removed)</value>
   </data>
   <data name="SyncStart_UseLocal" xml:space="preserve">
-    <value>Use the data on this PC (the lists and tasks on your other PCs will be removed)</value>
+    <value>Use the data on this PC (the lists and tasks on your other devices will be removed)</value>
   </data>
   <data name="SyncStartDialog_Start" xml:space="preserve">
     <value>Start syncing</value>
@@ -740,20 +755,20 @@ Sync folder — lists: {2}, tasks: {3}</value>
     <comment>{0}、{1} はこの PC のリストとタスクの数</comment>
   </data>
   <data name="SyncStartConfirm_UseLocalTitle" xml:space="preserve">
-    <value>Remove the data on your other PCs?</value>
+    <value>Remove the data on your other devices?</value>
   </data>
   <data name="SyncStartConfirm_UseLocalMessageFormat" xml:space="preserve">
-    <value>The data in the sync folder (lists: {0}, tasks: {1}) will be replaced with the data on this PC. It will also be removed from your other PCs the next time they sync. This can't be undone.</value>
+    <value>The data in the sync folder (lists: {0}, tasks: {1}) will be replaced with the data on this PC. It will also be removed from your other devices the next time they sync. This can't be undone.</value>
     <comment>{0}、{1} は同期フォルダーのリストとタスクの数</comment>
   </data>
   <data name="SyncStartConfirm_Continue" xml:space="preserve">
     <value>Continue</value>
   </data>
   <data name="SyncPendingDialog_Title" xml:space="preserve">
-    <value>Data that may have been deleted on another PC</value>
+    <value>Data that may have been deleted on another device</value>
   </data>
   <data name="SyncPendingDialog_MessageFormat" xml:space="preserve">
-    <value>This PC hasn't synced for a while, so some data may have been deleted on another PC (lists: {0}, tasks: {1}). Choose what to do with it.</value>
+    <value>This PC hasn't synced for a while, so some data may have been deleted on another device (lists: {0}, tasks: {1}). Choose what to do with it.</value>
     <comment>{0}、{1} はリストとタスクの数</comment>
   </data>
   <data name="SyncPendingGroup_ListFormat" xml:space="preserve">
@@ -778,7 +793,7 @@ Sync folder — lists: {2}, tasks: {3}</value>
     <value>Restore all</value>
   </data>
   <data name="ImportDialog_SyncNote" xml:space="preserve">
-    <value>Because sync is on, the data on your other PCs will also be replaced with this backup when they sync.</value>
+    <value>Because sync is on, the data on your other devices will also be replaced with this backup when they sync.</value>
   </data>
   <data name="SyncPurchaseDialog_Title" xml:space="preserve">
     <value>Buy the Sync add-on</value>

@@ -15,7 +15,7 @@ namespace KotoList.Sync;
 /// <param name="gate">端末の中のデータを変える処理を 1 つずつ行うための門。</param>
 /// <param name="reminders">リマインダーの通知。受け取ったタスクの通知を予約し直す（同期の形式 3.10）。</param>
 /// <param name="clock">時刻。</param>
-/// <param name="folderLocator">同期フォルダーのパスを求める処理（OneDrive が無ければ null。<see cref="OneDriveSyncLocation.Detect()"/>）。</param>
+/// <param name="folderLocator">同期先から同期フォルダーの場所を求める処理（<see cref="SyncLocation.Detect"/>）。</param>
 /// <param name="fileSystem">同期フォルダーの読み書き。省略するとふつうのフォルダーとして読み書きする。</param>
 /// <param name="logger">ログ（ファイルの中身やタスクの名前は書かない）。</param>
 public sealed partial class SyncService(
@@ -24,7 +24,7 @@ public sealed partial class SyncService(
     ILocalChangeGate gate,
     IReminderScheduler reminders,
     IClock clock,
-    Func<string?> folderLocator,
+    Func<SyncTarget, SyncLocation> folderLocator,
     ISyncFileSystem? fileSystem = null,
     ILogger<SyncService>? logger = null) : ISyncService
 {
@@ -35,23 +35,32 @@ public sealed partial class SyncService(
     public async Task<SyncSettings> GetSettingsAsync(CancellationToken ct = default)
     {
         var current = await LoadStateAsync(ct).ConfigureAwait(false);
-        return new SyncSettings(current.Target != SyncTarget.Off, folderLocator(), current.LastSyncedAt);
+        var target = current.Target;
+        var path = target == SyncTarget.Off ? null : folderLocator(target).FolderPath;
+        return new SyncSettings(target, path, current.LastSyncedAt);
     }
 
-    public Task EnableAsync(CancellationToken ct = default) =>
-        UpdateStateAsync(
+    public Task EnableAsync(SyncTarget target, CancellationToken ct = default)
+    {
+        if (target == SyncTarget.Off || !Enum.IsDefined(target))
+        {
+            throw new ArgumentOutOfRangeException(nameof(target), target, "同期先を指定してください。");
+        }
+
+        return UpdateStateAsync(
             s =>
             {
-                if (s.Target == SyncTarget.OneDrive)
+                if (s.Target == target)
                 {
                     return false;
                 }
 
-                s.Target = SyncTarget.OneDrive;
+                s.Target = target;
                 s.ResetBookkeeping();
                 return true;
             },
             ct);
+    }
 
     public Task DisableAsync(CancellationToken ct = default) =>
         UpdateStateAsync(
@@ -93,10 +102,12 @@ public sealed partial class SyncService(
                 return new SyncOutcome(SyncOutcomeKind.Off);
             }
 
-            if (folderLocator() is not { } path)
+            var location = folderLocator(current.Target);
+            if (location.FolderPath is not { } path)
             {
-                LogOneDriveNotFound(log);
-                return new SyncOutcome(SyncOutcomeKind.OneDriveNotFound);
+                var issue = location.Issue ?? SyncOutcomeKind.Failed;
+                LogFolderNotFound(log, issue);
+                return new SyncOutcome(issue);
             }
 
             return await SyncWithFolderAsync(new SyncFolder(path, fileSystem), current, request, ct).ConfigureAwait(false);
@@ -285,8 +296,8 @@ public sealed partial class SyncService(
     [LoggerMessage(Level = LogLevel.Information, Message = "同期しました: 受け取り {Received} 件、書き出し {Written} 件、読めないファイル {Unreadable} 件、消された可能性があるもの {Pending} 件")]
     private static partial void LogSynced(ILogger logger, int received, int written, int unreadable, int pending);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "OneDrive のフォルダーが見つからないため、同期できません。")]
-    private static partial void LogOneDriveNotFound(ILogger logger);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "同期先のフォルダーが見つからないため、同期できません: {Issue}")]
+    private static partial void LogFolderNotFound(ILogger logger, SyncOutcomeKind issue);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "同期フォルダーを使えません: {Kind}")]
     private static partial void LogFolderRejected(ILogger logger, SyncReadErrorKind kind);

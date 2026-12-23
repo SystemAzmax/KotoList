@@ -1,3 +1,5 @@
+using KotoList.Core.Models;
+
 namespace KotoList.Sync.Tests;
 
 public sealed class SyncDeviceStateStoreTests : IDisposable
@@ -55,6 +57,20 @@ public sealed class SyncDeviceStateStoreTests : IDisposable
         read.PendingTaskIds.ShouldBe([taskId]);
         read.LastSyncedAt.ShouldBe(state.LastSyncedAt);
         read.UseLocalDataOnNextSync.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(SyncTarget.Off)]
+    [InlineData(SyncTarget.OneDrive)]
+    [InlineData(SyncTarget.ICloudDrive)]
+    public async Task 同期先を覚える(SyncTarget target)
+    {
+        var state = await CreateStore().LoadAsync(Ct);
+        state.Target = target;
+
+        await CreateStore().SaveAsync(state, Ct);
+
+        (await CreateStore().LoadAsync(Ct)).Target.ShouldBe(target);
     }
 
     [Fact]

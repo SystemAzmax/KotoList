@@ -26,6 +26,12 @@ public enum SyncStatus
     /// <summary>OneDrive が無い。OneDrive を入れてサインインするよう案内する。</summary>
     OneDriveNotFound,
 
+    /// <summary>iCloud Drive が無い。iCloud for Windows を入れてサインインするよう案内する。</summary>
+    ICloudDriveNotFound,
+
+    /// <summary>iCloud Drive にことリストのフォルダーが無い。先に Apple 版で同期をオンにするよう案内する。</summary>
+    ICloudFolderNotFound,
+
     /// <summary>同期フォルダーの形式が新しい。アプリの更新を求める。</summary>
     NeedsAppUpdate,
 
@@ -83,6 +89,12 @@ public sealed partial class SyncViewModel : ObservableObject
     private readonly SynchronizationContext? context;
 
     private bool loading;
+
+    /// <summary>同期先を変えるたびに増やす番号。</summary>
+    private int targetVersion;
+
+    /// <summary>変え終わった同期先の番号（<see cref="targetVersion"/> と違う間は、同期先を変えている途中）。</summary>
+    private int settledTargetVersion;
     private bool launched;
     private Task? loop;
     private int suspended;
@@ -115,9 +127,20 @@ public sealed partial class SyncViewModel : ObservableObject
         taskService.DataChanged += TaskService_DataChanged;
     }
 
-    /// <summary>同期をオンにしているか。変えると、オンなら同期を始め、オフならやめる（データとファイルは残す）。</summary>
+    /// <summary>
+    /// 同期先。変えると、その同期先とはじめての同期として始める。<see cref="SyncTarget.Off"/> にすると同期をやめる。
+    /// どちらも、端末の中のデータと、前の同期先のファイルは残す。
+    /// </summary>
     [ObservableProperty]
-    public partial bool IsEnabled { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsEnabled))]
+    [NotifyCanExecuteChangedFor(nameof(SyncNowCommand))]
+    public partial SyncTarget Target { get; set; }
+
+    /// <summary>同期をオンにしているか。</summary>
+    public bool IsEnabled => Target != SyncTarget.Off;
+
+    /// <summary>同期先を変えている途中か。</summary>
+    private bool IsChangingTarget => settledTargetVersion != targetVersion;
 
     /// <summary>同期の状態。</summary>
     [ObservableProperty]
@@ -136,7 +159,7 @@ public sealed partial class SyncViewModel : ObservableObject
     [ObservableProperty]
     public partial int UnreadableFileCount { get; private set; }
 
-    /// <summary>同期フォルダーの場所。OneDrive が無ければ null。</summary>
+    /// <summary>同期フォルダーの場所。同期していない、または同期先のフォルダーが無ければ null。</summary>
     [ObservableProperty]
     public partial string? FolderPath { get; private set; }
 
@@ -179,8 +202,15 @@ public sealed partial class SyncViewModel : ObservableObject
     /// <summary>同期の設定を読み直す（設定画面を開いたとき）。</summary>
     public async Task LoadSettingsAsync()
     {
+        var version = targetVersion;
         var settings = await sync.GetSettingsAsync();
-        SetEnabledWithoutSync(settings.IsEnabled);
+        if (IsChangingTarget || version != targetVersion)
+        {
+            // 利用者が同期先を変えている途中。変える前の設定で、選んだものを元に戻さない
+            return;
+        }
+
+        SetTargetWithoutSync(settings.Target);
 
         FolderPath = settings.FolderPath;
         LastSyncedAt = settings.LastSyncedAt;
@@ -277,45 +307,93 @@ public sealed partial class SyncViewModel : ObservableObject
 
     private bool CanSyncNow() => IsEnabled && Status != SyncStatus.Syncing;
 
-    partial void OnIsEnabledChanged(bool value)
+    partial void OnTargetChanged(SyncTarget value)
     {
-        SyncNowCommand.NotifyCanExecuteChanged();
         if (!loading)
         {
-            _ = ChangeEnabledAsync(value);
+            _ = ChangeTargetAsync(value);
         }
     }
 
-    private async Task ChangeEnabledAsync(bool enabled)
+    /// <summary>
+    /// 同期先を変える。続けて変えたときは、最後に選んだものだけを使う。
+    /// 変え終わるまで同期は始めない（前の同期先と合わせてしまわないため）。
+    /// </summary>
+    private async Task ChangeTargetAsync(SyncTarget target)
     {
+        var version = ++targetVersion;
         try
         {
-            if (enabled)
+            debounce?.Cancel();
+            if (target == SyncTarget.Off)
             {
-                if (!await EnsureLicenseAsync())
+                await sync.DisableAsync();
+                if (version == targetVersion)
                 {
-                    SetEnabledWithoutSync(false);
-                    return;
+                    Status = SyncStatus.Off;
+                    UnreadableFileCount = 0;
+                    FolderPath = null;
                 }
 
-                await sync.EnableAsync();
-                startPostponed = false;
-                Status = SyncStatus.Ready;
-                await SyncAsync(isUserRequest: true, asksAboutPending: true);
+                return;
             }
-            else
+
+            if (!await EnsureLicenseAsync())
             {
-                debounce?.Cancel();
-                await sync.DisableAsync();
-                Status = SyncStatus.Off;
-                UnreadableFileCount = 0;
+                if (version == targetVersion)
+                {
+                    await sync.DisableAsync();
+                    SetTargetWithoutSync(SyncTarget.Off);
+                    FolderPath = null;
+                }
+
+                return;
             }
+
+            // 前の同期先との同期が終わるのを待つ
+            if (loop is { IsCompleted: false } running)
+            {
+                await running;
+            }
+
+            if (version != targetVersion)
+            {
+                return;
+            }
+
+            await sync.EnableAsync(target);
+            var settings = await sync.GetSettingsAsync();
+            if (version != targetVersion)
+            {
+                return;
+            }
+
+            startPostponed = false;
+            pendingPostponed = false;
+            UnreadableFileCount = 0;
+            FolderPath = settings.FolderPath;
+            LastSyncedAt = settings.LastSyncedAt;
+            Status = SyncStatus.Ready;
         }
         catch (Exception ex)
         {
             LogFailed(log, ex);
-            Status = SyncStatus.Failed;
+            if (version == targetVersion)
+            {
+                Status = SyncStatus.Failed;
+            }
+
+            return;
         }
+        finally
+        {
+            if (version == targetVersion)
+            {
+                settledTargetVersion = version;
+            }
+        }
+
+        await SyncAsync(isUserRequest: true, asksAboutPending: true);
     }
 
     /// <summary>
@@ -377,17 +455,18 @@ public sealed partial class SyncViewModel : ObservableObject
             LogFailed(log, ex);
         }
 
-        SetEnabledWithoutSync(false);
+        SetTargetWithoutSync(SyncTarget.Off);
+        FolderPath = null;
         Status = SyncStatus.LicenseLost;
     }
 
-    /// <summary>オン・オフの表示だけを変える（同期を始めたり、やめたりしない）。</summary>
-    private void SetEnabledWithoutSync(bool value)
+    /// <summary>同期先の表示だけを変える（同期を始めたり、やめたりしない）。</summary>
+    private void SetTargetWithoutSync(SyncTarget value)
     {
         loading = true;
         try
         {
-            IsEnabled = value;
+            Target = value;
         }
         finally
         {
@@ -444,7 +523,7 @@ public sealed partial class SyncViewModel : ObservableObject
     /// <param name="asksAboutPending">「消された可能性がある」ものを見つけたら聞くか（起動、前面、「今すぐ同期」のときだけ。4 章）。</param>
     private Task SyncAsync(bool isUserRequest, bool asksAboutPending)
     {
-        if (!IsEnabled || !launched || suspended > 0)
+        if (!IsEnabled || !launched || suspended > 0 || IsChangingTarget)
         {
             return Task.CompletedTask;
         }
@@ -481,7 +560,7 @@ public sealed partial class SyncViewModel : ObservableObject
                 asksAboutPendingInNextRun = false;
                 await SyncOnceAsync(asks);
             }
-            while (requestedWhileRunning && !startPostponed && IsEnabled && suspended == 0);
+            while (requestedWhileRunning && !startPostponed && IsEnabled && suspended == 0 && !IsChangingTarget);
         }
         finally
         {
@@ -492,6 +571,7 @@ public sealed partial class SyncViewModel : ObservableObject
     /// <summary>1 回同期し、必要なら利用者に選んでもらう。</summary>
     private async Task SyncOnceAsync(bool asksAboutPending)
     {
+        var version = targetVersion;
         Status = SyncStatus.Syncing;
         try
         {
@@ -501,9 +581,15 @@ public sealed partial class SyncViewModel : ObservableObject
             }
 
             var outcome = await sync.SyncAsync(new SyncRequest());
-            if (outcome.Kind == SyncOutcomeKind.StartModeRequired && IsEnabled)
+            // 途中で同期先を変えたときは聞かない（前の同期先について選んだことを、新しい同期先に使わないため）
+            if (outcome.Kind == SyncOutcomeKind.StartModeRequired && version == targetVersion)
             {
                 var mode = await prompts.ChooseStartModeAsync(outcome.StartPrompt!);
+                if (version != targetVersion)
+                {
+                    return;
+                }
+
                 if (mode is null)
                 {
                     startPostponed = true;
@@ -515,9 +601,14 @@ public sealed partial class SyncViewModel : ObservableObject
             }
 
             await ApplyOutcomeAsync(outcome);
-            if (asksAboutPending && IsEnabled && outcome is { Kind: SyncOutcomeKind.Synced, Pending: { } pending })
+            if (asksAboutPending && version == targetVersion && outcome is { Kind: SyncOutcomeKind.Synced, Pending: { } pending })
             {
                 var decision = await prompts.ChoosePendingDecisionAsync(pending);
+                if (version != targetVersion)
+                {
+                    return;
+                }
+
                 pendingPostponed = decision is null;
                 if (decision is not null)
                 {
@@ -549,6 +640,8 @@ public sealed partial class SyncViewModel : ObservableObject
             SyncOutcomeKind.Synced => SyncStatus.Synced,
             SyncOutcomeKind.Off => SyncStatus.Off,
             SyncOutcomeKind.OneDriveNotFound => SyncStatus.OneDriveNotFound,
+            SyncOutcomeKind.ICloudDriveNotFound => SyncStatus.ICloudDriveNotFound,
+            SyncOutcomeKind.ICloudFolderNotFound => SyncStatus.ICloudFolderNotFound,
             SyncOutcomeKind.NeedsAppUpdate => SyncStatus.NeedsAppUpdate,
             SyncOutcomeKind.NotKotoListFolder => SyncStatus.NotKotoListFolder,
             SyncOutcomeKind.StartModeRequired => SyncStatus.StartPostponed,
@@ -558,6 +651,13 @@ public sealed partial class SyncViewModel : ObservableObject
         if (outcome.LocalDataChanged && AfterDataReceived is { } reload)
         {
             await reload();
+        }
+
+        // 同期先のフォルダーが後からできて、同期できるようになったとき
+        if (outcome.Kind == SyncOutcomeKind.Synced && IsEnabled && FolderPath is null)
+        {
+            var settings = await sync.GetSettingsAsync();
+            FolderPath = IsEnabled ? settings.FolderPath : null;
         }
     }
 

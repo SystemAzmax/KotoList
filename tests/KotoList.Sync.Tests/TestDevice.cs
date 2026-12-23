@@ -30,7 +30,7 @@ internal sealed class TestDevice : IDbContextFactory<KotoListDbContext>, IAsyncD
         Repository = new SyncRepository(this);
         Tasks = new TaskService(Lists, Items, Steps, Reminders, clock);
         StateStore = new SyncDeviceStateStore(stateFile, () => "pc-" + Path.GetFileName(stateFile));
-        Sync = new SyncService(Repository, StateStore, Tasks, Reminders, clock, () => FolderPath);
+        Sync = new SyncService(Repository, StateStore, Tasks, Reminders, clock, Locate);
         FolderPath = syncFolder;
     }
 
@@ -52,8 +52,11 @@ internal sealed class TestDevice : IDbContextFactory<KotoListDbContext>, IAsyncD
 
     public RecordingReminders Reminders { get; } = new();
 
-    /// <summary>同期フォルダーの場所（null にすると OneDrive が無いことになる）。</summary>
+    /// <summary>OneDrive の同期フォルダーの場所（null にすると OneDrive が無いことになる）。</summary>
     public string? FolderPath { get; set; }
+
+    /// <summary>iCloud Drive の同期フォルダーの場所（null にすると、ことリストのフォルダーがまだ無いことになる）。</summary>
+    public string? ICloudFolderPath { get; set; }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -73,9 +76,9 @@ internal sealed class TestDevice : IDbContextFactory<KotoListDbContext>, IAsyncD
     public KotoListDbContext CreateDbContext() => new(options, Clock);
 
     /// <summary>同期をオンにして同期する。</summary>
-    public async Task<SyncOutcome> EnableAndSyncAsync(SyncRequest? request = null)
+    public async Task<SyncOutcome> EnableAndSyncAsync(SyncRequest? request = null, SyncTarget target = SyncTarget.OneDrive)
     {
-        await Sync.EnableAsync(Ct);
+        await Sync.EnableAsync(target, Ct);
         return await SyncAsync(request);
     }
 
@@ -87,6 +90,10 @@ internal sealed class TestDevice : IDbContextFactory<KotoListDbContext>, IAsyncD
     /// <summary>今あるすべてのタスク。</summary>
     public async Task<IReadOnlyList<TaskItem>> GetTasksAsync() =>
         (await Repository.ReadAllAsync(Ct)).Tasks.Select(r => r.Task).Where(t => !t.IsDeleted).ToList();
+
+    private SyncLocation Locate(SyncTarget target) => target == SyncTarget.ICloudDrive
+        ? ICloudFolderPath is { } icloud ? SyncLocation.At(icloud) : SyncLocation.Unavailable(SyncOutcomeKind.ICloudFolderNotFound)
+        : FolderPath is { } oneDrive ? SyncLocation.At(oneDrive) : SyncLocation.Unavailable(SyncOutcomeKind.OneDriveNotFound);
 
     public async ValueTask DisposeAsync() => await connection.DisposeAsync();
 }

@@ -1,6 +1,8 @@
+using KotoList.Core.Models;
+
 namespace KotoList.Sync.Tests;
 
-/// <summary><see cref="PlainSyncFileSystem"/> と <see cref="OneDriveSyncLocation"/> のテスト。一時フォルダーを使う。</summary>
+/// <summary><see cref="PlainSyncFileSystem"/> と <see cref="OneDriveSyncLocation"/>、<see cref="ICloudDriveSyncLocation"/> のテスト。一時フォルダーを使う。</summary>
 public sealed class FileSystemTests : IDisposable
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), "KotoList.Sync.Tests", Guid.NewGuid().ToString("N"));
@@ -64,5 +66,21 @@ public sealed class FileSystemTests : IDisposable
     {
         OneDriveSyncLocation.Detect(folder).ShouldBeNull();
         OneDriveSyncLocation.Detect(Path.Combine(root, "no-onedrive")).ShouldBeNull();
+    }
+
+    [Fact]
+    public void ICloudDrive_同期フォルダーはコンテナのフォルダーのsyncで_コンテナが無ければ作らない()
+    {
+        var drive = Path.Combine(root, "iCloudDrive");
+        var container = Path.Combine(drive, "iCloud~com~systemazmax~KotoList");
+        ICloudDriveSyncLocation.Detect(null).Issue.ShouldBe(SyncOutcomeKind.ICloudDriveNotFound);
+        ICloudDriveSyncLocation.Detect(root).Issue.ShouldBe(SyncOutcomeKind.ICloudDriveNotFound);
+
+        Directory.CreateDirectory(drive);
+        ICloudDriveSyncLocation.Detect(root).ShouldBe(SyncLocation.Unavailable(SyncOutcomeKind.ICloudFolderNotFound));
+        Directory.Exists(container).ShouldBeFalse();
+
+        Directory.CreateDirectory(container);
+        ICloudDriveSyncLocation.Detect(root).ShouldBe(SyncLocation.At(Path.Combine(container, "sync")));
     }
 }

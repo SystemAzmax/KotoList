@@ -10,6 +10,8 @@ public class SyncViewModelTests
 {
     private static readonly DateTimeOffset SyncedAt = new(2026, 12, 10, 3, 0, 0, TimeSpan.Zero);
 
+    private const string ICloudFolder = @"C:\Users\me\iCloudDrive\iCloud~com~systemazmax~KotoList\sync";
+
     private readonly ISyncService sync = Substitute.For<ISyncService>();
     private readonly ISyncPrompts prompts = Substitute.For<ISyncPrompts>();
     private readonly IEntitlementService entitlement = Substitute.For<IEntitlementService>();
@@ -28,7 +30,7 @@ public class SyncViewModelTests
             Substitute.For<ITaskStepRepository>(),
             Substitute.For<IReminderScheduler>(),
             Substitute.For<IClock>());
-        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(true, @"C:\OneDrive\Apps\KotoList\sync", null));
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.OneDrive, @"C:\OneDrive\Apps\KotoList\sync", null));
         sync.When(s => s.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>()))
             .Do(call => requests.Add(call.Arg<SyncRequest>()));
         sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>())
@@ -54,7 +56,7 @@ public class SyncViewModelTests
     [Fact]
     public async Task 同期をオンにしていなければ_起動しても変えても同期しない()
     {
-        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.Off, null, null));
 
         await viewModel.OnLaunchedAsync();
         await AddTaskAsync();
@@ -267,14 +269,14 @@ public class SyncViewModelTests
     [Fact]
     public async Task オンにすると同期を始め_オフにするとやめる()
     {
-        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.Off, null, null));
         await viewModel.OnLaunchedAsync();
 
-        viewModel.IsEnabled = true;
+        viewModel.Target = SyncTarget.OneDrive;
         await WaitUntilAsync(() => requests.Count == 1);
-        await sync.Received(1).EnableAsync(Arg.Any<CancellationToken>());
+        await sync.Received(1).EnableAsync(SyncTarget.OneDrive, Arg.Any<CancellationToken>());
 
-        viewModel.IsEnabled = false;
+        viewModel.Target = SyncTarget.Off;
         await WaitUntilAsync(() => viewModel.Status == SyncStatus.Off);
         await sync.Received(1).DisableAsync(Arg.Any<CancellationToken>());
         viewModel.SyncNowCommand.CanExecute(null).ShouldBeFalse();
@@ -282,6 +284,8 @@ public class SyncViewModelTests
 
     [Theory]
     [InlineData(SyncOutcomeKind.OneDriveNotFound, SyncStatus.OneDriveNotFound)]
+    [InlineData(SyncOutcomeKind.ICloudDriveNotFound, SyncStatus.ICloudDriveNotFound)]
+    [InlineData(SyncOutcomeKind.ICloudFolderNotFound, SyncStatus.ICloudFolderNotFound)]
     [InlineData(SyncOutcomeKind.NeedsAppUpdate, SyncStatus.NeedsAppUpdate)]
     [InlineData(SyncOutcomeKind.NotKotoListFolder, SyncStatus.NotKotoListFolder)]
     [InlineData(SyncOutcomeKind.Failed, SyncStatus.Failed)]
@@ -382,7 +386,7 @@ public class SyncViewModelTests
         sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>()).Returns(first.Task);
         var running = viewModel.SyncNowCommand.ExecuteAsync(null);
 
-        viewModel.IsEnabled = false;
+        viewModel.Target = SyncTarget.Off;
         await WaitUntilAsync(() => viewModel.Status == SyncStatus.Off);
         first.SetResult(Synced() with { Pending = new SyncPendingSummary(1, 0, []) });
         await running;
@@ -402,20 +406,110 @@ public class SyncViewModelTests
         requests.ShouldBeEmpty();
     }
 
+    // ---- 同期先の切り替え ----
+
+    [Fact]
+    public async Task 同期先を変えたら_新しい同期先で同期し直し_場所と日時を出し直す()
+    {
+        await viewModel.OnLaunchedAsync();
+        requests.Clear();
+        SetICloudSettings();
+
+        viewModel.Target = SyncTarget.ICloudDrive;
+        await WaitUntilAsync(() => requests.Count == 1 && !viewModel.IsSyncing);
+
+        await sync.Received(1).EnableAsync(SyncTarget.ICloudDrive, Arg.Any<CancellationToken>());
+        await sync.DidNotReceive().DisableAsync(Arg.Any<CancellationToken>());
+        viewModel.FolderPath.ShouldBe(ICloudFolder);
+        viewModel.Status.ShouldBe(SyncStatus.Synced);
+    }
+
+    [Fact]
+    public async Task 同期の途中で同期先を変えたら_前の同期先の始め方は聞かず_終わってから切り替える()
+    {
+        await viewModel.OnLaunchedAsync();
+        var first = new TaskCompletionSource<SyncOutcome>();
+        sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>()).Returns(first.Task, Task.FromResult(Synced()));
+        var running = viewModel.SyncNowCommand.ExecuteAsync(null);
+        requests.Clear();
+        SetICloudSettings();
+
+        viewModel.Target = SyncTarget.ICloudDrive;
+        await viewModel.SyncInBackgroundAsync();
+        await sync.DidNotReceive().EnableAsync(Arg.Any<SyncTarget>(), Arg.Any<CancellationToken>());
+
+        first.SetResult(new SyncOutcome(SyncOutcomeKind.StartModeRequired) { StartPrompt = new SyncStartPrompt(1, 1, 1, 1) });
+        await running;
+        await WaitUntilAsync(() => requests.Count == 1 && !viewModel.IsSyncing);
+
+        await sync.Received(1).EnableAsync(SyncTarget.ICloudDrive, Arg.Any<CancellationToken>());
+        await prompts.DidNotReceive().ChooseStartModeAsync(Arg.Any<SyncStartPrompt>());
+        requests.ShouldBe([new SyncRequest()]);
+        viewModel.Status.ShouldBe(SyncStatus.Synced);
+    }
+
+    [Fact]
+    public async Task 続けて同期先を変えたら_最後に選んだものだけを使う()
+    {
+        await viewModel.OnLaunchedAsync();
+        var first = new TaskCompletionSource<SyncOutcome>();
+        sync.SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>()).Returns(first.Task, Task.FromResult(Synced()));
+        var running = viewModel.SyncNowCommand.ExecuteAsync(null);
+        requests.Clear();
+
+        viewModel.Target = SyncTarget.ICloudDrive;
+        viewModel.Target = SyncTarget.OneDrive;
+        first.SetResult(Synced());
+        await running;
+        await WaitUntilAsync(() => requests.Count == 1 && !viewModel.IsSyncing);
+
+        await sync.DidNotReceive().EnableAsync(SyncTarget.ICloudDrive, Arg.Any<CancellationToken>());
+        await sync.Received(1).EnableAsync(SyncTarget.OneDrive, Arg.Any<CancellationToken>());
+        viewModel.Target.ShouldBe(SyncTarget.OneDrive);
+    }
+
+    [Fact]
+    public async Task 同期先を変えている途中で設定を読み直しても_選んだものを元に戻さない()
+    {
+        await viewModel.OnLaunchedAsync();
+        var enabling = new TaskCompletionSource();
+        sync.EnableAsync(Arg.Any<SyncTarget>(), Arg.Any<CancellationToken>()).Returns(enabling.Task);
+
+        viewModel.Target = SyncTarget.ICloudDrive;
+        await viewModel.LoadSettingsAsync();
+
+        viewModel.Target.ShouldBe(SyncTarget.ICloudDrive);
+        enabling.SetResult();
+    }
+
+    [Fact]
+    public async Task 同期先のフォルダーが後からできたら_同期したときに場所を出す()
+    {
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.ICloudDrive, null, null));
+        SetOutcomes(new SyncOutcome(SyncOutcomeKind.ICloudFolderNotFound), Synced());
+        await viewModel.OnLaunchedAsync();
+        viewModel.FolderPath.ShouldBeNull();
+        SetICloudSettings();
+
+        await viewModel.SyncNowCommand.ExecuteAsync(null);
+
+        viewModel.FolderPath.ShouldBe(ICloudFolder);
+    }
+
     // ---- 購入（設計書 10.2） ----
 
     [Fact]
     public async Task Windows版は無料なので_オンにするときに購入の案内を出さずに同期を始める()
     {
-        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.Off, null, null));
         var free = new SyncViewModel(sync, new FreeEntitlementService(), taskService, prompts, time);
         await free.OnLaunchedAsync();
 
-        free.IsEnabled = true;
+        free.Target = SyncTarget.OneDrive;
         await WaitUntilAsync(() => requests.Count == 1);
 
         await prompts.DidNotReceive().ConfirmPurchaseAsync();
-        await sync.Received(1).EnableAsync(Arg.Any<CancellationToken>());
+        await sync.Received(1).EnableAsync(SyncTarget.OneDrive, Arg.Any<CancellationToken>());
         free.IsEnabled.ShouldBeTrue();
     }
 
@@ -434,17 +528,17 @@ public class SyncViewModelTests
     [Fact]
     public async Task 購入していなければ_オンにするときに購入するか聞き_やめたらオフに戻す()
     {
-        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.Off, null, null));
         entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.NotLicensed);
         prompts.ConfirmPurchaseAsync().Returns(false);
         await viewModel.OnLaunchedAsync();
 
-        viewModel.IsEnabled = true;
+        viewModel.Target = SyncTarget.OneDrive;
         await WaitUntilAsync(() => !viewModel.IsEnabled);
 
         await prompts.Received(1).ConfirmPurchaseAsync();
         await entitlement.DidNotReceive().PurchaseSyncAsync();
-        await sync.DidNotReceive().EnableAsync(Arg.Any<CancellationToken>());
+        await sync.DidNotReceive().EnableAsync(Arg.Any<SyncTarget>(), Arg.Any<CancellationToken>());
         viewModel.Status.ShouldBe(SyncStatus.Off);
         requests.ShouldBeEmpty();
     }
@@ -454,16 +548,16 @@ public class SyncViewModelTests
     [InlineData(SyncPurchaseResult.AlreadyPurchased)]
     public async Task 購入したら_同期を始める(SyncPurchaseResult result)
     {
-        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.Off, null, null));
         entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.NotLicensed);
         prompts.ConfirmPurchaseAsync().Returns(true);
         entitlement.PurchaseSyncAsync().Returns(result);
         await viewModel.OnLaunchedAsync();
 
-        viewModel.IsEnabled = true;
+        viewModel.Target = SyncTarget.OneDrive;
         await WaitUntilAsync(() => requests.Count == 1);
 
-        await sync.Received(1).EnableAsync(Arg.Any<CancellationToken>());
+        await sync.Received(1).EnableAsync(SyncTarget.OneDrive, Arg.Any<CancellationToken>());
         viewModel.IsEnabled.ShouldBeTrue();
     }
 
@@ -473,30 +567,30 @@ public class SyncViewModelTests
     [InlineData(SyncPurchaseResult.Failed, SyncStatus.PurchaseFailed)]
     public async Task 購入しなかったら_オフに戻して理由を出す(SyncPurchaseResult result, SyncStatus status)
     {
-        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.Off, null, null));
         entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.NotLicensed);
         prompts.ConfirmPurchaseAsync().Returns(true);
         entitlement.PurchaseSyncAsync().Returns(result);
         await viewModel.OnLaunchedAsync();
 
-        viewModel.IsEnabled = true;
+        viewModel.Target = SyncTarget.OneDrive;
         await WaitUntilAsync(() => !viewModel.IsEnabled);
 
         viewModel.Status.ShouldBe(status);
-        await sync.DidNotReceive().EnableAsync(Arg.Any<CancellationToken>());
+        await sync.DidNotReceive().EnableAsync(Arg.Any<SyncTarget>(), Arg.Any<CancellationToken>());
         requests.ShouldBeEmpty();
     }
 
     [Fact]
     public async Task 購入を確かめられないときも_オンにするときは購入の画面に進む()
     {
-        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(false, null, null));
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.Off, null, null));
         entitlement.GetSyncLicenseAsync().Returns(SyncLicenseState.Unknown);
         prompts.ConfirmPurchaseAsync().Returns(true);
         entitlement.PurchaseSyncAsync().Returns(SyncPurchaseResult.AlreadyPurchased);
         await viewModel.OnLaunchedAsync();
 
-        viewModel.IsEnabled = true;
+        viewModel.Target = SyncTarget.OneDrive;
         await WaitUntilAsync(() => requests.Count == 1);
 
         await entitlement.Received(1).PurchaseSyncAsync();
@@ -560,4 +654,7 @@ public class SyncViewModelTests
 
         condition().ShouldBeTrue();
     }
+
+    private void SetICloudSettings() =>
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.ICloudDrive, ICloudFolder, null));
 }

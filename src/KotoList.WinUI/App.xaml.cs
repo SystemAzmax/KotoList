@@ -294,7 +294,7 @@ public partial class App : Application
             sp.GetRequiredService<ILocalChangeGate>(),
             sp.GetRequiredService<IReminderScheduler>(),
             sp.GetRequiredService<IClock>(),
-            OneDriveSyncLocation.Detect,
+            SyncLocation.Detect,
             logger: sp.GetRequiredService<ILogger<SyncService>>()));
 
         // To Do の取り込み

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using KotoList.Core.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -26,6 +27,8 @@ public sealed partial class SyncDeviceStateStore(
 
     private const string OneDriveTargetText = "oneDrive";
 
+    private const string ICloudDriveTargetText = "iCloudDrive";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -45,9 +48,7 @@ public sealed partial class SyncDeviceStateStore(
             var state = new SyncDeviceState
             {
                 DeviceId = deviceId,
-                Target = string.Equals(file.Target, OneDriveTargetText, StringComparison.OrdinalIgnoreCase)
-                    ? SyncTarget.OneDrive
-                    : SyncTarget.Off,
+                Target = ParseTarget(file.Target),
                 SeenListIds = ParseGuids(file.SeenListIds),
                 SeenTaskIds = ParseGuids(file.SeenTaskIds),
                 PendingListIds = ParseGuids(file.PendingListIds),
@@ -83,7 +84,7 @@ public sealed partial class SyncDeviceStateStore(
             FormatVersion = FileVersion,
             DeviceId = SyncFormat.IdText(state.DeviceId),
             MachineKey = machineKeyProvider(),
-            Target = state.Target == SyncTarget.OneDrive ? OneDriveTargetText : null,
+            Target = TargetText(state.Target),
             SeenListIds = SortedTexts(state.SeenListIds),
             SeenTaskIds = SortedTexts(state.SeenTaskIds),
             PendingListIds = SortedTexts(state.PendingListIds),
@@ -118,6 +119,19 @@ public sealed partial class SyncDeviceStateStore(
             return null;
         }
     }
+
+    /// <summary>同期先の文字列を読む。知らない値は、同期していないものとする。</summary>
+    private static SyncTarget ParseTarget(string? text) =>
+        string.Equals(text, OneDriveTargetText, StringComparison.OrdinalIgnoreCase) ? SyncTarget.OneDrive
+        : string.Equals(text, ICloudDriveTargetText, StringComparison.OrdinalIgnoreCase) ? SyncTarget.ICloudDrive
+        : SyncTarget.Off;
+
+    private static string? TargetText(SyncTarget target) => target switch
+    {
+        SyncTarget.OneDrive => OneDriveTargetText,
+        SyncTarget.ICloudDrive => ICloudDriveTargetText,
+        _ => null,
+    };
 
     /// <summary>UUID の文字列の一覧を読む。読めないものは飛ばす。</summary>
     private static HashSet<Guid> ParseGuids(IEnumerable<string>? texts)

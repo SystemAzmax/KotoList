@@ -361,7 +361,7 @@ public sealed partial class ShellPage : Page
             // リストが増減していることがあるので、開くたびに選択肢を入れ直す
             SettingsPanel.ViewModel.LoadStartupChoices(ViewModel.SmartLists.Concat(ViewModel.Lists));
 
-            // OneDrive を入れたあとなど、同期フォルダーの場所が変わっていることがあるので、開くたびに読み直す
+            // OneDrive や iCloud for Windows を入れたあとなど、同期フォルダーの場所が変わっていることがあるので、開くたびに読み直す
             SettingsPanel.RefreshSync();
         }
 

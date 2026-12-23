@@ -1,14 +1,6 @@
+using KotoList.Core.Models;
+
 namespace KotoList.Sync;
-
-/// <summary>同期先。</summary>
-public enum SyncTarget
-{
-    /// <summary>同期していない。</summary>
-    Off,
-
-    /// <summary>OneDrive（Windows では <c>%OneDrive%\Apps\KotoList\sync\</c>）。</summary>
-    OneDrive,
-}
 
 /// <summary>
 /// 端末の中に覚えておく、同期のための値（同期の形式 2.5、2.6）。同期フォルダーには書かない。

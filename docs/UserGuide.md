@@ -4,7 +4,7 @@ English | [日本語](UserGuide_ja.md)
 
 KotoList is a simple, lightweight task manager. Keep your to-dos in lists, and use due dates and reminders so nothing slips through.
 You can bring over all your lists and tasks from Microsoft To Do at once.
-You can also keep your lists and tasks the same on your other Windows PCs by using OneDrive (free).
+You can also keep your lists and tasks the same on your other devices by using OneDrive or iCloud Drive (free).
 
 - [1. Getting started](#1-getting-started)
 - [2. Screens and actions](#2-screens-and-actions)
@@ -112,7 +112,7 @@ Open "Settings" at the bottom left.
 | List to show at startup | The list that opens when you start KotoList. The default is "My Day" |
 | Sound | Turns "Play a sound when a task is completed" on or off. The default is on |
 | Completed tasks | Turn on "Move tasks to Completed as soon as they are checked" to move completed tasks to "Completed" right away. The default is off: they stay where they are until you select "Clear completed tasks" |
-| Sync | Keeps your lists and tasks the same on your other PCs by using OneDrive (see [Sync with OneDrive](#sync-with-onedrive)) |
+| Sync | Keeps your lists and tasks the same on your other devices by using OneDrive or iCloud Drive (see [Sync with your other devices](#sync-with-your-other-devices)) |
 | Import from Microsoft To Do | Imports your lists and tasks from To Do (see [Import from Microsoft To Do](#import-from-microsoft-to-do)) |
 | Backup | Exports all your lists and tasks to a file, or restores them from an exported file (see [Backup](#backup)) |
 | Privacy policy | Opens the privacy policy in your web browser |
@@ -123,32 +123,41 @@ Export all your lists and tasks to a JSON file so you can restore them on anothe
 
 - Select "Export..." and choose where to save the file. Completed tasks are included.
 - Select "Import..." and choose an exported file. **All** your current lists and tasks are replaced with the file's content (they aren't merged). This can't be undone, so export your current data first if you need it.
-- If sync is on when you import, the lists and tasks on your other synced PCs are also replaced with the file's content.
+- If sync is on when you import, the lists and tasks on your other synced devices are also replaced with the file's content.
 
-### Sync with OneDrive
+### Sync with your other devices
 
-Keep your lists and tasks the same on your other Windows PCs by using a folder in OneDrive. Sync is free.
-Your data is stored in your own OneDrive and is never sent to the developer.
+Keep your lists and tasks the same on your other devices by using a folder in OneDrive or iCloud Drive. Sync is free in the Windows version.
+Your data is stored in your own OneDrive or iCloud Drive and is never sent to the developer.
 
-Before you start, sign in to the OneDrive app for Windows on each PC with **the same Microsoft account**.
+Choose one of the following in "Sync to" under "Settings" > "Sync". **Choose the same option on all your devices.**
+
+| Sync to | Before you start |
+| --- | --- |
+| OneDrive | On each PC, sign in to the OneDrive app for Windows with **the same Microsoft account** |
+| iCloud Drive (version 1.2.0 or later) | On your PC, install iCloud for Windows (from the Microsoft Store), sign in with **the same Apple Account** as your iPhone, iPad, or Mac, and turn on iCloud Drive. Then **turn on iCloud Drive sync in KotoList on your iPhone, iPad, or Mac first** |
+
+In version 1.1.0, you see a "Sync with OneDrive" switch instead of "Sync to".
+
+The steps below are for two PCs using OneDrive. The steps for iCloud Drive are the same, except that you choose "iCloud Drive" in "Sync to".
 
 #### Start on your first PC
 
-1. Open "Settings" and turn on "Sync with OneDrive" under "Sync".
+1. Open "Settings" and choose "OneDrive" in "Sync to" under "Sync".
 2. When "Synced." appears, sync has started. The location of the sync folder (`…\OneDrive\Apps\KotoList\sync`) is shown too.
 
 #### Start on your second PC
 
 1. On your first PC, wait until the OneDrive icon on the taskbar shows that it's up to date.
-2. On your second PC, turn on "Sync with OneDrive".
+2. On your second PC, choose "OneDrive" in "Sync to".
    - If the second PC is new to KotoList (only the default list "Tasks" and no tasks), the lists and tasks from your first PC arrive right away. The "Tasks" lists are combined into one.
    - If the second PC also has lists or tasks, "Start syncing" opens. Choose one of the following and select "Start syncing".
 
 | Choice | Description |
 | --- | --- |
 | Combine both | Keeps the lists and tasks from both. If the same task was changed in both places, the later change is kept |
-| Use the data in the sync folder | Removes the lists and tasks on this PC and makes it the same as your other PCs |
-| Use the data on this PC | Removes the lists and tasks on your other PCs and makes them the same as this PC |
+| Use the data in the sync folder | Removes the lists and tasks on this PC and makes it the same as your other devices |
+| Use the data on this PC | Removes the lists and tasks on your other devices and makes them the same as this PC |
 
 - If you choose an option that removes data, you're asked to confirm. This can't be undone, so export a backup first if you need it.
 - Select "Later" to wait without starting sync. Select "Sync now" to choose again.
@@ -163,19 +172,25 @@ The app syncs:
 - Every minute while the window is in front
 - When you select "Sync now" in "Settings"
 
-Changes made on another PC appear at the next sync after OneDrive delivers the files. It can take a few minutes for OneDrive to deliver them.
+Changes made on another device appear at the next sync after OneDrive or iCloud Drive delivers the files. This can take a few minutes.
 
 #### What is synced
 
-- Lists, tasks, steps, notes, due dates, reminders, repeat settings, importance, "My Day" and whether tasks are completed are synced. Completed tasks that stay where they are also stay where they are on your other PCs. When you select "Clear completed tasks", they move to "Completed" on your other PCs too.
-- Settings such as the theme and display language aren't synced. You set them on each PC.
-- You can use the app while you're offline. Your changes reach your other PCs at the next sync after you're back online.
-- If the same task is changed on two PCs, the later change is kept.
+- Lists, tasks, steps, notes, due dates, reminders, repeat settings, importance, "My Day" and whether tasks are completed are synced. Completed tasks that stay where they are also stay where they are on your other devices. When you select "Clear completed tasks", they move to "Completed" on your other devices too.
+- Settings such as the theme and display language aren't synced. You set them on each device.
+- You can use the app while you're offline. Your changes reach your other devices at the next sync after you're back online.
+- If the same task is changed on two devices, the later change is kept.
+
+#### Change where you sync
+
+- Choose another option in "Sync to". The lists and tasks on this PC and the files in the previous sync folder are kept.
+- If the new location also has data, "Start syncing" opens.
+- Choose the same option on your other devices too.
 
 #### Stop syncing
 
-- Turn off "Sync with OneDrive". The lists and tasks on this PC and the files in the sync folder are kept.
-- If you don't need the files in the sync folder either, turn off sync on all your PCs, then delete the `Apps\KotoList` folder in your OneDrive.
+- Choose "Don't sync" in "Sync to". The lists and tasks on this PC and the files in the sync folder are kept.
+- If you don't need the files in the sync folder either, turn off sync on all your devices, then delete the `Apps\KotoList` folder in your OneDrive, or the `sync` folder inside the "KotoList" folder in your iCloud Drive.
 
 ### App info
 
@@ -201,7 +216,7 @@ Changes made on another PC appear at the next sync after OneDrive delivers the f
 
 ### Move your data to another PC
 
-Turn on "Sync with OneDrive" on both PCs, and your lists and tasks arrive on the new PC (see [Sync with OneDrive](#sync-with-onedrive)).
+Choose "OneDrive" in "Sync to" on both PCs, and your lists and tasks arrive on the new PC (see [Sync with your other devices](#sync-with-your-other-devices)).
 If you don't use sync, export your data on the old PC with "Export..." under "Settings" > "Backup", then use "Import..." with that file on the new PC.
 
 ### Sync doesn't work
@@ -209,16 +224,18 @@ If you don't use sync, export your data on the old PC with "Export..." under "Se
 Check the status shown under "Sync" in "Settings".
 
 - If you see "OneDrive wasn't found.", install the OneDrive app for Windows and sign in with your Microsoft account.
-- If changes from another PC don't arrive, make sure that on both PCs the OneDrive icon on the taskbar shows that it's up to date, OneDrive sync isn't paused, and you're signed in with the same Microsoft account.
+- If you see "iCloud Drive wasn't found.", install iCloud for Windows, sign in with the same Apple Account as your iPhone, iPad, or Mac, and turn on iCloud Drive.
+- If you see "The KotoList folder isn't in iCloud Drive yet.", first turn on iCloud Drive sync in KotoList on your iPhone, iPad, or Mac. Wait until the folder arrives on your PC, then select "Sync now".
+- If changes from another device don't arrive, make sure all your devices use the same "Sync to" option. For OneDrive, also make sure the OneDrive icon on the taskbar shows that it's up to date, OneDrive sync isn't paused, and you're signed in with the same Microsoft account. For iCloud Drive, also make sure you're signed in with the same Apple Account.
 - If you see "The sync folder was created by a newer version of KotoList, so it can't be synced.", update KotoList in the Microsoft Store.
-- If you see "Files that couldn't be read and were skipped", OneDrive may still be delivering the files. Wait a while, then select "Sync now".
+- If you see "Files that couldn't be read and were skipped", OneDrive or iCloud Drive may still be delivering the files. Wait a while, then select "Sync now".
 
-### "Data that may have been deleted on another PC" appears
+### "Data that may have been deleted on another device" appears
 
-This appears on a PC that hasn't synced for a long time (about 90 days). It lists the lists and tasks that may have been deleted on another PC in the meantime.
+This appears on a PC that hasn't synced for a long time (about 90 days). It lists the lists and tasks that may have been deleted on another device in the meantime.
 
-- If you deleted them on another PC, select "Delete all".
-- If you want to keep them, select "Restore all". They come back on your other PCs too.
+- If you deleted them on another device, select "Delete all".
+- If you want to keep them, select "Restore all". They come back on your other devices too.
 - If you select "Later", it appears again the next time you select "Sync now".
 
 ### After syncing, the same lists appear twice
@@ -236,7 +253,7 @@ Right-click "KotoList" in the Start menu and select "Uninstall".
 
 - Your KotoList lists, tasks, settings and logs are deleted when you uninstall.
 - Backup files you exported with "Export..." stay where you saved them. Delete them if you don't need them.
-- If you used sync, the files in the sync folder in your OneDrive (`Apps\KotoList`) are kept too. Delete them if you won't keep syncing on other PCs.
+- If you used sync, the files in the `Apps\KotoList` folder in your OneDrive, or in the "KotoList" folder in your iCloud Drive, are kept too. Delete them if you won't keep syncing on other devices.
 
 ## Contact
 

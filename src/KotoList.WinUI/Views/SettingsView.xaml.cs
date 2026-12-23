@@ -56,6 +56,17 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
+    public static int SyncTargetIndex(SyncTarget target) => (int)target;
+
+    private void SetSyncTargetIndex(int index)
+    {
+        // 選択が外れただけ（-1）のときは変えない
+        if (index >= 0 && Enum.IsDefined((SyncTarget)index))
+        {
+            Sync.Target = (SyncTarget)index;
+        }
+    }
+
     public static string SyncFolderText(string? folderPath) => Format("Sync_FolderFormat", folderPath ?? "");
 
     public static Visibility VisibleIfText(string? text) =>
