@@ -176,6 +176,23 @@ public sealed partial class ShellPage : Page
         }
     }
 
+    /// <summary>
+    /// 日付が変わっていたら、一覧を読み込み直す。詳細ペインの「今日」「明日」の文字も、今の日付に合わせる。
+    /// </summary>
+    public async Task RefreshIfDayChangedAsync()
+    {
+        // ドラッグしている間は一覧を変えない（次の間隔でまた確かめる）
+        if (draggingTask is not null)
+        {
+            return;
+        }
+
+        await ViewModel.RefreshIfDayChangedAsync();
+
+        // 期限の値が同じだと変更の知らせが来ないので、ここで文字を作り直す（日付が変わっていなければ同じ文字になる）
+        UpdateDetailLabels();
+    }
+
     // ---- To Do からの取り込み（設計書 9 章） ----
 
     /// <summary>To Do からの取り込みを使えるか（To Do の提供終了後に外すための機能フラグ）。</summary>

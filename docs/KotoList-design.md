@@ -219,6 +219,7 @@ public abstract class SyncEntity
 | すべて | 未完了すべて |
 | 完了済み | `IsCompleted` |
 
+- 日付が変わっても `MyDayDate` は書き換えない。前面に戻ったときと、開いている間の 1 分ごとに日付を比べ、一覧を読み込んだ日と違っていたら、表示中の一覧を読み込み直す（`MainViewModel.RefreshIfDayChangedAsync`）
 - 「重要」「予定」「すべて」の「未完了」には、完了にしたが、その場に残しているタスク（`StaysInPlace`。7.2）も含める
 
 ---

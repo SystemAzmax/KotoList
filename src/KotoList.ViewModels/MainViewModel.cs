@@ -24,6 +24,9 @@ public sealed partial class MainViewModel(
     private Guid defaultListId;
     private int loadVersion;
 
+    /// <summary>表示中の一覧を読み込んだときの「今日」。まだ読み込んでいなければ null。</summary>
+    private DateOnly? loadedToday;
+
     /// <summary>スマートリスト（今日の予定、重要、予定、すべて、完了済み）。</summary>
     public ObservableCollection<NavItemViewModel> SmartLists { get; } =
     [
@@ -243,6 +246,23 @@ public sealed partial class MainViewModel(
         }
     }
 
+    /// <summary>
+    /// 一覧を読み込んだあとに日付が変わっていたら、表示中の一覧を読み込み直す（前面に戻ったときと、開いている間の決まった間隔で呼ぶ）。
+    /// 前の日の「今日の予定」は外れ、詳細ペインのタスクが一覧から消えたら、編集中の内容を保存して詳細ペインを閉じる。
+    /// </summary>
+    /// <returns>読み込み直したか。</returns>
+    public async Task<bool> RefreshIfDayChangedAsync()
+    {
+        // まだ一覧を読み込んでいなければ、初期化に任せる
+        if (loadedToday is not { } loaded || loaded == clock.Today)
+        {
+            return false;
+        }
+
+        await ReloadTasksAsync();
+        return true;
+    }
+
     private int IndexOfList(Guid listId)
     {
         for (var i = 0; i < Lists.Count; i++)
@@ -334,6 +354,8 @@ public sealed partial class MainViewModel(
         {
             return;
         }
+
+        loadedToday = today;
 
         // その場に残しているタスク（同期でほかの端末から受け取ったものも）は、未完了のタスクと並べて出す。
         // スマートリストの「完了済み」では、すべて完了済みの側に出す

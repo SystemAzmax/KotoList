@@ -782,6 +782,79 @@ public class MainViewModelTests
         otherItem.IsCompleted.ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task RefreshIfDayChanged_一覧を読み込む前と日付が同じ間は_読み込み直さない()
+    {
+        (await viewModel.RefreshIfDayChangedAsync()).ShouldBeFalse();
+        await items.DidNotReceiveWithAnyArgs().GetSmartListAsync(default, default, TestContext.Current.CancellationToken);
+
+        await viewModel.InitializeAsync("タスク");
+        items.ClearReceivedCalls();
+
+        (await viewModel.RefreshIfDayChangedAsync()).ShouldBeFalse();
+        await items.DidNotReceiveWithAnyArgs().GetSmartListAsync(default, default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task RefreshIfDayChanged_日付が変わったら今日の予定が空になり_編集中のメモを保存して詳細ペインを閉じる()
+    {
+        var day1 = clock.Today;
+        var task = new TaskItem { ListId = defaultList.Id, Title = "牛乳", SortKey = "V", MyDayDate = day1 };
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(task);
+        items.GetSmartListAsync(SmartListKind.MyDay, day1, Arg.Any<CancellationToken>()).Returns([task]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedTask = viewModel.ActiveTasks.ShouldHaveSingleItem();
+        var detail = viewModel.Detail!;
+        detail.Note = "編集中";
+
+        clock.Today.Returns(day1.AddDays(1));
+        (await viewModel.RefreshIfDayChangedAsync()).ShouldBeTrue();
+        await (detail.SaveChangesCommand.ExecutionTask ?? Task.CompletedTask);
+
+        viewModel.ActiveTasks.ShouldBeEmpty();
+        viewModel.IsDetailOpen.ShouldBeFalse();
+        task.Note.ShouldBe("編集中");
+        task.MyDayDate.ShouldBe(day1);
+
+        // 新しい日で読み込んだので、もう読み込み直さない
+        (await viewModel.RefreshIfDayChangedAsync()).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task RefreshIfDayChanged_一覧に残るタスクは_詳細ペインを開いたまま編集中の内容を残し_今日の予定の印を外す()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V", MyDayDate = clock.Today };
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns([task]);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.SelectedTask = viewModel.ActiveTasks[0];
+        var detail = viewModel.Detail!;
+        detail.IsInMyDay.ShouldBeTrue();
+        detail.Note = "編集中";
+
+        clock.Today.Returns(clock.Today.AddDays(1));
+        (await viewModel.RefreshIfDayChangedAsync()).ShouldBeTrue();
+
+        viewModel.Detail.ShouldBeSameAs(detail);
+        detail.Note.ShouldBe("編集中");
+        detail.IsInMyDay.ShouldBeFalse();
+        viewModel.ActiveTasks[0].IsInMyDay.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task RefreshIfDayChanged_読み込みに失敗したら_次に呼んだときにまた読み込む()
+    {
+        await viewModel.InitializeAsync("タスク");
+        var day2 = clock.Today.AddDays(1);
+        clock.Today.Returns(day2);
+        items.GetSmartListAsync(SmartListKind.MyDay, day2, Arg.Any<CancellationToken>())
+            .Returns(_ => throw new InvalidOperationException(), _ => []);
+
+        await Should.ThrowAsync<InvalidOperationException>(viewModel.RefreshIfDayChangedAsync);
+        (await viewModel.RefreshIfDayChangedAsync()).ShouldBeTrue();
+    }
+
     private static DateTimeOffset Received(int day) => new(2026, 12, day, 0, 0, 0, TimeSpan.Zero);
 
     [Fact]

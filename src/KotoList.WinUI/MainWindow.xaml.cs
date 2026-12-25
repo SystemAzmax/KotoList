@@ -3,6 +3,8 @@ using KotoList.Core.Models;
 using KotoList.ViewModels;
 using KotoList.WinUI.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -14,6 +16,12 @@ namespace KotoList.WinUI;
 /// <summary>メイン ウィンドウ（タイトル バーと検索ボックス。中身は <see cref="Views.ShellPage"/>）。</summary>
 public sealed partial class MainWindow : Window
 {
+    /// <summary>開いている間に、日付が変わったかを確かめる間隔。</summary>
+    private static readonly TimeSpan DayCheckInterval = TimeSpan.FromMinutes(1);
+
+    private readonly ILogger<MainWindow> logger = App.Services.GetRequiredService<ILogger<MainWindow>>();
+    private readonly DispatcherQueueTimer dayCheckTimer;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -44,9 +52,18 @@ public sealed partial class MainWindow : Window
             }
             else
             {
+                RefreshIfDayChanged();
                 sync.OnActivated();
             }
         };
+
+        // 前面にいなくても、開いたまま日付が変わったら一覧を新しくする。
+        // スリープや時計の変更でもずれないよう、真夜中まで待つのではなく、決まった間隔で日付を比べる
+        dayCheckTimer = DispatcherQueue.CreateTimer();
+        dayCheckTimer.Interval = DayCheckInterval;
+        dayCheckTimer.Tick += (_, _) => RefreshIfDayChanged();
+        dayCheckTimer.Start();
+        Closed += (_, _) => dayCheckTimer.Stop();
     }
 
     /// <summary>タスクを開く（通知から開いたとき）。</summary>
@@ -90,6 +107,22 @@ public sealed partial class MainWindow : Window
             _ => TitleBarTheme.UseDefaultAppMode,
         };
     }
+
+    /// <summary>日付が変わっていたら、一覧を読み込み直す。失敗しても、次の間隔でまた試す。</summary>
+    private async void RefreshIfDayChanged()
+    {
+        try
+        {
+            await Shell.RefreshIfDayChangedAsync();
+        }
+        catch (Exception ex)
+        {
+            LogDayChangeRefreshFailed(logger, ex);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "日付が変わったあとの一覧の読み込み直しに失敗しました")]
+    private static partial void LogDayChangeRefreshFailed(ILogger logger, Exception exception);
 
     private void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
         Shell.ViewModel.SearchCommand.Execute(args.QueryText);
