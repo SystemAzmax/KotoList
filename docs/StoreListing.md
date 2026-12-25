@@ -4,6 +4,7 @@ Partner Center の「ストア登録情報」に、言語ごとに入力する�
 
 - 「To Do」「Microsoft」はアプリ名とアイコンに使わない（設計書 1.2）。説明文で「Microsoft To Do からの取り込みに対応」と書くのはよい
 - 字数の上限：説明 10,000 字、製品の機能 1 項目 200 字（20 項目まで）、検索語 1 語 30 字（7 語まで）
+- 検索語には、ほかの製品の名前（Microsoft To Do など）を入れない。ストア ポリシー 10.1.3 で禁止されていて、「Microsoft To Do alternative」を入れた申請が 2026-12-25 に認定されなかった
 
 ## 共通の設定
 
@@ -54,7 +55,7 @@ OneDrive を使って、ほかの Windows のパソコンとリストとタス�
 - やることリスト
 - リマインダー
 - チェックリスト
-- Microsoft To Do 移行
+- タスクリスト
 - 予定
 
 ### 新機能
@@ -102,7 +103,7 @@ Keep your lists and tasks the same on your other Windows PCs with OneDrive, for 
 - to-do list
 - reminders
 - checklist
-- Microsoft To Do alternative
+- task list
 - planner
 - productivity
 
