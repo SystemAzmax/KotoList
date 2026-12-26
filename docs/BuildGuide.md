@@ -144,11 +144,10 @@ $msb = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe
 
 ## バージョンの上げ方
 
-「このアプリについて」に表示するバージョンは、パッケージとして動いているときは `Package.appxmanifest` から、
-パッケージなしで動いているときはアセンブリから読み取る。
+「このアプリについて」に表示するバージョンは、`Package.appxmanifest` から読み取る。`Directory.Build.props` のバージョンは、exe のファイルの情報に入る。
 リリースのときは、次の 2 か所を同じバージョンにそろえる。
 
-| 読み取る場所 | 書き方の例 |
+| 書く場所 | 書き方の例 |
 | --- | --- |
 | `src\KotoList.WinUI\Package.appxmanifest` の `Identity` の `Version` | `1.1.0.0` |
 | `Directory.Build.props` の `<Version>` | `1.1.0` |

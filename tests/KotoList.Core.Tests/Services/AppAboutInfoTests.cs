@@ -27,7 +27,7 @@ public class AppAboutInfoTests
     }
 
     /// <summary>
-    /// 本文に、アプリ名・バージョン・版の名前・著作権表記が入ることを検証します（日本語の書式）。
+    /// 本文に、アプリ名・バージョン・著作権表記が入ることを検証します（日本語の書式）。
     /// </summary>
     [Fact]
     public void CreateMessage_日本語の書式_バージョンと著作権表記を含む()
@@ -35,11 +35,10 @@ public class AppAboutInfoTests
         var message = AppAboutInfo.CreateMessage(
             "ことリスト",
             new Version(1, 2, 3, 0),
-            "バージョン {0}（{1}）",
-            "ストア版",
+            "バージョン {0}",
             "© 2026 SystemAzmax");
 
-        message.ShouldBe("ことリスト\nバージョン 1.2.3（ストア版）\n\n© 2026 SystemAzmax");
+        message.ShouldBe("ことリスト\nバージョン 1.2.3\n\n© 2026 SystemAzmax");
     }
 
     /// <summary>
@@ -51,11 +50,10 @@ public class AppAboutInfoTests
         var message = AppAboutInfo.CreateMessage(
             "KotoList",
             new Version(1, 0, 0, 0),
-            "Version {0} ({1})",
-            "Store version",
+            "Version {0}",
             "© 2026 SystemAzmax");
 
-        message.ShouldBe("KotoList\nVersion 1.0.0 (Store version)\n\n© 2026 SystemAzmax");
+        message.ShouldBe("KotoList\nVersion 1.0.0\n\n© 2026 SystemAzmax");
     }
 
     /// <summary>
@@ -67,11 +65,10 @@ public class AppAboutInfoTests
         var message = AppAboutInfo.CreateMessage(
             "ことリスト",
             new Version(1, 0, 0, 0),
-            "バージョン {0}（{1}）",
-            "exe 版",
+            "バージョン {0}",
             null);
 
-        message.ShouldBe("ことリスト\nバージョン 1.0.0（exe 版）");
+        message.ShouldBe("ことリスト\nバージョン 1.0.0");
     }
 
     /// <summary>

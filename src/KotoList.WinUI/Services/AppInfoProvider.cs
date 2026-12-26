@@ -56,24 +56,13 @@ public static class AppInfoProvider
     public static string GetProductName() => AppDisplayName.Get(StringsCulture);
 
     /// <summary>
-    /// アプリのバージョンと、ストア版（パッケージあり）かどうかを取得します。
-    /// ストア版は Package.appxmanifest のバージョン、
-    /// パッケージなしで動いている場合は csproj の Version から作られるアセンブリのバージョンを返します。
+    /// アプリのバージョン（Package.appxmanifest のバージョン）を取得します。
     /// </summary>
-    /// <returns>バージョンと、ストア版かどうか。</returns>
-    public static (Version Version, bool IsPackaged) GetVersion()
+    /// <returns>バージョン。</returns>
+    public static Version GetVersion()
     {
-        try
-        {
-            var version = Windows.ApplicationModel.Package.Current.Id.Version;
-            return (new Version(version.Major, version.Minor, version.Build, version.Revision), true);
-        }
-        catch (Exception)
-        {
-            // パッケージなしでは Package.Current を使えないため、アセンブリのバージョンを使う
-            var assemblyVersion = typeof(AppInfoProvider).Assembly.GetName().Version ?? new Version(0, 0, 0, 0);
-            return (assemblyVersion, false);
-        }
+        var version = Windows.ApplicationModel.Package.Current.Id.Version;
+        return new Version(version.Major, version.Minor, version.Build, version.Revision);
     }
 
     /// <summary>
@@ -82,14 +71,12 @@ public static class AppInfoProvider
     /// <returns>アプリ名・バージョン・著作権表記を含む本文。</returns>
     public static string CreateAboutMessage()
     {
-        var (version, isPackaged) = GetVersion();
         var copyright = typeof(AppInfoProvider).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright;
 
         return AppAboutInfo.CreateMessage(
             GetProductName(),
-            version,
+            GetVersion(),
             Strings.GetString("About_VersionFormat"),
-            Strings.GetString(isPackaged ? "About_EditionStore" : "About_EditionExe"),
             copyright);
     }
 }

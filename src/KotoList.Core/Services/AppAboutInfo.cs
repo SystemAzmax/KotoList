@@ -8,7 +8,7 @@ namespace KotoList.Core.Services;
 /// <remarks>
 /// StoreReleaseKit のひな形（Core/AppAboutInfo.cs）を元にしています。
 /// ひな形では日本語の文をここで組み立てますが、ことリストは画面の文字列を resw に置くため、
-/// 「バージョン 1.0.0（ストア版）」の書式と版の名前は、呼び出す側（AppInfoProvider）が resw から渡します。
+/// 「バージョン 1.0.0」の書式は、呼び出す側（AppInfoProvider）が resw から渡します。
 /// </remarks>
 public static class AppAboutInfo
 {
@@ -55,18 +55,16 @@ public static class AppAboutInfo
     /// </summary>
     /// <param name="productName">アプリ名。</param>
     /// <param name="version">アプリのバージョン。</param>
-    /// <param name="versionFormat">バージョンの行の書式。{0} がバージョン、{1} が版の名前（例: 「バージョン {0}（{1}）」）。</param>
-    /// <param name="edition">版の名前（例: 「ストア版」）。</param>
+    /// <param name="versionFormat">バージョンの行の書式。{0} がバージョン（例: 「バージョン {0}」）。</param>
     /// <param name="copyright">著作権表記。無い場合は null。</param>
     /// <returns>アプリ名・バージョン・著作権表記を含む本文。</returns>
     public static string CreateMessage(
         string productName,
         Version version,
         string versionFormat,
-        string edition,
         string? copyright)
     {
-        var versionLine = string.Format(CultureInfo.InvariantCulture, versionFormat, FormatVersion(version), edition);
+        var versionLine = string.Format(CultureInfo.InvariantCulture, versionFormat, FormatVersion(version));
         var message = $"{productName}\n{versionLine}";
         return string.IsNullOrWhiteSpace(copyright)
             ? message
