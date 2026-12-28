@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DatabaseNotReady" xml:space="preserve">
+    <value>ことリストのデータの準備ができていません。ことリストを一度起動してから、もう一度試してください。</value>
+  </data>
+  <data name="ListNotFound" xml:space="preserve">
+    <value>リストが見つかりません。削除された可能性があります。今のリストの ID は list_lists で確かめられます。</value>
+  </data>
+  <data name="TaskNotFound" xml:space="preserve">
+    <value>タスクが見つかりません。削除された可能性があります。</value>
+  </data>
+  <data name="SpecifyOneList" xml:space="preserve">
+    <value>listId か smartList の、どちらか 1 つだけを指定してください。</value>
+  </data>
+  <data name="EmptyQuery" xml:space="preserve">
+    <value>検索する文字を入れてください。</value>
+  </data>
+  <data name="InvalidLimit" xml:space="preserve">
+    <value>limit は 1 から {0} までにしてください。</value>
+  </data>
+  <data name="InvalidArguments" xml:space="preserve">
+    <value>引数の値が正しくありません。ツールの引数の形を確かめてください。</value>
+  </data>
+</root>

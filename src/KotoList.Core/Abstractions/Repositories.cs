@@ -7,6 +7,18 @@ namespace KotoList.Core.Abstractions;
 // 保存時に CreatedAt / UpdatedAt / UpdatedBy は実装側で自動的に設定する（ISyncRepository を除く）。
 // ステップを保存・削除すると、親のタスクの UpdatedAt も変わる（同期ではステップをタスクと一緒に扱うため）。
 
+/// <summary>
+/// データベースを、このバージョンのコードで使えるかを確かめる（MCP サーバー用。アプリは起動時に自分で最新の形にする）。
+/// </summary>
+public interface ILocalDatabaseReadiness
+{
+    /// <summary>
+    /// データベースのファイルがあり、形（マイグレーション）がこのバージョンと同じか。
+    /// 確かめるだけで、ファイルを作ったり、形を変えたりしない。
+    /// </summary>
+    Task<bool> IsReadyAsync(CancellationToken ct = default);
+}
+
 /// <summary>リストのリポジトリ。</summary>
 public interface ITaskListRepository
 {

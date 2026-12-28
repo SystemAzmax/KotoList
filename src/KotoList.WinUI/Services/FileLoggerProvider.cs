@@ -12,17 +12,24 @@ namespace KotoList.WinUI.Services;
 /// </remarks>
 public sealed class FileLoggerProvider : ILoggerProvider
 {
+    /// <summary>MCP サーバーのログのファイル名の先頭。アプリとは別のプロセスで動くので、ファイルを分ける。</summary>
+    public const string McpPrefix = "kotolist-mcp";
+
+    private const string AppPrefix = "kotolist";
+
     /// <summary>ログを残す日数。</summary>
     private const int RetentionDays = 7;
 
     private readonly string directory;
     private readonly LogLevel minimumLevel;
+    private readonly string prefix;
     private readonly Lock writeLock = new();
 
-    public FileLoggerProvider(string directory, LogLevel minimumLevel)
+    public FileLoggerProvider(string directory, LogLevel minimumLevel, string prefix = AppPrefix)
     {
         this.directory = directory;
         this.minimumLevel = minimumLevel;
+        this.prefix = prefix;
         Directory.CreateDirectory(directory);
         DeleteOldFiles();
     }
@@ -46,7 +53,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
             text.AppendLine(exception.ToString());
         }
 
-        var path = Path.Combine(directory, $"kotolist-{now:yyyyMMdd}.log");
+        var path = Path.Combine(directory, $"{prefix}-{now:yyyyMMdd}.log");
         try
         {
             lock (writeLock)
@@ -66,7 +73,8 @@ public sealed class FileLoggerProvider : ILoggerProvider
     private void DeleteOldFiles()
     {
         var limit = DateTime.Now.AddDays(-RetentionDays);
-        foreach (var file in new DirectoryInfo(directory).EnumerateFiles("kotolist-*.log"))
+        // アプリからは、MCP サーバーのログ（kotolist-mcp-*.log）も一緒に消す
+        foreach (var file in new DirectoryInfo(directory).EnumerateFiles($"{prefix}-*.log"))
         {
             if (file.LastWriteTime < limit)
             {

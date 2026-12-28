@@ -100,7 +100,7 @@ public class AppInfoFilesTests
     }
 
     /// <summary>
-    /// Debug 用のマニフェストが、ストア版のマニフェストと決まった 3 か所（パッケージ名、表示名、通知の GUID）だけ違うことを検証します。
+    /// Debug 用のマニフェストが、ストア版のマニフェストと決まった 4 か所（パッケージ名、表示名、通知の GUID、アプリ実行エイリアス）だけ違うことを検証します。
     /// </summary>
     /// <remarks>
     /// Debug 用は、ストア版と同じ PC に入れておけるように別のアプリとして登録するためのもの。
@@ -121,11 +121,17 @@ public class AppInfoFilesTests
         var debugClsid = ToastActivatorClsid(debug);
         debugClsid.ShouldNotBe(releaseClsid);
 
-        // 決まった 3 か所をストア版の値に戻すと、ストア版と同じになる
+        var releaseAlias = ExecutionAlias(release);
+        var debugAlias = ExecutionAlias(debug);
+        releaseAlias.ShouldBe("kotolist.exe");
+        debugAlias.ShouldBe("kotolist-dev.exe");
+
+        // 決まった 4 か所をストア版の値に戻すと、ストア版と同じになる
         var normalized = debug.ToString(SaveOptions.DisableFormatting)
             .Replace($"\"{debugName}\"", $"\"{releaseName}\"", StringComparison.Ordinal)
             .Replace("ms-resource:AppDisplayNameDev", "ms-resource:AppDisplayName", StringComparison.Ordinal)
-            .Replace(debugClsid, releaseClsid, StringComparison.Ordinal);
+            .Replace(debugClsid, releaseClsid, StringComparison.Ordinal)
+            .Replace($"\"{debugAlias}\"", $"\"{releaseAlias}\"", StringComparison.Ordinal);
         normalized.ShouldBe(release.ToString(SaveOptions.DisableFormatting));
     }
 
@@ -166,6 +172,12 @@ public class AppInfoFilesTests
         comClass.ShouldBe(activator);
         return activator;
     }
+
+    /// <summary>
+    /// アプリ実行エイリアス（AI のアプリが MCP サーバーを起動するときの名前）を返します。
+    /// </summary>
+    private static string ExecutionAlias(XDocument manifest) =>
+        manifest.Descendants().Single(e => e.Name.LocalName == "ExecutionAlias").Attribute("Alias")!.Value;
 
     private static string FindRepoRoot()
     {

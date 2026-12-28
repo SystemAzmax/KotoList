@@ -228,7 +228,7 @@ public partial class App : Application
     /// <summary>
     /// Windows の表示言語。アプリで指定した言語の影響を受けないよう、利用者の言語の一覧の先頭を使う。
     /// </summary>
-    private static System.Globalization.CultureInfo GetWindowsCulture()
+    internal static System.Globalization.CultureInfo GetWindowsCulture()
     {
         try
         {

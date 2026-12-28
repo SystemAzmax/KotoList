@@ -1,0 +1,29 @@
+using System.Globalization;
+using System.Resources;
+
+namespace KotoList.Mcp;
+
+/// <summary>利用者の目に触れるエラーの文（Resources\Messages.resx と Messages.ja.resx）。言語は <see cref="CultureInfo.CurrentUICulture"/>。</summary>
+internal static class Messages
+{
+    private static readonly ResourceManager Resources = new("KotoList.Mcp.Resources.Messages", typeof(Messages).Assembly);
+
+    public static string DatabaseNotReady => Get(nameof(DatabaseNotReady));
+
+    public static string ListNotFound => Get(nameof(ListNotFound));
+
+    public static string TaskNotFound => Get(nameof(TaskNotFound));
+
+    public static string SpecifyOneList => Get(nameof(SpecifyOneList));
+
+    public static string EmptyQuery => Get(nameof(EmptyQuery));
+
+    public static string InvalidArguments => Get(nameof(InvalidArguments));
+
+    public static string InvalidLimit(int maximum) =>
+        string.Format(CultureInfo.CurrentCulture, Get(nameof(InvalidLimit)), maximum);
+
+    private static string Get(string name) =>
+        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        ?? throw new MissingManifestResourceException($"文字列がありません: {name}");
+}

@@ -17,6 +17,8 @@
     <PublishProfile>win-$(Platform).pubxml</PublishProfile>
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- 起動の入口（Main）は Program.cs に書く。KotoList.exe mcp のときに、画面を出さず MCP サーバーとして動かすため -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <!-- パッケージの既定の言語。表示名は日本語環境で「ことリスト」、それ以外で「KotoList」（Strings\<言語>\Resources.resw） -->
     <DefaultLanguage>en-US</DefaultLanguage>
     <!-- 「アプリ パッケージの作成」の設定（StoreReleaseKit の 3.8）。ストアに出すパッケージは、バージョンの 4 つ目を 0 のままにする -->
@@ -95,6 +97,7 @@
     <ProjectReference Include="..\KotoList.Core\KotoList.Core.csproj" />
     <ProjectReference Include="..\KotoList.Data.Local\KotoList.Data.Local.csproj" />
     <ProjectReference Include="..\KotoList.Import.MsTodo\KotoList.Import.MsTodo.csproj" />
+    <ProjectReference Include="..\KotoList.Mcp\KotoList.Mcp.csproj" />
     <ProjectReference Include="..\KotoList.Sync\KotoList.Sync.csproj" />
     <ProjectReference Include="..\KotoList.ViewModels\KotoList.ViewModels.csproj" />
   </ItemGroup>

@@ -1,6 +1,7 @@
 using KotoList.Core.Abstractions;
 using KotoList.Core.Import;
 using KotoList.Data.Local.Repositories;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,11 +15,21 @@ public static class LocalDataServiceCollectionExtensions
     /// </summary>
     /// <param name="services">サービスの登録先。</param>
     /// <param name="databasePath">SQLite のファイルのパス。</param>
-    public static IServiceCollection AddKotoListLocalData(this IServiceCollection services, string databasePath)
+    /// <param name="readOnly">
+    /// 読むだけにするか（MCP サーバー）。書き込みは失敗し、ファイルが無いときも作らない。
+    /// </param>
+    public static IServiceCollection AddKotoListLocalData(
+        this IServiceCollection services, string databasePath, bool readOnly = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(databasePath);
 
-        services.AddDbContextFactory<KotoListDbContext>(o => o.UseSqlite($"Data Source={databasePath}"));
+        var connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath,
+            Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
+        }.ToString();
+
+        services.AddDbContextFactory<KotoListDbContext>(o => o.UseSqlite(connectionString));
         services.AddSingleton<ITaskListRepository, TaskListRepository>();
         services.AddSingleton<ITaskItemRepository, TaskItemRepository>();
         services.AddSingleton<ITaskStepRepository, TaskStepRepository>();
@@ -26,6 +37,8 @@ public static class LocalDataServiceCollectionExtensions
         services.AddSingleton<IImportRepository, ImportRepository>();
         services.AddSingleton<ISyncRepository, SyncRepository>();
         services.AddSingleton<LocalDatabaseInitializer>();
+        services.AddSingleton<ILocalDatabaseReadiness>(sp => new LocalDatabaseReadiness(
+            sp.GetRequiredService<IDbContextFactory<KotoListDbContext>>(), databasePath));
         return services;
     }
 }

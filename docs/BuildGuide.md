@@ -29,16 +29,28 @@ Debug ビルドは、ストア版とは別のアプリ「ことリスト (開発
 
 - csproj で、Debug のときだけ `Package.appxmanifest` の代わりに `Package.Debug.appxmanifest` を使う。
   Release（ストアに出すパッケージ）は `Package.appxmanifest` を使う
-- `Package.Debug.appxmanifest` と `Package.appxmanifest` の違いは、次の 3 つだけにする。
+- `Package.Debug.appxmanifest` と `Package.appxmanifest` の違いは、次の 4 つだけにする。
   それ以外は同じであることを、テスト（`AppInfoFilesTests`）で確かめている。`Package.appxmanifest` を変えたら、Debug 用も同じように変える
   - `Identity` の `Name`：末尾に `.Dev` を付ける（`F0C48714.KotoList.Dev`）
   - 表示名：`ms-resource:AppDisplayNameDev`（`Strings\<言語>\Resources.resw` の `AppDisplayNameDev`）
   - 通知から起動するための GUID（`ToastActivatorCLSID` と `com:Class` の `Id`）：ストア版と別の値にする。
     同じ値だと、開発版の通知を押したときにストア版が起動することがある
+  - アプリ実行エイリアス：ストア版は `kotolist.exe`、開発版は `kotolist-dev.exe`（AI のアプリが MCP サーバーを起動するときの名前）
 - Release の構成でデバッグすると、ストア版と同じ名前で登録されるため、ストア版が置き換わる
 - ストア版と同じ名前・同じバージョンの開発版が入っていると、ストアからのインストールが `0x80073CFB`
   （同じパッケージがすでにインストールされている）で失敗する。
   `Get-AppxPackage F0C48714.KotoList` で確かめ、`Remove-AppxPackage` で開発版を消してから、ストアで入れ直す
+
+### MCP サーバーを開発版で試す
+
+`KotoList.exe mcp` で、画面を出さない MCP サーバーとして動く（設計は `docs/ことリスト MCPサーバーの設計メモ.md`）。
+
+1. Debug ビルドを Visual Studio で一度起動する（登録とデータベースの作成のため）
+2. AI のアプリに登録する。Claude Code の例：`claude mcp add --scope user kotolist-dev -- kotolist-dev mcp`
+
+- 読むのは開発版のデータだけで、ストア版のデータは変わらない
+- ログは、データのフォルダーの `Logs\kotolist-mcp-<日付>.log`
+- MCP サーバーが動いている間は、開発版を配置し直せない（使用中になる）。先に AI のアプリを終了する
 
 ## テスト
 

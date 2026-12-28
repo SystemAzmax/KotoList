@@ -21,6 +21,9 @@
     <PackageVersion Include="Microsoft.Identity.Client" Version="4.93.0" />
     <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.93.0" />
 
+    <!-- Mcp（公式の C# SDK） -->
+    <PackageVersion Include="ModelContextProtocol" Version="2.5.0" />
+
     <!-- WinUI -->
     <!-- Windows App SDK は、まとめパッケージ（Microsoft.WindowsAppSDK）ではなく、使う部品だけを参照する。
          まとめパッケージは AI と ML の部品（onnxruntime.dll、DirectML.dll）も入れて、アプリのパッケージが大きくなるため。

@@ -114,6 +114,7 @@ KotoList.sln
 │  ├─ KotoList.Core/            # ドメインモデル、インターフェース、ドメインロジック（依存なし）
 │  ├─ KotoList.Data.Local/      # EF Core + SQLite によるリポジトリ実装
 │  ├─ KotoList.Import.MsTodo/   # Microsoft To Do 取り込み（Graph API）
+│  ├─ KotoList.Mcp/             # AI のアプリからタスクを読む MCP サーバー（net10.0。開発中。設計は「ことリスト MCPサーバーの設計メモ.md」）
 │  ├─ KotoList.Sync/            # 端末間の同期（ファイルの形と合わせ方。net10.0。10 章）
 │  ├─ KotoList.ViewModels/      # ViewModel（UI 非依存、net10.0）
 │  └─ KotoList.WinUI/           # Windows 版 UI、Windows 固有サービス実装、DI 構成
@@ -121,6 +122,7 @@ KotoList.sln
    ├─ KotoList.Core.Tests/
    ├─ KotoList.Data.Local.Tests/
    ├─ KotoList.Import.MsTodo.Tests/
+   ├─ KotoList.Mcp.Tests/
    ├─ KotoList.Sync.Tests/
    └─ KotoList.ViewModels.Tests/
 ```
@@ -131,6 +133,7 @@ WinUI ──▶ ViewModels ──▶ Core
   │                      ▲
   ├──▶ Data.Local ───────┤
   ├──▶ Import.MsTodo ────┤
+  ├──▶ Mcp ──────────────┤
   └──▶ Sync ─────────────┘
 ```
 - `Core` は他のどのプロジェクトにも依存しない
