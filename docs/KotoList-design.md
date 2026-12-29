@@ -35,6 +35,7 @@
 |---|---|---|
 | **v1** | Windows 版。ローカル保存のみ。To Do 取り込み | 無料 |
 | **v2（1.1.0）** | 設定画面の改善（2.3）と、OneDrive のフォルダーを使った端末間同期（Windows 同士） | 無料（同期も無料） |
+| **1.2.0** | 同期先に iCloud Drive を足す（10.1、10.3）。日付が変わったときの表示の直し | 無料 |
 | **Apple 版（2026-12-22 に着手）** | iPhone、iPad、Mac、Apple Watch、Apple TV（SwiftUI。2.2、10.3）。同期先に iCloud Drive を足す | Windows 版は無料のまま。Apple 版は試用期間のある有料のアプリ（10.3） |
 | **将来** | Android（作るかは未定） | — |
 

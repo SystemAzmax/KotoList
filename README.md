@@ -11,9 +11,9 @@ KotoList is a simple, lightweight task manager for Windows, made as a new home f
 - Get reminders as Windows notifications, even when the app is closed
 - See your tasks in My Day, Important, Planned, All, and Completed
 - Search titles, notes, and steps, and use keyboard shortcuts
-- Sync your lists and tasks with your other Windows PCs through OneDrive, for free
+- Sync your lists and tasks with your other Windows PCs, iPhone, iPad, and Mac through OneDrive or iCloud Drive (free in the Windows app; iCloud Drive needs version 1.2.0 or later)
 - Back up all your data to a JSON file and restore it
-- Your data stays on your PC and in your own OneDrive, and is never sent to the developer. No account to create, no ads
+- Your data stays on your devices and in your own OneDrive or iCloud Drive, and is never sent to the developer. No account to create, no ads
 
 ## Usage
 
@@ -45,7 +45,7 @@ The design document and the build guide are written in Japanese.
 | `src/KotoList.Data.Local` | Repositories with EF Core and SQLite |
 | `src/KotoList.Import.MsTodo` | Import from Microsoft To Do (Microsoft Graph and MSAL) |
 | `src/KotoList.Mcp` | MCP server that lets AI apps read and edit tasks (Windows-independent net10.0; in development) |
-| `src/KotoList.Sync` | Sync through a OneDrive folder (Windows-independent net10.0; the format is in [docs/sync-format.md](docs/sync-format.md), in Japanese) |
+| `src/KotoList.Sync` | Sync through a OneDrive or iCloud Drive folder (Windows-independent net10.0; the format is in [docs/sync-format.md](docs/sync-format.md), in Japanese) |
 | `src/KotoList.ViewModels` | View models (UI-independent, net10.0) |
 | `src/KotoList.WinUI` | Windows UI (WinUI 3, single-project MSIX), Windows-specific services, and DI setup |
 | `tests/*` | xUnit v3, Shouldly, and NSubstitute |

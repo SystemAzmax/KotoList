@@ -163,12 +163,12 @@ $msb = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe
 
 | 書く場所 | 書き方の例 |
 | --- | --- |
-| `src\KotoList.WinUI\Package.appxmanifest` の `Identity` の `Version` | `1.1.0.0` |
-| `Directory.Build.props` の `<Version>` | `1.1.0` |
+| `src\KotoList.WinUI\Package.appxmanifest` の `Identity` の `Version` | `1.2.0.0` |
+| `Directory.Build.props` の `<Version>` | `1.2.0` |
 
 - `src\KotoList.WinUI\Package.Debug.appxmanifest`（Debug ビルド用）の `Version` も同じ値にする（そろっていないとテストが失敗する）
 - ストアに提出するパッケージは、4 つ目の数字（リビジョン）を 0 にする必要がある
-- 画面では、4 つ目の数字が 0 のときは省いて `1.1.0` のように表示する
+- 画面では、4 つ目の数字が 0 のときは省いて `1.2.0` のように表示する
 
 ## ライセンス表示の更新
 

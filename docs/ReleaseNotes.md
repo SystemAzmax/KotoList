@@ -2,6 +2,42 @@
 
 Microsoft Store の「このバージョンの新機能」（listingData の `ReleaseNotes`、1,500 文字まで）に入れる文面を、バージョンごとに残す。新しいバージョンを上に足す。各言語のコードブロックの中身を、そのまま貼り付ける。
 
+## 1.2.0
+
+iPhone・iPad・Mac のことリストが App Store に出てから公開する（iCloud Drive の同期は、先に Apple 版でオンにする必要があるため）。
+
+### 日本語（ja-jp）
+
+```text
+【新機能】
+・iCloud Drive を使って、iPhone・iPad・Mac のことリストとリストとタスクを同期できるようになりました（Windows 版は無料）。OneDrive での同期も、これまでどおり使えます。
+・設定の「同期」のスイッチを、「同期先」（同期しない・OneDrive・iCloud Drive）の選択に変えました。今 OneDrive で同期している場合は、そのまま続きます。
+
+【改善】
+・アプリを開いたまま日付が変わったときに、「今日の予定」と、期限の「今日」「明日」の表示が新しい日付に変わるようにしました。
+
+【iCloud Drive で同期するには】
+パソコンに iCloud for Windows を入れ、iPhone・iPad・Mac と同じ Apple アカウントでサインインして、iCloud Drive をオンにします。先に iPhone・iPad・Mac のことリストで iCloud Drive の同期をオンにしてから、Windows の設定の「同期先」で「iCloud Drive」を選んでください。すべての端末で同じ同期先を選んでください。
+
+iPhone・iPad・Mac 版は、App Store で配布している別のアプリです。
+```
+
+### English (en-us)
+
+```text
+New features
+- Sync your lists and tasks with KotoList on your iPhone, iPad, and Mac through iCloud Drive (free in the Windows app). Syncing with OneDrive still works as before.
+- The sync switch in Settings is now a "Sync to" choice: Don't sync, OneDrive, or iCloud Drive. If you already sync with OneDrive, it keeps working.
+
+Improvements
+- If the date changes while the app is open, My Day and the "Today" and "Tomorrow" due dates now update.
+
+To sync with iCloud Drive
+On your PC, install iCloud for Windows, sign in with the same Apple Account as your iPhone, iPad, or Mac, and turn on iCloud Drive. First turn on iCloud Drive sync in KotoList on your iPhone, iPad, or Mac, then choose "iCloud Drive" under "Sync to" in Settings on Windows. Choose the same option on all your devices.
+
+KotoList for iPhone, iPad, and Mac is a separate app on the App Store.
+```
+
 ## 1.1.0
 
 ### 日本語（ja-jp）

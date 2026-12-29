@@ -32,11 +32,13 @@ Partner Center の「ストア登録情報」に、言語ごとに入力する�
 
 Microsoft To Do からの取り込みに対応しています。Microsoft アカウントでサインインするだけで、To Do のリストとタスク（ステップ、メモ、期限、リマインダー、繰り返しを含む）をまとめて移せます。To Do のデータは読み取るだけで、変更しません。
 
-OneDrive を使って、ほかの Windows のパソコンとリストとタスクをそろえられます（無料）。データはお使いのパソコンと、あなた自身の OneDrive にだけ保存し、開発者には送りません。アカウントの登録は要らず、広告もありません。
+OneDrive か iCloud Drive を使って、ほかの Windows のパソコンや、iPhone・iPad・Mac のことリストと、リストとタスクをそろえられます（Windows 版は無料）。データはお使いの端末と、あなた自身の OneDrive か iCloud Drive にだけ保存し、開発者には送りません。ことリスト用のアカウントの登録は要らず、広告もありません。
+
+iPhone・iPad・Mac 版は、App Store で配布している別のアプリです。iCloud Drive で同期するには、先に iPhone・iPad・Mac のことリストで iCloud Drive の同期をオンにしてください。
 
 ### 製品の機能
 
-- OneDrive を使って、ほかの Windows のパソコンとリストとタスクを同期（無料。オフラインでも使え、つながったら合わせます）
+- OneDrive か iCloud Drive を使って、ほかの Windows のパソコンや iPhone・iPad・Mac とリストとタスクを同期（Windows 版は無料。オフラインでも使え、つながったら合わせます）
 - Microsoft To Do からリストとタスクをまとめて取り込み
 - リストとタスクの作成、並べ替え、別のリストへの移動
 - ステップ、メモ、期限、繰り返しの設定
@@ -46,7 +48,7 @@ OneDrive を使って、ほかの Windows のパソコンとリストとタス�
 - キーボードだけで操作できるショートカット
 - ライト／ダークのテーマ、日本語／英語の表示の切り替え
 - JSON ファイルへのバックアップと復元
-- データはパソコンとあなたの OneDrive にだけ保存。アカウント登録不要、広告なし
+- データはお使いの端末と、あなたの OneDrive か iCloud Drive にだけ保存。アカウント登録不要、広告なし
 
 ### 検索語
 
@@ -81,11 +83,13 @@ KotoList is a simple, lightweight task manager. Keep your to-dos in lists and ge
 
 KotoList can import from Microsoft To Do. Just sign in with your Microsoft account to bring over your lists and tasks, including steps, notes, due dates, reminders, and repeats. KotoList only reads your To Do data and never changes it.
 
-Keep your lists and tasks the same on your other Windows PCs with OneDrive, for free. Your data stays on your PC and in your own OneDrive, and is never sent to the developer. No account to create, no ads.
+Keep your lists and tasks the same on your other Windows PCs, and in KotoList on your iPhone, iPad, and Mac, with OneDrive or iCloud Drive. Sync is free in the Windows app. Your data stays on your devices and in your own OneDrive or iCloud Drive, and is never sent to the developer. No KotoList account to create, no ads.
+
+KotoList for iPhone, iPad, and Mac is a separate app on the App Store. To sync with iCloud Drive, first turn on iCloud Drive sync in KotoList on your iPhone, iPad, or Mac.
 
 ### Product features
 
-- Sync your lists and tasks with your other Windows PCs through OneDrive, for free. Works offline and catches up when you're back online
+- Sync your lists and tasks with your other Windows PCs, iPhone, iPad, and Mac through OneDrive or iCloud Drive (free in the Windows app). Works offline and catches up when you're back online
 - Import your lists and tasks from Microsoft To Do in one go
 - Create and reorder lists and tasks, and move tasks between lists
 - Add steps, notes, due dates, and repeats
@@ -95,7 +99,7 @@ Keep your lists and tasks the same on your other Windows PCs with OneDrive, for 
 - Keyboard shortcuts for everything
 - Light and dark themes, and a choice of Japanese or English
 - Back up to and restore from a JSON file
-- Your data stays on your PC and in your own OneDrive. No account, no ads
+- Your data stays on your devices and in your own OneDrive or iCloud Drive. No account, no ads
 
 ### Search terms
 
@@ -117,18 +121,20 @@ Keep your lists and tasks the same on your other Windows PCs with OneDrive, for 
 
 > KotoList works fully offline and stores all data locally. No account is required to use the app.
 >
-> The optional sync feature (Settings > Sync > "Sync with OneDrive", off by default) writes files to the user's own OneDrive folder (%OneDrive%\Apps\KotoList\sync); the OneDrive app for Windows uploads them. The app does not sign in or call any web service for sync, and no data is sent to the developer. To test it, sign in to the OneDrive app for Windows on the test PC. If OneDrive is not set up, the app shows a message asking the user to install OneDrive and sign in. Sync is free; there are no in-app purchases.
+> The optional sync feature (Settings > Sync > "Sync to", set to "Don't sync" by default) writes files to the user's own OneDrive folder (%OneDrive%\Apps\KotoList\sync) or to the KotoList folder in the user's own iCloud Drive. The OneDrive app for Windows or iCloud for Windows uploads them. The app does not sign in or call any web service for sync, and no data is sent to the developer. Sync is free; there are no in-app purchases.
+>
+> To test sync, choose "OneDrive" after signing in to the OneDrive app for Windows on the test PC. If OneDrive is not set up, the app shows a message asking the user to install OneDrive and sign in. "iCloud Drive" also needs iCloud for Windows and KotoList on an iPhone, iPad, or Mac, because the Apple version of the app creates the iCloud Drive folder first. Without them, the app shows a message explaining what to set up; this is expected.
 >
 > The "Import from Microsoft To Do" feature (Settings > Import from Microsoft To Do) signs in with a Microsoft account through Windows (WAM) and reads tasks via Microsoft Graph with the Tasks.Read permission only. Any Microsoft account that uses Microsoft To Do can be used to test it. The app never writes to To Do.
 
 ## 制限付き機能（Restricted capabilities）
 
-パッケージに `runFullTrust` があるため、「申請オプション」で使う理由を求められる。審査の担当者に向けて英語で書き、500 文字（改行も 1 文字）に収める。下の文は 391 文字。承認されると、以後の更新では、権限を加えない限り書き直さなくてよい。
+パッケージに `runFullTrust` があるため、「申請オプション」で使う理由を求められる。審査の担当者に向けて英語で書き、500 文字（改行も 1 文字）に収める。下の文は 407 文字（1.2.0 で iCloud Drive を足した。1.1.0 では 391 文字）。承認されると、以後の更新では、権限を加えない限り書き直さなくてよい。
 
-> This is a desktop app (WinUI 3 / .NET 10), not a UWP app. runFullTrust is required to run its desktop executable in the MSIX package. It is a to-do list app that stores data on the user's PC. It only accesses its own app data, JSON files the user chooses for backup and restore, and, if the user turns on sync, its folder in the user's OneDrive. It does not require administrator privileges.
+> This is a desktop app (WinUI 3 / .NET 10), not a UWP app. runFullTrust is required to run its desktop executable in the MSIX package. It is a to-do list app that stores data on the user's PC. It only accesses its own app data, JSON files the user chooses for backup and restore, and, if the user turns on sync, its folder in the user's OneDrive or iCloud Drive. It does not require administrator privileges.
 
 ## まだ決めていないこと
 
-- ~~スクリーンショット（日本語と英語。1366x768 以上を 1 枚以上。推奨は 4 枚程度）~~ → 済み。日本語と英語で 5 枚ずつ、1366x768 で撮った（`artifacts/store-screenshots/ja-JP` と `en-US`。Git の管理外）。ストアに並べる順は 01-myday（今日の予定）、02-list（リスト）、03-planned（予定）、04-import（To Do の取り込み）、05-dark（ダークテーマ）。1.1.0 で 6 枚にして撮り直した（2026-12-22。Windows サンドボックスで、ストア用のパッケージを使った）。順は 01-myday、02-list、03-planned、04-sync（同期）、05-import（To Do の取り込み）、06-dark（ダークテーマ）。Partner Center では、前の 5 枚を消してから、言語ごとに 6 枚を上げる
+- ~~スクリーンショット（日本語と英語。1366x768 以上を 1 枚以上。推奨は 4 枚程度）~~ → 済み。日本語と英語で 5 枚ずつ、1366x768 で撮った（`artifacts/store-screenshots/ja-JP` と `en-US`。Git の管理外）。ストアに並べる順は 01-myday（今日の予定）、02-list（リスト）、03-planned（予定）、04-import（To Do の取り込み）、05-dark（ダークテーマ）。1.1.0 で 6 枚にして撮り直した（2026-12-22。Windows サンドボックスで、ストア用のパッケージを使った）。順は 01-myday、02-list、03-planned、04-sync（同期）、05-import（To Do の取り込み）、06-dark（ダークテーマ）。Partner Center では、前の 5 枚を消してから、言語ごとに 6 枚を上げる。1.2.0 では、設定の「同期」の画面が変わったので、04-sync と 05-import だけを撮り直した（2026-12-29）。Partner Center でも、この 2 枚だけを言語ごとに差し替える
 - ~~アプリアイコンとストアのロゴ（設計書 14 章）~~ → 済み。アプリのアイコンとパッケージ画像は `tools/IconGenerator/generate-icons.cs` で作る（docs/BuildGuide.md）。ストアのロゴには、同じスクリプトで作る 1024px の PNG を使う
 - ~~英語の発行元名（今は「あずま屋」。英語のプライバシーポリシーでは仮に「Azumaya」と書いた）~~ → 済み。ほかのアプリ（StoreReleaseKit の「名前と表記」）と同じく、発行元の表示名は日本語と英語とも「あずま屋」、開発元は「SystemAzmax」にした。プライバシーポリシーは、日本語と英語とも「SystemAzmax（開発者）」と書く
