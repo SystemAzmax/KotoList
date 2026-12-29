@@ -23,7 +23,15 @@ public sealed record RecurrenceInput(
 /// <summary>書いたあとのタスク。</summary>
 /// <param name="NextOccurrence">繰り返しのタスクを完了して、作られた次の回。</param>
 /// <param name="RecurrenceRemoved">期限を消したので、繰り返しも外れたとき true。</param>
-public sealed record TaskWriteResult(TaskDetail Task, TaskSummary? NextOccurrence = null, bool? RecurrenceRemoved = null);
+/// <param name="SameTitleTaskIds">
+/// タスクを作ったリストに前からある、同じ題名の未完了のタスク。わざと同じ題名にすることもあるので、断らずに伝える。
+/// </param>
+public sealed record TaskWriteResult(
+    TaskDetail Task,
+    TaskSummary? NextOccurrence = null,
+    bool? RecurrenceRemoved = null,
+    IReadOnlyList<Guid>? SameTitleTaskIds = null);
 
 /// <summary>書いたあとのリスト。</summary>
-public sealed record ListWriteResult(ListInfo List);
+/// <param name="SameNameListIds">同じ名前の、ほかのリスト。</param>
+public sealed record ListWriteResult(ListInfo List, IReadOnlyList<Guid>? SameNameListIds = null);

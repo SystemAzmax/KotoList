@@ -149,7 +149,8 @@ Claude Desktop（`claude_desktop_config.json`）：
 - 繰り返しの間隔は 1〜999（画面と同じ）。`daysOfWeek` は週単位のときだけ指定できます。
 - 日付は `YYYY-MM-DD`、時刻は時差付きで受け取ります。時差が無ければ PC の時刻とみなします。過ぎた日時のリマインダーは断ります。
 - 同じ項目を変えながら消す指定や、変える項目が 1 つも無い `update_task` は、何も変えずにエラーにします。
-- 書くツールは、書いた後の 1 件を返します。AI が結果を確かめられ、二重の登録に気付けるようにするためです。
+- 書くツールは、書いた後の 1 件を返します。AI が結果を確かめられるようにするためです。
+- 同じ名前のものがあっても断らず、前からあるものの ID を返します。`create_task` は `sameTitleTaskIds`（同じリストの未完了のタスク）、`create_list` と `rename_list` は `sameNameListIds` です。
 - `limit` の既定は 50 件、最大は 1,000 件。条件に合う件数（`total`）と、返していない残りの件数（`remaining`）を返します。
 - 並び順は画面と同じです。`includeCompleted` の既定は `false` で、完了してその場に残しているタスクも除きます。`true` にすると画面に出ている分を返します（`completed` は、いつも完了したタスクを返します）。
 - 繰り返しは `frequency`、`interval`、`daysOfWeek` に分けて返します。値の無い項目は出しません。
@@ -283,7 +284,7 @@ MCP の部分は、公式の C# SDK [ModelContextProtocol](https://www.nuget.org
 | `KotoList-design.md` | AI 連携の章を足す |
 | `StoreListing.md` | 説明を足す。検索語にほかの製品の名前を入れない決まりは守る |
 | `PrivacyPolicy.md` | 7 章の内容 |
-| `UserGuide.md`、`UserGuide_ja.md` | 登録のしかた、ツールの一覧、困ったとき |
+| `UserGuide.md`、`UserGuide_ja.md` | 登録のしかた、ツールの一覧、頼み方の例、困ったとき（[試用で見つかった問題](MCPサーバー%20試用で見つかった問題.md) の 1、3、4、5） |
 | `README.md`、`README_ja.md`、`ReleaseNotes.md` | 機能の紹介 |
 | `BuildGuide.md`、`ThirdPartyNotices.txt` | 開発版での試し方、SDK のライセンス |
 

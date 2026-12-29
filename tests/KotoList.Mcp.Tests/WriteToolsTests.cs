@@ -309,6 +309,58 @@ public class WriteToolsTests
         count.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task create_task_同じリストに同じ題名の未完了のタスクがあれば_作ったうえで伝える()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var list = await test.AddListAsync("買い物", "a", isDefault: true);
+        var other = await test.AddListAsync("仕事", "b");
+        await test.AddTaskAsync(list, "Milk", "a", t => t.IsCompleted = true);
+        await test.AddTaskAsync(other, "Milk", "a");
+
+        // 完了したものと、ほかのリストのものは数えない
+        var first = await test.CallJsonAsync("create_task", new { title = "Milk" });
+        first.TryGetProperty("sameTitleTaskIds", out _).ShouldBeFalse();
+
+        var second = await test.CallJsonAsync("create_task", new { title = " milk " });
+        Ids(second, "sameTitleTaskIds").ShouldBe([first.GetProperty("task").GetProperty("id").GetGuid()]);
+        (await test.App.GetRequiredService<ITaskItemRepository>().GetByListAsync(list.Id, Ct)).Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task create_listとrename_list_同じ名前のリストがあれば_変えたうえで伝える()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var home = await test.AddListAsync("家", "a");
+        var work = await test.AddListAsync("仕事", "b");
+
+        var created = await test.CallJsonAsync("create_list", new { name = "家" });
+        Ids(created, "sameNameListIds").ShouldBe([home.Id]);
+        var createdId = created.GetProperty("list").GetProperty("id").GetGuid();
+
+        Ids(await test.CallJsonAsync("rename_list", new { listId = work.Id.ToString(), name = "家" }), "sameNameListIds")
+            .ShouldBe([home.Id, createdId], ignoreOrder: true);
+
+        // 自分と同じ名前にしても、重なりとはしない
+        await test.CallJsonAsync("rename_list", new { listId = work.Id.ToString(), name = "仕事" });
+        (await test.CallJsonAsync("rename_list", new { listId = work.Id.ToString(), name = "仕事" }))
+            .TryGetProperty("sameNameListIds", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AIに渡す説明_アプリの日本語の名前と_リストが見つからないときの決まりを伝える()
+    {
+        await using var test = await McpTestServer.StartAsync();
+
+        test.Client.ServerInstructions.ShouldNotBeNull().ShouldContain("ことリスト");
+        var create = (await test.Client.ListToolsAsync(cancellationToken: Ct)).Single(t => t.Name == "create_task").ProtocolTool;
+        create.InputSchema.GetProperty("properties").GetProperty("listId").GetProperty("description").GetString()
+            .ShouldNotBeNull().ShouldContain("ask the user");
+    }
+
+    private static List<Guid> Ids(JsonElement result, string name) =>
+        [.. result.GetProperty(name).EnumerateArray().Select(id => id.GetGuid())];
+
     private static Task<TaskItem> GetAsync(McpTestServer test, JsonElement task) => GetAsync(test, task.GetProperty("id").GetGuid());
 
     private static async Task<TaskItem> GetAsync(McpTestServer test, Guid id) =>

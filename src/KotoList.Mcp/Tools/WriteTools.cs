@@ -22,6 +22,7 @@ namespace KotoList.Mcp.Tools;
 public sealed partial class WriteTools(
     ToolContext context,
     TaskService tasks,
+    ITaskListRepository lists,
     ITaskItemRepository items,
     IAppSettings settings,
     IClock clock,
@@ -36,10 +37,11 @@ public sealed partial class WriteTools(
         ["yyyy-MM-dd'T'HH:mmK", "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"];
 
     [McpServerTool(Name = "create_task", Title = "Create a task", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates a task at the end of a list and returns it. Calling it twice creates two tasks.")]
+    [Description("Creates a task at the end of a list and returns it. Tell the user which list it was added to (listName). Calling it twice creates two tasks. "
+        + "If sameTitleTaskIds is returned, the list already had open tasks with the same title; tell the user, because the new task may be a duplicate.")]
     public async Task<TaskWriteResult> CreateTaskAsync(
         [Description("Title of the task.")] string title,
-        [Description("ID of the list from list_lists. Omit to use the default list.")] string? listId = null,
+        [Description("ID of the list from list_lists. Omit only when the user did not name a list; the default list is used. If the named list does not exist, ask the user instead of omitting this.")] string? listId = null,
         [Description("Free text note.")] string? note = null,
         [Description("Due date (YYYY-MM-DD).")] DateOnly? dueDate = null,
         [Description(ReminderDescription)] string? reminderAt = null,
@@ -73,7 +75,11 @@ public sealed partial class WriteTools(
         var item = await RunAsync(
             () => tasks.CreateTaskAsync(draft, CancellationToken.None),
             listId is null ? Messages.DatabaseNotReady : Messages.ListNotFound).ConfigureAwait(false);
-        return await ToResultAsync("create_task", item.Id, started).ConfigureAwait(false);
+        var result = await ToResultAsync("create_task", item.Id, started).ConfigureAwait(false);
+        var sameTitle = (await items.GetByListAsync(item.ListId, CancellationToken.None).ConfigureAwait(false))
+            .Where(t => t.Id != item.Id && !t.IsCompleted && IsSameName(t.Title, item.Title))
+            .Select(t => t.Id).ToList();
+        return result with { SameTitleTaskIds = sameTitle.Count == 0 ? null : sameTitle };
     }
 
     [McpServerTool(Name = "update_task", Title = "Change a task", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -201,7 +207,8 @@ public sealed partial class WriteTools(
     }
 
     [McpServerTool(Name = "create_list", Title = "Create a list", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates a list after the existing lists and returns it. Calling it twice creates two lists.")]
+    [Description("Creates a list after the existing lists and returns it. Check list_lists first, because calling it twice creates two lists. "
+        + "If sameNameListIds is returned, there were already lists with the same name; tell the user.")]
     public async Task<ListWriteResult> CreateListAsync(
         [Description("Name of the list.")] string name,
         CancellationToken ct = default)
@@ -211,12 +218,13 @@ public sealed partial class WriteTools(
         await context.EnsureReadyAsync(ct).ConfigureAwait(false);
 
         var list = await RunAsync(() => tasks.CreateListAsync(name, CancellationToken.None), Messages.ListNotFound).ConfigureAwait(false);
+        var sameName = await GetSameNameListIdsAsync(list).ConfigureAwait(false);
         LogCompleted(logger, "create_list", ToolContext.ElapsedMs(started));
-        return new(new(list.Id, list.Name, list.Emoji, list.IsDefault, 0));
+        return new(new(list.Id, list.Name, list.Emoji, list.IsDefault, 0), sameName);
     }
 
     [McpServerTool(Name = "rename_list", Title = "Rename a list", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Changes the name of a list and returns the list.")]
+    [Description("Changes the name of a list and returns the list. If sameNameListIds is returned, other lists have the same name; tell the user.")]
     public async Task<ListWriteResult> RenameListAsync(
         [Description("ID of the list from list_lists.")] string listId,
         [Description("New name.")] string name,
@@ -229,9 +237,22 @@ public sealed partial class WriteTools(
 
         var list = await RunAsync(() => tasks.RenameListAsync(id, name, CancellationToken.None), Messages.ListNotFound).ConfigureAwait(false);
         var open = await context.CountOpenTasksAsync(CancellationToken.None).ConfigureAwait(false);
+        var sameName = await GetSameNameListIdsAsync(list).ConfigureAwait(false);
         LogCompleted(logger, "rename_list", ToolContext.ElapsedMs(started));
-        return new(new(list.Id, list.Name, list.Emoji, list.IsDefault, open.GetValueOrDefault(list.Id)));
+        return new(new(list.Id, list.Name, list.Emoji, list.IsDefault, open.GetValueOrDefault(list.Id)), sameName);
     }
+
+    /// <summary>名前が同じ、ほかのリスト。無ければ null（結果に出さない）。</summary>
+    private async Task<IReadOnlyList<Guid>?> GetSameNameListIdsAsync(TaskList list)
+    {
+        var same = (await lists.GetAllAsync(CancellationToken.None).ConfigureAwait(false))
+            .Where(l => l.Id != list.Id && IsSameName(l.Name, list.Name))
+            .Select(l => l.Id).ToList();
+        return same.Count == 0 ? null : same;
+    }
+
+    /// <summary>利用者から見て同じ名前か。前後の空白と、大文字と小文字の違いは区別しない。</summary>
+    private static bool IsSameName(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>書く処理を行い、想定しているエラーを、利用者に見せる文にする。</summary>
     private static async Task<T> RunAsync<T>(Func<Task<T>> action, string notFound)

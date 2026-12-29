@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Pipelines;
 using System.Text.Json;
 using KotoList.Core.Abstractions;
@@ -6,6 +7,7 @@ using KotoList.Core.Services;
 using KotoList.Data.Local;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -37,7 +39,7 @@ internal sealed class McpTestServer : IAsyncDisposable
         var toServer = new Pipe();
         var toClient = new Pipe();
         var services = new ServiceCollection()
-            .AddLogging()
+            .AddLogging(b => b.AddProvider(Logs))
             .AddSingleton<IClock>(Clock)
             .AddSingleton(Settings)
             .AddSingleton<IReminderScheduler>(Reminders)
@@ -57,6 +59,9 @@ internal sealed class McpTestServer : IAsyncDisposable
     public TestClock Clock { get; } = new();
 
     public IAppSettings Settings { get; } = Substitute.For<IAppSettings>();
+
+    /// <summary>MCP サーバーの側の、警告以上のログ。</summary>
+    public LogCollector Logs { get; } = new();
 
     /// <summary>MCP サーバーの側の、通知の予約。</summary>
     public IReminderScheduler Reminders { get; } = Substitute.For<IReminderScheduler>();
@@ -145,6 +150,34 @@ internal sealed class McpTestServer : IAsyncDisposable
         stopping.Dispose();
         SqliteConnection.ClearAllPools();
         Directory.Delete(directory, recursive: true);
+    }
+}
+
+/// <summary>警告以上のログを集める。</summary>
+internal sealed class LogCollector : ILoggerProvider
+{
+    public ConcurrentQueue<(string Category, string Message, Exception? Exception)> Entries { get; } = new();
+
+    public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
+
+    public void Dispose()
+    {
+    }
+
+    private sealed class Logger(LogCollector owner, string category) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                owner.Entries.Enqueue((category, formatter(state, exception), exception));
+            }
+        }
     }
 }
 

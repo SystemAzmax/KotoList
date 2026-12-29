@@ -32,7 +32,7 @@ internal static class McpHost
 
         // ライブラリの細かい記録には、やり取りの中身が入ることがあるので、警告以上だけにする
         builder.Logging.AddProvider(new FileLoggerProvider(
-            Path.Combine(localFolder, "Logs"), LogLevel.Information, FileLoggerProvider.McpPrefix));
+            Path.Combine(localFolder, "Logs"), LogLevel.Information, FileLoggerProvider.McpPrefix, McpLogFilter.IsListenCanceled));
         builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
         builder.Logging.AddFilter("ModelContextProtocol", LogLevel.Warning);
 

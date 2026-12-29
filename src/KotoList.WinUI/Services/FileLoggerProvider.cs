@@ -23,13 +23,17 @@ public sealed class FileLoggerProvider : ILoggerProvider
     private readonly string directory;
     private readonly LogLevel minimumLevel;
     private readonly string prefix;
+    private readonly Func<string, string, Exception?, bool>? isIgnored;
     private readonly Lock writeLock = new();
 
-    public FileLoggerProvider(string directory, LogLevel minimumLevel, string prefix = AppPrefix)
+    /// <param name="isIgnored">書かなくてよいログか（分類、文、例外を渡す）。</param>
+    public FileLoggerProvider(
+        string directory, LogLevel minimumLevel, string prefix = AppPrefix, Func<string, string, Exception?, bool>? isIgnored = null)
     {
         this.directory = directory;
         this.minimumLevel = minimumLevel;
         this.prefix = prefix;
+        this.isIgnored = isIgnored;
         Directory.CreateDirectory(directory);
         DeleteOldFiles();
     }
@@ -109,9 +113,15 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            if (IsEnabled(logLevel))
+            if (!IsEnabled(logLevel))
             {
-                provider.Write(logLevel, category, formatter(state, exception), exception);
+                return;
+            }
+
+            var message = formatter(state, exception);
+            if (provider.isIgnored?.Invoke(category, message, exception) != true)
+            {
+                provider.Write(logLevel, category, message, exception);
             }
         }
     }
