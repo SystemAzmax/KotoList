@@ -15,21 +15,22 @@ public static class LocalDataServiceCollectionExtensions
     /// </summary>
     /// <param name="services">サービスの登録先。</param>
     /// <param name="databasePath">SQLite のファイルのパス。</param>
-    /// <param name="readOnly">
-    /// 読むだけにするか（MCP サーバー）。書き込みは失敗し、ファイルが無いときも作らない。
+    /// <param name="createIfMissing">
+    /// ファイルが無いときに作るか。MCP サーバーは false にする（データベースはアプリが起動時に作る）。
     /// </param>
     public static IServiceCollection AddKotoListLocalData(
-        this IServiceCollection services, string databasePath, bool readOnly = false)
+        this IServiceCollection services, string databasePath, bool createIfMissing = true)
     {
         ArgumentException.ThrowIfNullOrEmpty(databasePath);
 
         var connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = databasePath,
-            Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
+            Mode = createIfMissing ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadWrite,
         }.ToString();
 
         services.AddDbContextFactory<KotoListDbContext>(o => o.UseSqlite(connectionString));
+        services.AddSingleton<IDataLock>(new FileDataLock(databasePath + ".lock", FileDataLock.DefaultTimeout));
         services.AddSingleton<ITaskListRepository, TaskListRepository>();
         services.AddSingleton<ITaskItemRepository, TaskItemRepository>();
         services.AddSingleton<ITaskStepRepository, TaskStepRepository>();

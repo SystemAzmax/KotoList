@@ -11,12 +11,13 @@ public class BackupServiceTests
 {
     private readonly IBackupRepository store = Substitute.For<IBackupRepository>();
     private readonly IReminderScheduler reminders = Substitute.For<IReminderScheduler>();
+    private readonly PassThroughGate gate = new();
     private readonly TestClock clock = new();
     private readonly BackupService service;
 
     public BackupServiceTests()
     {
-        service = new BackupService(store, reminders, clock);
+        service = new BackupService(store, gate, reminders, clock);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -123,6 +124,19 @@ public class BackupServiceTests
         await store.Received(1).ReplaceAllAsync(snapshot, Arg.Any<CancellationToken>());
         await reminders.Received(1).RescheduleAllAsync(
             Arg.Is<IEnumerable<TaskItem>>(x => x.SequenceEqual(new[] { snapshot.Tasks[0] })));
+    }
+
+    [Fact]
+    public async Task 置き換えと通知の予約は_ほかの変更と重ならないようにまとめて行う()
+    {
+        var inside = new List<bool>();
+        store.When(s => s.ReplaceAllAsync(Arg.Any<BackupSnapshot>(), Arg.Any<CancellationToken>())).Do(_ => inside.Add(gate.IsInside));
+        reminders.When(r => r.RescheduleAllAsync(Arg.Any<IEnumerable<TaskItem>>())).Do(_ => inside.Add(gate.IsInside));
+
+        await service.RestoreAsync(new BackupFile(clock.UtcNow, CreateSnapshot()), Ct);
+
+        inside.ShouldBe([true, true]);
+        gate.Count.ShouldBe(1);
     }
 
     private BackupSnapshot CreateSnapshot()

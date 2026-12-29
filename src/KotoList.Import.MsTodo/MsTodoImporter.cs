@@ -30,6 +30,7 @@ public sealed partial class MsTodoImporter(
     IImportRepository store,
     ITaskListRepository lists,
     ITaskItemRepository items,
+    ILocalChangeGate gate,
     MsTodoImportSettings settings,
     ILogger<MsTodoImporter> logger) : ITaskImporter
 {
@@ -104,6 +105,22 @@ public sealed partial class MsTodoImporter(
             work.Add((list, tasks));
         }
 
+        // ことリストの今のデータを読んでから保存し終わるまで、ほかの変更（MCP サーバーを含む）を待たせる。To Do との通信は、ここまでに済んでいる
+        var result = await gate.RunExclusiveAsync(() => SaveAsync(work, options, progress, ct), ct).ConfigureAwait(false);
+
+        // 次の取り込みでは、To Do の最新の内容を読み込み直す
+        cachedLists = null;
+        cachedOpenTasks = [];
+        return result;
+    }
+
+    /// <summary>読み込んだ To Do のタスクを、リストごとに保存する。</summary>
+    private async Task<ImportResult> SaveAsync(
+        IReadOnlyList<(TodoTaskList List, List<TodoTask> Tasks)> work,
+        ImportOptions options,
+        IProgress<ImportProgress>? progress,
+        CancellationToken ct)
+    {
         var total = work.Sum(w => w.Tasks.Count);
         var allLists = await lists.GetAllAsync(ct).ConfigureAwait(false);
         var defaultList = allLists.FirstOrDefault(l => l.IsDefault)
@@ -196,10 +213,6 @@ public sealed partial class MsTodoImporter(
 
         progress?.Report(new ImportProgress(processed, total, null));
         LogImported(logger, createdListCount, importedTaskCount, skipped, warnings.Count);
-
-        // 次の取り込みでは、To Do の最新の内容を読み込み直す
-        cachedLists = null;
-        cachedOpenTasks = [];
         return new ImportResult(createdListCount, importedTaskCount, skipped, warnings);
     }
 

@@ -740,6 +740,28 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task ReloadAfterExternalChange_更新日時が同じでも詳細ペインを読み込み直し_編集中のメモは残す()
+    {
+        var task = new TaskItem { ListId = workList.Id, Title = "前", SortKey = "V" };
+        IReadOnlyList<TaskStep> stored = [];
+        items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [task]);
+        steps.GetByTaskAsync(task.Id, Arg.Any<CancellationToken>()).Returns(_ => stored);
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.Lists[1];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.SelectedTask = viewModel.ActiveTasks[0];
+        var detail = viewModel.Detail!;
+        await detail.LoadStepsCommand.ExecuteAsync(null);
+        detail.Note = "編集中";
+
+        stored = [new TaskStep { TaskId = task.Id, Title = "AI が足したステップ", SortKey = "a" }];
+        await viewModel.ReloadAfterExternalChangeAsync();
+
+        detail.Steps.ShouldHaveSingleItem().Title.ShouldBe("AI が足したステップ");
+        detail.Note.ShouldBe("編集中");
+    }
+
+    [Fact]
     public async Task ReloadAfterSync_詳細ペインのタスクを受け取ったときだけ_ステップを項目を作り直さずに合わせ_編集中のタイトルは残す()
     {
         var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V" };

@@ -11,19 +11,21 @@ public class ReadToolsTests
     private static readonly DateOnly Today = new(2026, 12, 29);
 
     [Fact]
-    public async Task ツールの一覧_読むツール4つに題名と読むだけの印がある()
+    public async Task ツールの一覧_読むツール4つだけに読むだけの印があり_削除するツールは無い()
     {
         await using var test = await McpTestServer.StartAsync();
 
         var tools = await test.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        tools.Select(t => t.Name).Order().ShouldBe(["get_task", "list_lists", "list_tasks", "search_tasks"]);
+        tools.Where(t => t.ProtocolTool.Annotations!.ReadOnlyHint == true).Select(t => t.Name).Order()
+            .ShouldBe(["get_task", "list_lists", "list_tasks", "search_tasks"]);
+        tools.Where(t => t.ProtocolTool.Annotations!.ReadOnlyHint == false).Select(t => t.Name).Order().ShouldBe(
+            ["add_step", "create_list", "create_task", "rename_list", "set_task_completed", "update_step", "update_task"]);
         foreach (var tool in tools.Select(t => t.ProtocolTool))
         {
             tool.Description.ShouldNotBeNullOrWhiteSpace();
             tool.Title.ShouldNotBeNullOrWhiteSpace();
-            tool.Annotations!.ReadOnlyHint.ShouldBe(true);
-            tool.Annotations.OpenWorldHint.ShouldBe(false);
+            tool.Annotations!.OpenWorldHint.ShouldBe(false);
         }
 
         var listTasks = tools.Single(t => t.Name == "list_tasks").ProtocolTool.InputSchema.GetProperty("properties");

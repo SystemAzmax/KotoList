@@ -33,4 +33,28 @@
   <data name="InvalidArguments" xml:space="preserve">
     <value>An argument is not valid. Check the input schema of the tool.</value>
   </data>
+  <data name="StepNotFound" xml:space="preserve">
+    <value>The step was not found. It may have been deleted. Use get_task to get the current step IDs.</value>
+  </data>
+  <data name="EmptyText" xml:space="preserve">
+    <value>A title or name can't be empty.</value>
+  </data>
+  <data name="NothingToChange" xml:space="preserve">
+    <value>Specify at least one field to change.</value>
+  </data>
+  <data name="SetAndClear" xml:space="preserve">
+    <value>A field can't be both set and cleared. A repeat needs a due date, so you can't set recurrence while clearing dueDate.</value>
+  </data>
+  <data name="InvalidReminder" xml:space="preserve">
+    <value>The reminder date and time can't be read. Use a format such as 2027-01-15T09:00.</value>
+  </data>
+  <data name="ReminderInPast" xml:space="preserve">
+    <value>The reminder time has already passed. Specify a time in the future.</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>KotoList is making another change. Nothing was changed. Wait a moment, then try again.</value>
+  </data>
+  <data name="InvalidRecurrence" xml:space="preserve">
+    <value>The recurrence isn't valid. The interval must be between 1 and {0}, and days of the week can be used only with weekly.</value>
+  </data>
 </root>

@@ -14,10 +14,9 @@ namespace KotoList.Mcp.Tools;
 /// </summary>
 [McpServerToolType]
 public sealed partial class ReadTools(
-    ILocalDatabaseReadiness database,
+    ToolContext context,
     ITaskListRepository lists,
     ITaskItemRepository items,
-    ITaskStepRepository steps,
     IClock clock,
     ILogger<ReadTools> logger)
 {
@@ -34,14 +33,11 @@ public sealed partial class ReadTools(
     public async Task<ListsResult> ListListsAsync(CancellationToken ct = default)
     {
         var started = Stopwatch.GetTimestamp();
-        await EnsureReadyAsync(ct).ConfigureAwait(false);
+        await context.EnsureReadyAsync(ct).ConfigureAwait(false);
 
         var all = await lists.GetAllAsync(ct).ConfigureAwait(false);
-        var open = (await items.GetSmartListAsync(SmartListKind.All, clock.Today, ct).ConfigureAwait(false))
-            .Where(t => !t.IsCompleted)
-            .CountBy(t => t.ListId)
-            .ToDictionary();
-        LogCompleted(logger, "list_lists", all.Count, ElapsedMs(started));
+        var open = await context.CountOpenTasksAsync(ct).ConfigureAwait(false);
+        LogCompleted(logger, "list_lists", all.Count, ToolContext.ElapsedMs(started));
         return new([.. all.Select(l => new ListInfo(l.Id, l.Name, l.Emoji, l.IsDefault, open.GetValueOrDefault(l.Id)))]);
     }
 
@@ -61,7 +57,7 @@ public sealed partial class ReadTools(
             throw new McpException(Messages.SpecifyOneList);
         }
 
-        await EnsureReadyAsync(ct).ConfigureAwait(false);
+        await context.EnsureReadyAsync(ct).ConfigureAwait(false);
 
         IReadOnlyList<TaskItem> found;
         if (smartList is { } kind)
@@ -82,7 +78,7 @@ public sealed partial class ReadTools(
         var result = smartList == SmartListKind.Completed
             ? ToResult(found, limit)
             : ToResult(InScreenOrder(found, includeCompleted), limit);
-        LogCompleted(logger, "list_tasks", result.Tasks.Count, ElapsedMs(started));
+        LogCompleted(logger, "list_tasks", result.Tasks.Count, ToolContext.ElapsedMs(started));
         return result;
     }
 
@@ -101,11 +97,11 @@ public sealed partial class ReadTools(
             throw new McpException(Messages.EmptyQuery);
         }
 
-        await EnsureReadyAsync(ct).ConfigureAwait(false);
+        await context.EnsureReadyAsync(ct).ConfigureAwait(false);
 
         var found = await items.SearchAsync(query, ct).ConfigureAwait(false);
         var result = ToResult(InScreenOrder(found, includeCompleted), limit);
-        LogCompleted(logger, "search_tasks", result.Tasks.Count, ElapsedMs(started));
+        LogCompleted(logger, "search_tasks", result.Tasks.Count, ToolContext.ElapsedMs(started));
         return result;
     }
 
@@ -116,32 +112,16 @@ public sealed partial class ReadTools(
         CancellationToken ct = default)
     {
         var started = Stopwatch.GetTimestamp();
-        await EnsureReadyAsync(ct).ConfigureAwait(false);
+        await context.EnsureReadyAsync(ct).ConfigureAwait(false);
 
-        if (!Guid.TryParse(taskId, out var id) || await items.GetAsync(id, ct).ConfigureAwait(false) is not { } item)
+        if (!Guid.TryParse(taskId, out var id))
         {
             throw new McpException(Messages.TaskNotFound);
         }
 
-        var list = await lists.GetAsync(item.ListId, ct).ConfigureAwait(false);
-        var itemSteps = await steps.GetByTaskAsync(id, ct).ConfigureAwait(false);
-        LogCompleted(logger, "get_task", 1, ElapsedMs(started));
-        return new(
-            item.Id,
-            item.ListId,
-            list?.Name,
-            item.Title,
-            item.Note,
-            item.DueDate,
-            item.ReminderAt?.ToLocalTime(),
-            item.Recurrence is { } rule ? RecurrenceInfo.From(rule) : null,
-            item.IsImportant,
-            item.MyDayDate == clock.Today,
-            item.IsCompleted,
-            item.CompletedAt?.ToLocalTime(),
-            item.CreatedAt.ToLocalTime(),
-            item.UpdatedAt.ToLocalTime(),
-            [.. itemSteps.Select(s => new StepInfo(s.Id, s.Title, s.IsCompleted))]);
+        var detail = await context.GetDetailAsync(id, ct).ConfigureAwait(false);
+        LogCompleted(logger, "get_task", 1, ToolContext.ElapsedMs(started));
+        return detail;
     }
 
     /// <summary>
@@ -160,22 +140,11 @@ public sealed partial class ReadTools(
         }
     }
 
-    private static long ElapsedMs(long started) => (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-
     private TasksResult ToResult(IEnumerable<TaskItem> found, int limit)
     {
         var all = found.ToList();
         var today = clock.Today;
         return new([.. all.Take(limit).Select(t => TaskSummary.From(t, today))], all.Count, Math.Max(0, all.Count - limit));
-    }
-
-    /// <summary>サーバーを動かしたままアプリが更新されることもあるので、ツールが呼ばれるたびに確かめる。</summary>
-    private async Task EnsureReadyAsync(CancellationToken ct)
-    {
-        if (!await database.IsReadyAsync(ct).ConfigureAwait(false))
-        {
-            throw new McpException(Messages.DatabaseNotReady);
-        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Tool}: {Count} 件、{ElapsedMs} ミリ秒")]

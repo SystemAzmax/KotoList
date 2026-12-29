@@ -11,13 +11,15 @@ namespace KotoList.Core.Services;
 /// <remarks>
 /// 変更する操作は、読み込んで書き換えて保存する。同時に走ると、後から保存した方が
 /// 先の変更を古い値で上書きしてしまう（例: メモの保存と期限の設定）ので、変更する操作は 1 つずつ順に実行する。
+/// 別のプロセス（MCP サーバー）とも重ならないよう、<see cref="IDataLock"/> を取ってから行う。
 /// </remarks>
 public sealed class TaskService(
     ITaskListRepository lists,
     ITaskItemRepository items,
     ITaskStepRepository steps,
     IReminderScheduler reminders,
-    IClock clock) : ILocalChangeGate
+    IClock clock,
+    IDataLock? dataLock = null) : ILocalChangeGate
 {
     /// <summary>通知の「後で再通知」で、次に知らせるまでの時間。</summary>
     public static readonly TimeSpan SnoozeDelay = TimeSpan.FromMinutes(10);
@@ -143,6 +145,102 @@ public sealed class TaskService(
             return item;
         }, ct);
 
+    /// <summary>
+    /// すべての項目とステップを決めて、タスクをリストの末尾に作る。1 回で保存するので、途中で失敗しても中途半端なタスクは残らない。
+    /// 繰り返しがあって期限が無いときは、今日を期限にする（<see cref="SetRecurrenceAsync"/> と同じ）。
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">リストが無い。</exception>
+    public Task<TaskItem> CreateTaskAsync(TaskDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var title = RequireText(draft.Title, nameof(draft));
+        var stepTitles = draft.Steps.Select(s => RequireText(s, nameof(draft))).ToList();
+        return RunExclusiveAsync(async () =>
+        {
+            var list = draft.ListId is { } listId
+                ? await GetListOrThrowAsync(listId, ct).ConfigureAwait(false)
+                : (await lists.GetAllAsync(ct).ConfigureAwait(false)).FirstOrDefault(l => l.IsDefault)
+                    ?? throw new KeyNotFoundException("既定のリストがありません。");
+            var item = new TaskItem
+            {
+                ListId = list.Id,
+                Title = title,
+                Note = NormalizeNote(draft.Note),
+                IsImportant = draft.IsImportant,
+                DueDate = draft.DueDate,
+                ReminderAt = draft.ReminderAt?.ToUniversalTime(),
+                MyDayDate = draft.AddToMyDay ? clock.Today : null,
+                SortKey = await GetBottomSortKeyAsync(list.Id, ct).ConfigureAwait(false),
+            };
+            ApplyRecurrence(item, draft.Recurrence);
+
+            var newSteps = new List<TaskStep>();
+            foreach (var stepTitle in stepTitles)
+            {
+                newSteps.Add(new TaskStep
+                {
+                    TaskId = item.Id,
+                    Title = stepTitle,
+                    SortKey = SortKeyGenerator.After(newSteps.LastOrDefault()?.SortKey),
+                });
+            }
+
+            await items.AddWithStepsAsync(item, newSteps, ct).ConfigureAwait(false);
+            await UpdateReminderAsync(item).ConfigureAwait(false);
+            return item;
+        }, ct);
+    }
+
+    /// <summary>
+    /// タスクのいくつかの項目をまとめて変える。1 回で保存するので、一部の項目だけが変わることはない。
+    /// 決まりは 1 つずつ変えるときと同じ（期限を消すと繰り返しも外れる、別のリストへは末尾に移すなど）。
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">タスクか、移動先のリストが無い。</exception>
+    public Task<TaskItem> EditTaskAsync(Guid taskId, TaskEdit edit, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        var title = edit.Title is null ? null : RequireText(edit.Title, nameof(edit));
+        return RunExclusiveAsync(async () =>
+        {
+            var item = await GetTaskOrThrowAsync(taskId, ct).ConfigureAwait(false);
+            if (edit.ListId is { } listId && listId != item.ListId)
+            {
+                await MoveToListAsync(item, listId, ct).ConfigureAwait(false);
+            }
+
+            item.Title = title ?? item.Title;
+            item.IsImportant = edit.IsImportant ?? item.IsImportant;
+            if (edit.Note is not null || edit.Clear.HasFlag(TaskClearFields.Note))
+            {
+                item.Note = NormalizeNote(edit.Note);
+            }
+
+            if (edit.InMyDay is { } inMyDay)
+            {
+                item.MyDayDate = inMyDay ? clock.Today : null;
+            }
+
+            if (edit.DueDate is not null || edit.Clear.HasFlag(TaskClearFields.DueDate))
+            {
+                ApplyDueDate(item, edit.DueDate);
+            }
+
+            if (edit.Recurrence is not null || edit.Clear.HasFlag(TaskClearFields.Recurrence))
+            {
+                ApplyRecurrence(item, edit.Recurrence);
+            }
+
+            if (edit.ReminderAt is not null || edit.Clear.HasFlag(TaskClearFields.Reminder))
+            {
+                item.ReminderAt = edit.ReminderAt?.ToUniversalTime();
+            }
+
+            await items.UpsertAsync(item, ct).ConfigureAwait(false);
+            await UpdateReminderAsync(item).ConfigureAwait(false);
+            return item;
+        }, ct);
+    }
+
     /// <summary>書き換えたタスクをまとめて保存し、リマインダーを予約し直す。</summary>
     public Task SaveTaskAsync(TaskItem item, CancellationToken ct = default)
     {
@@ -234,7 +332,7 @@ public sealed class TaskService(
 
     /// <summary>メモを変える。空白だけなら、メモなし（null）にする。</summary>
     public Task<TaskItem> SetNoteAsync(Guid taskId, string? note, CancellationToken ct = default) =>
-        UpdateTaskAsync(taskId, t => t.Note = string.IsNullOrWhiteSpace(note) ? null : note, ct);
+        UpdateTaskAsync(taskId, t => t.Note = NormalizeNote(note), ct);
 
     /// <summary>重要フラグを切り替える。</summary>
     public Task<TaskItem> SetImportantAsync(Guid taskId, bool important, CancellationToken ct = default) =>
@@ -248,14 +346,7 @@ public sealed class TaskService(
     /// 期限を変える。期限を外すと、繰り返しも外す（繰り返しは期限を基準に次の回を決めるため）。
     /// </summary>
     public Task<TaskItem> SetDueDateAsync(Guid taskId, DateOnly? dueDate, CancellationToken ct = default) =>
-        UpdateTaskAsync(taskId, t =>
-        {
-            t.DueDate = dueDate;
-            if (dueDate is null)
-            {
-                t.Recurrence = null;
-            }
-        }, ct);
+        UpdateTaskAsync(taskId, t => ApplyDueDate(t, dueDate), ct);
 
     /// <summary>リマインダーの日時を変え、通知を予約し直す。null ならリマインダーを外す。</summary>
     public Task<TaskItem> SetReminderAsync(Guid taskId, DateTimeOffset? reminderAt, CancellationToken ct = default) =>
@@ -289,14 +380,7 @@ public sealed class TaskService(
     /// 期限が無いタスクに繰り返しを付けたときは、今日を期限にする（次の回の基準にするため）。
     /// </summary>
     public Task<TaskItem> SetRecurrenceAsync(Guid taskId, RecurrenceRule? rule, CancellationToken ct = default) =>
-        UpdateTaskAsync(taskId, t =>
-        {
-            t.Recurrence = rule is null ? null : rule with { Interval = Math.Max(1, rule.Interval) };
-            if (rule is not null)
-            {
-                t.DueDate ??= clock.Today;
-            }
-        }, ct);
+        UpdateTaskAsync(taskId, t => ApplyRecurrence(t, rule), ct);
 
     /// <summary>
     /// リストの中でタスクを並べ替える。ふつうは動かしたタスクのキーだけを変える（キーを作れないときは、並べたタスクをすべて付け直す。
@@ -333,9 +417,7 @@ public sealed class TaskService(
                 return;
             }
 
-            _ = await GetListOrThrowAsync(targetListId, ct).ConfigureAwait(false);
-            item.ListId = targetListId;
-            item.SortKey = await GetBottomSortKeyAsync(targetListId, ct).ConfigureAwait(false);
+            await MoveToListAsync(item, targetListId, ct).ConfigureAwait(false);
             await items.UpsertAsync(item, ct).ConfigureAwait(false);
         }, ct);
 
@@ -362,9 +444,11 @@ public sealed class TaskService(
     // ---- ステップ ----
 
     /// <summary>ステップを末尾に追加する。</summary>
+    /// <exception cref="KeyNotFoundException">タスクが無い。</exception>
     public Task<TaskStep> AddStepAsync(Guid taskId, string title, CancellationToken ct = default) =>
         RunExclusiveAsync(async () =>
         {
+            _ = await GetTaskOrThrowAsync(taskId, ct).ConfigureAwait(false);
             var existing = await steps.GetByTaskAsync(taskId, ct).ConfigureAwait(false);
             var step = new TaskStep
             {
@@ -387,6 +471,18 @@ public sealed class TaskService(
     public Task<TaskStep> SetStepCompletedAsync(Guid stepId, bool completed, CancellationToken ct = default) =>
         UpdateStepAsync(stepId, s => s.IsCompleted = completed, ct);
 
+    /// <summary>ステップのタイトルと完了を、まとめて変える。null の項目は変えない。</summary>
+    /// <exception cref="KeyNotFoundException">ステップが無い。</exception>
+    public Task<TaskStep> EditStepAsync(Guid stepId, string? title, bool? completed, CancellationToken ct = default)
+    {
+        var trimmed = title is null ? null : RequireText(title, nameof(title));
+        return UpdateStepAsync(stepId, s =>
+        {
+            s.Title = trimmed ?? s.Title;
+            s.IsCompleted = completed ?? s.IsCompleted;
+        }, ct);
+    }
+
     /// <summary>ステップを削除する（論理削除）。</summary>
     public Task DeleteStepAsync(Guid stepId, CancellationToken ct = default) =>
         RunExclusiveAsync(() => steps.SoftDeleteAsync(stepId, ct), ct);
@@ -405,6 +501,7 @@ public sealed class TaskService(
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            using var acquired = dataLock is null ? null : await dataLock.AcquireAsync(ct).ConfigureAwait(false);
             result = await action().ConfigureAwait(false);
         }
         finally
@@ -469,6 +566,36 @@ public sealed class TaskService(
         }
 
         return next;
+    }
+
+    private static string? NormalizeNote(string? note) => string.IsNullOrWhiteSpace(note) ? null : note;
+
+    /// <summary>期限を変える。期限を外すと、繰り返しも外す。</summary>
+    private static void ApplyDueDate(TaskItem item, DateOnly? dueDate)
+    {
+        item.DueDate = dueDate;
+        if (dueDate is null)
+        {
+            item.Recurrence = null;
+        }
+    }
+
+    /// <summary>繰り返しを変える。期限が無いタスクに付けたときは、今日を期限にする。</summary>
+    private void ApplyRecurrence(TaskItem item, RecurrenceRule? rule)
+    {
+        item.Recurrence = rule is null ? null : rule with { Interval = Math.Max(1, rule.Interval) };
+        if (rule is not null)
+        {
+            item.DueDate ??= clock.Today;
+        }
+    }
+
+    /// <summary>別のリストの末尾に入れる（保存はしない）。</summary>
+    private async Task MoveToListAsync(TaskItem item, Guid targetListId, CancellationToken ct)
+    {
+        _ = await GetListOrThrowAsync(targetListId, ct).ConfigureAwait(false);
+        item.ListId = targetListId;
+        item.SortKey = await GetBottomSortKeyAsync(targetListId, ct).ConfigureAwait(false);
     }
 
     private Task<TaskItem> UpdateTaskAsync(Guid taskId, Action<TaskItem> update, CancellationToken ct) =>

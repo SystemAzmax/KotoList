@@ -193,14 +193,14 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// 画面の文字（resw）と書式の言語を指定する。ウィンドウを作る前に呼ぶ。
+    /// 画面の文字（resw）と書式の言語を指定する。ウィンドウを作る前に呼ぶ（MCP サーバーも、通知とエラーの文のために呼ぶ）。
     /// Windows の設定に合わせるときは、日本語の Windows なら日本語、それ以外は英語にする。
     /// </summary>
     /// <remarks>
     /// <see cref="Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride"/> を毎回指定する。
     /// WinAppSDK の Microsoft.Windows.Globalization のほうは空の文字で落ち、前の起動の値も残るため使わない。
     /// </remarks>
-    private static void ApplyDisplayLanguage(string? language)
+    internal static void ApplyDisplayLanguage(string? language)
     {
         var resourceLanguage = AppDisplayLanguage.ResourceLanguage(language, GetWindowsCulture());
         try

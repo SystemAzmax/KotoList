@@ -102,6 +102,8 @@ public sealed partial class SyncViewModel : ObservableObject
     private bool asksAboutPendingInNextRun;
     private bool startPostponed;
     private bool pendingPostponed;
+    private bool receivingExternalChange;
+    private bool externalChangedAgain;
     private CancellationTokenSource? debounce;
     private CancellationTokenSource? interval;
 
@@ -180,6 +182,9 @@ public sealed partial class SyncViewModel : ObservableObject
 
     /// <summary>同期で端末の中のデータが変わったときに行うこと（一覧と詳細ペインを読み込み直す。同期の形式 3.10）。</summary>
     public Func<Task>? AfterDataReceived { get; set; }
+
+    /// <summary>別のプロセス（MCP サーバー）が端末の中のデータを変えたときに行うこと（一覧と詳細ペインを読み込み直す）。</summary>
+    public Func<Task>? AfterExternalChange { get; set; }
 
     /// <summary>
     /// 起動して、画面のリストを読み込んだあとに呼ぶ。同期の設定を読み、同期する。
@@ -266,6 +271,56 @@ public sealed partial class SyncViewModel : ObservableObject
         debounce?.Cancel();
         debounce = new CancellationTokenSource();
         _ = SyncAfterDelayAsync(debounce.Token);
+    }
+
+    /// <summary>
+    /// 別のプロセス（MCP サーバー）が端末の中のデータを変えたと知らされたとき。編集中の内容を保存し、画面を読み込み直して、
+    /// 自分で変えたときと同じように同期を予約する。同期をオンにしていなくても、画面は読み込み直す。
+    /// </summary>
+    /// <remarks>読み込み直している途中でまた知らされたら、終わってからもう一度読み込み直す。</remarks>
+    public async Task OnExternalDataChangedAsync()
+    {
+        externalChangedAgain = true;
+        if (receivingExternalChange)
+        {
+            return;
+        }
+
+        receivingExternalChange = true;
+        try
+        {
+            while (externalChangedAgain)
+            {
+                externalChangedAgain = false;
+
+                // 同期で受け取った変更の反映と重ならないよう、同期が終わるのを待つ
+                if (loop is { IsCompleted: false } running)
+                {
+                    await running;
+                }
+
+                if (BeforeSync is { } save)
+                {
+                    await save();
+                }
+
+                if (AfterExternalChange is { } reload)
+                {
+                    await reload();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // 読み込み直せなくても、データベースには保存されている。次に読み込み直したときに反映される
+            LogExternalChangeFailed(log, ex);
+        }
+        finally
+        {
+            receivingExternalChange = false;
+        }
+
+        RequestSync();
     }
 
     /// <summary>
@@ -681,6 +736,9 @@ public sealed partial class SyncViewModel : ObservableObject
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "同期のアドオンのライセンスが無いため、同期を止めました。")]
     private static partial void LogLicenseLost(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "別のプロセスが変えたデータを、画面に反映できませんでした。")]
+    private static partial void LogExternalChangeFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "同期の処理に失敗しました。")]
     private static partial void LogFailed(ILogger logger, Exception exception);

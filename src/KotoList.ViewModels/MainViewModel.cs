@@ -195,7 +195,15 @@ public sealed partial class MainViewModel(
     /// 同期で受け取った変更を、リストの一覧、タスクの一覧、詳細ペインに反映する（同期の形式 3.10）。
     /// 選んでいるリストが無くなったときは「今日の予定」にする。
     /// </summary>
-    public async Task ReloadAfterSyncAsync()
+    public Task ReloadAfterSyncAsync() => ReloadChangedDataAsync(alwaysReloadsDetail: false);
+
+    /// <summary>
+    /// 別のプロセス（MCP サーバー）が変えたデータを、リストの一覧、タスクの一覧、詳細ペインに反映する。
+    /// 変えられたあとで編集中の内容を保存していると、詳細ペインのタスクの更新日時では変わったかを見分けられないので、必ず読み込み直す。
+    /// </summary>
+    public Task ReloadAfterExternalChangeAsync() => ReloadChangedDataAsync(alwaysReloadsDetail: true);
+
+    private async Task ReloadChangedDataAsync(bool alwaysReloadsDetail)
     {
         var all = await lists.GetAllAsync();
         if (all.FirstOrDefault(l => l.IsDefault) is { } defaultList)
@@ -239,7 +247,7 @@ public sealed partial class MainViewModel(
         // 詳細ペインのタスクを受け取ったか（ステップを変えても、タスクの更新日時が変わる）
         var detailUpdatedAt = Detail?.Item.Model.UpdatedAt;
         await ReloadTasksAsync();
-        if (Detail is { } detail && detail.Item.Model.UpdatedAt != detailUpdatedAt)
+        if (Detail is { } detail && (alwaysReloadsDetail || detail.Item.Model.UpdatedAt != detailUpdatedAt))
         {
             detail.AcceptReceivedText();
             await detail.ReloadStepsAfterSyncAsync();

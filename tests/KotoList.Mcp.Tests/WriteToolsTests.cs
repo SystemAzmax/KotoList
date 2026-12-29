@@ -1,0 +1,320 @@
+using System.Text.Json;
+using KotoList.Core.Abstractions;
+using KotoList.Core.Models;
+using KotoList.Core.Services;
+using KotoList.Data.Local;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+
+namespace KotoList.Mcp.Tests;
+
+/// <summary>書くツールを、MCP のクライアントから呼び、アプリの側から読んで確かめる。</summary>
+public class WriteToolsTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 29);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task ツールの印_前の内容が消えるものだけ破壊的とする()
+    {
+        await using var test = await McpTestServer.StartAsync();
+
+        var tools = (await test.Client.ListToolsAsync(cancellationToken: Ct)).Select(t => t.ProtocolTool)
+            .Where(t => t.Annotations!.ReadOnlyHint == false).ToList();
+
+        tools.Where(t => t.Annotations!.DestructiveHint == true).Select(t => t.Name).Order()
+            .ShouldBe(["rename_list", "update_step", "update_task"]);
+        tools.Where(t => t.Annotations!.IdempotentHint == true).Select(t => t.Name).Order()
+            .ShouldBe(["rename_list", "set_task_completed", "update_step", "update_task"]);
+
+        var create = tools.Single(t => t.Name == "create_task").InputSchema;
+        create.GetProperty("required").EnumerateArray().Select(p => p.GetString()).ShouldBe(["title"]);
+        create.GetProperty("properties").GetProperty("recurrence").GetRawText().ShouldContain("\"weekly\"");
+        create.GetProperty("properties").GetProperty("recurrence").GetRawText().ShouldContain("\"monday\"");
+        tools.Single(t => t.Name == "update_task").InputSchema.GetProperty("properties").GetProperty("clear").GetRawText()
+            .ShouldContain("\"reminderAt\"");
+    }
+
+    [Fact]
+    public async Task create_task_題名だけなら既定のリストの末尾に入る()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        await test.AddListAsync("仕事", "a");
+        var home = await test.AddListAsync("タスク", "b", isDefault: true);
+        var first = await test.AddTaskAsync(home, "先にある", "V");
+
+        var task = (await test.CallJsonAsync("create_task", new { title = " 牛乳 🥛 " })).GetProperty("task");
+
+        task.GetProperty("title").GetString().ShouldBe("牛乳 🥛");
+        task.GetProperty("listName").GetString().ShouldBe("タスク");
+        var saved = await GetAsync(test, task);
+        saved.ListId.ShouldBe(home.Id);
+        string.CompareOrdinal(saved.SortKey, first.SortKey).ShouldBeGreaterThan(0);
+        (saved.DueDate, saved.ReminderAt, saved.Recurrence, saved.MyDayDate, saved.IsImportant).ShouldBe((null, null, null, null, false));
+    }
+
+    [Fact]
+    public async Task create_task_すべての項目を保存し_通知を予約する()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var list = await test.AddListAsync("仕事", "a");
+
+        var task = (await test.CallJsonAsync("create_task", new
+        {
+            title = "定例",
+            listId = list.Id.ToString(),
+            note = "1 行目\n2 行目",
+            dueDate = "2027-01-04",
+            reminderAt = "2027-01-04T09:00+09:00",
+            important = true,
+            myDay = true,
+            recurrence = new { frequency = "weekly", interval = 2, daysOfWeek = new[] { "monday", "friday" } },
+            steps = new[] { "資料", "予約" },
+        })).GetProperty("task");
+
+        var saved = await GetAsync(test, task);
+        saved.Note.ShouldBe("1 行目\n2 行目");
+        saved.DueDate.ShouldBe(new DateOnly(2027, 1, 4));
+        saved.ReminderAt.ShouldBe(new DateTimeOffset(2027, 1, 4, 0, 0, 0, TimeSpan.Zero));
+        saved.IsImportant.ShouldBeTrue();
+        saved.MyDayDate.ShouldBe(Today);
+        saved.Recurrence.ShouldBe(new RecurrenceRule(RecurrenceFrequency.Weekly, 2, DaysOfWeek.Monday | DaysOfWeek.Friday));
+        task.GetProperty("steps").EnumerateArray().Select(s => s.GetProperty("title").GetString()).ShouldBe(["資料", "予約"]);
+        await test.Reminders.Received(1).ScheduleAsync(Arg.Is<TaskItem>(t => t.Id == saved.Id));
+    }
+
+    [Fact]
+    public async Task リマインダーに時差が無ければ_このPCの時刻とみなす()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        await test.AddListAsync("タスク", "a", isDefault: true);
+
+        var task = (await test.CallJsonAsync("create_task", new { title = "電話", reminderAt = "2027-01-04T09:00" })).GetProperty("task");
+
+        (await GetAsync(test, task)).ReminderAt.ShouldBe(new DateTimeOffset(new DateTime(2027, 1, 4, 9, 0, 0, DateTimeKind.Local)));
+    }
+
+    [Fact]
+    public async Task create_task_正しくない指定_理由を伝えて何も作らない()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var list = await test.AddListAsync("タスク", "a", isDefault: true);
+        var invalidRecurrence = Messages.InvalidRecurrence(999);
+
+        (await test.CallErrorAsync("create_task", new { title = "  " })).ShouldBe(Messages.EmptyText);
+        (await test.CallErrorAsync("create_task", new { title = "A", steps = new[] { "a", "" } })).ShouldBe(Messages.EmptyText);
+        (await test.CallErrorAsync("create_task", new { title = "A", listId = "仕事" })).ShouldBe(Messages.ListNotFound);
+        (await test.CallErrorAsync("create_task", new { title = "A", listId = Guid.NewGuid().ToString() })).ShouldBe(Messages.ListNotFound);
+        (await test.CallErrorAsync("create_task", new { title = "A", reminderAt = "明日の朝" })).ShouldBe(Messages.InvalidReminder);
+        (await test.CallErrorAsync("create_task", new { title = "A", reminderAt = "2027-01-04" })).ShouldBe(Messages.InvalidReminder);
+        (await test.CallErrorAsync("create_task", new { title = "A", reminderAt = "2026-12-01T09:00" })).ShouldBe(Messages.ReminderInPast);
+        (await test.CallErrorAsync("create_task", new { title = "A", dueDate = "明日" })).ShouldBe(Messages.InvalidArguments);
+        (await test.CallErrorAsync("create_task", new { title = "A", recurrence = new { frequency = "daily", interval = 0 } })).ShouldBe(invalidRecurrence);
+        (await test.CallErrorAsync("create_task", new { title = "A", recurrence = new { frequency = "daily", interval = 1000 } })).ShouldBe(invalidRecurrence);
+        (await test.CallErrorAsync("create_task", new { title = "A", recurrence = new { frequency = "daily", daysOfWeek = new[] { "monday" } } }))
+            .ShouldBe(invalidRecurrence);
+
+        (await test.App.GetRequiredService<ITaskItemRepository>().GetByListAsync(list.Id, Ct)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task update_task_指定した項目だけを変える()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var list = await test.AddListAsync("仕事", "a");
+        var other = await test.AddListAsync("家", "b");
+        var item = await test.AddTaskAsync(list, "前", "a", t => (t.Note, t.DueDate, t.IsImportant) = ("メモ", Today, true));
+
+        await test.CallJsonAsync("update_task", new { taskId = item.Id.ToString(), title = "後", listId = other.Id.ToString(), myDay = true });
+
+        var saved = await GetAsync(test, item.Id);
+        (saved.Title, saved.ListId, saved.MyDayDate).ShouldBe(("後", other.Id, Today));
+        (saved.Note, saved.DueDate, saved.IsImportant).ShouldBe(("メモ", Today, true));
+    }
+
+    [Fact]
+    public async Task update_task_項目を消す_期限を消すと繰り返しも外れたことを伝える()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var list = await test.AddListAsync("仕事", "a");
+        var item = await test.AddTaskAsync(list, "A", "a", t =>
+        {
+            (t.Note, t.DueDate, t.ReminderAt) = ("メモ", Today, test.Clock.UtcNow.AddDays(1));
+            t.Recurrence = new RecurrenceRule(RecurrenceFrequency.Daily);
+        });
+
+        var result = await test.CallJsonAsync(
+            "update_task", new { taskId = item.Id.ToString(), clear = new[] { "note", "dueDate", "reminderAt" } });
+
+        result.GetProperty("recurrenceRemoved").GetBoolean().ShouldBeTrue();
+        var saved = await GetAsync(test, item.Id);
+        (saved.Note, saved.DueDate, saved.ReminderAt, saved.Recurrence).ShouldBe((null, null, null, null));
+        await test.Reminders.Received(1).CancelAsync(item.Id);
+    }
+
+    [Fact]
+    public async Task update_task_正しくない指定_理由を伝えて何も変えない()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var list = await test.AddListAsync("仕事", "a");
+        var item = await test.AddTaskAsync(list, "A", "a", t => (t.Note, t.DueDate) = ("メモ", Today));
+        var id = item.Id.ToString();
+
+        (await test.CallErrorAsync("update_task", new { taskId = id })).ShouldBe(Messages.NothingToChange);
+        (await test.CallErrorAsync("update_task", new { taskId = id, clear = Array.Empty<string>() })).ShouldBe(Messages.NothingToChange);
+        (await test.CallErrorAsync("update_task", new { taskId = id, title = "" })).ShouldBe(Messages.EmptyText);
+        (await test.CallErrorAsync("update_task", new { taskId = id, note = "B", clear = new[] { "note" } })).ShouldBe(Messages.SetAndClear);
+        (await test.CallErrorAsync("update_task", new { taskId = id, recurrence = new { frequency = "daily" }, clear = new[] { "dueDate" } }))
+            .ShouldBe(Messages.SetAndClear);
+        (await test.CallErrorAsync("update_task", new { taskId = id, clear = new[] { "title" } })).ShouldBe(Messages.InvalidArguments);
+        (await test.CallErrorAsync("update_task", new { taskId = id, title = "B", listId = Guid.NewGuid().ToString() })).ShouldBe(Messages.ListNotFound);
+        (await test.CallErrorAsync("update_task", new { taskId = Guid.NewGuid().ToString(), title = "B" })).ShouldBe(Messages.TaskNotFound);
+
+        var saved = await GetAsync(test, item.Id);
+        (saved.Title, saved.Note, saved.DueDate, saved.ListId, saved.UpdatedAt).ShouldBe(("A", "メモ", Today, list.Id, item.UpdatedAt));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task set_task_completed_その場に残すかはアプリの設定に合わせる(bool movesImmediately, bool stays)
+    {
+        await using var test = await McpTestServer.StartAsync();
+        test.Settings.MoveCompletedTasksImmediately.Returns(movesImmediately);
+        var item = await test.AddTaskAsync(await test.AddListAsync("仕事", "a"), "A", "a");
+
+        var result = await test.CallJsonAsync("set_task_completed", new { taskId = item.Id.ToString(), completed = true });
+
+        result.TryGetProperty("nextOccurrence", out _).ShouldBeFalse();
+        var saved = await GetAsync(test, item.Id);
+        (saved.IsCompleted, saved.StaysInPlace, saved.CompletedAt).ShouldBe((true, stays, test.Clock.UtcNow));
+
+        await test.CallJsonAsync("set_task_completed", new { taskId = item.Id.ToString(), completed = false });
+        (await GetAsync(test, item.Id)).IsCompleted.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task set_task_completed_繰り返しは次の回を返し_アプリと同時に完了しても次の回は1件だけ()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var list = await test.AddListAsync("仕事", "a");
+        var item = await test.AddTaskAsync(list, "毎日", "a", t => (t.DueDate, t.Recurrence) = (Today, new RecurrenceRule(RecurrenceFrequency.Daily)));
+        var args = new { taskId = item.Id.ToString(), completed = true };
+
+        var byTool = test.CallJsonAsync("set_task_completed", args);
+        var byApp = test.App.GetRequiredService<TaskService>().SetCompletedAsync(item.Id, true, Ct);
+        var returned = (await byTool).TryGetProperty("nextOccurrence", out var next);
+
+        // 次の回を作ったのは、どちらか一方だけ
+        returned.ShouldBe(await byApp is null);
+        if (returned)
+        {
+            next.GetProperty("dueDate").GetString().ShouldBe("2026-12-30");
+        }
+
+        await test.CallJsonAsync("set_task_completed", args);
+        var all = await test.App.GetRequiredService<ITaskItemRepository>().GetByListAsync(list.Id, Ct);
+        all.Count.ShouldBe(2);
+        all.Single(t => !t.IsCompleted).DueDate.ShouldBe(Today.AddDays(1));
+    }
+
+    [Fact]
+    public async Task ステップを足して_題名と完了を変える()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var item = await test.AddTaskAsync(await test.AddListAsync("仕事", "a"), "A", "a");
+
+        await test.CallJsonAsync("add_step", new { taskId = item.Id.ToString(), title = "1" });
+        var steps = Steps(await test.CallJsonAsync("add_step", new { taskId = item.Id.ToString(), title = "2" }));
+        steps.Select(s => s.Title).ShouldBe(["1", "2"]);
+
+        var stepId = steps[0].Id.ToString();
+        Steps(await test.CallJsonAsync("update_step", new { stepId, completed = true })).ShouldBe([steps[0] with { Completed = true }, steps[1]]);
+        Steps(await test.CallJsonAsync("update_step", new { stepId, title = "1 改" }))[0].ShouldBe((steps[0].Id, "1 改", true));
+
+        (await test.CallErrorAsync("add_step", new { taskId = Guid.NewGuid().ToString(), title = "3" })).ShouldBe(Messages.TaskNotFound);
+        (await test.CallErrorAsync("add_step", new { taskId = item.Id.ToString(), title = " " })).ShouldBe(Messages.EmptyText);
+        (await test.CallErrorAsync("update_step", new { stepId })).ShouldBe(Messages.NothingToChange);
+        (await test.CallErrorAsync("update_step", new { stepId = Guid.NewGuid().ToString(), completed = true })).ShouldBe(Messages.StepNotFound);
+    }
+
+    [Fact]
+    public async Task リストを末尾に作り_名前を変える()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var home = await test.AddListAsync("タスク", "V", isDefault: true);
+        await test.AddTaskAsync(home, "A", "a");
+
+        var created = (await test.CallJsonAsync("create_list", new { name = "買い物" })).GetProperty("list");
+        var renamed = (await test.CallJsonAsync("rename_list", new { listId = home.Id.ToString(), name = "やること" })).GetProperty("list");
+
+        created.GetProperty("openTaskCount").GetInt32().ShouldBe(0);
+        renamed.GetProperty("openTaskCount").GetInt32().ShouldBe(1);
+        (await test.App.GetRequiredService<ITaskListRepository>().GetAllAsync(Ct)).Select(l => l.Name).ShouldBe(["やること", "買い物"]);
+        (await test.CallErrorAsync("create_list", new { name = "" })).ShouldBe(Messages.EmptyText);
+        (await test.CallErrorAsync("rename_list", new { listId = Guid.NewGuid().ToString(), name = "A" })).ShouldBe(Messages.ListNotFound);
+    }
+
+    [Fact]
+    public async Task アプリとMCPサーバーが同じタスクの別の項目を同時に変える_どちらの変更も残る()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var item = await test.AddTaskAsync(await test.AddListAsync("仕事", "a"), "A", "a");
+        var app = test.App.GetRequiredService<TaskService>();
+
+        for (var i = 1; i <= 20; i++)
+        {
+            await Task.WhenAll(
+                test.CallTextAsync("update_task", new { taskId = item.Id.ToString(), note = $"メモ {i}" }),
+                app.RenameTaskAsync(item.Id, $"題名 {i}", Ct));
+
+            var saved = await GetAsync(test, item.Id);
+            (saved.Note, saved.Title).ShouldBe(($"メモ {i}", $"題名 {i}"));
+        }
+    }
+
+    [Fact]
+    public async Task ほかのプロセスが変更を続けている_待つ時間を過ぎたら何も変えずに伝える()
+    {
+        await using var test = await McpTestServer.StartAsync(lockTimeout: TimeSpan.FromMilliseconds(100));
+        var item = await test.AddTaskAsync(await test.AddListAsync("仕事", "a"), "A", "a");
+        var args = new { taskId = item.Id.ToString(), title = "B" };
+
+        using (await test.App.GetRequiredService<IDataLock>().AcquireAsync(Ct))
+        {
+            (await test.CallErrorAsync("update_task", args)).ShouldBe(Messages.Busy);
+
+            // 読むツールは待たない
+            (await test.CallTextAsync("get_task", new { taskId = item.Id.ToString() })).ShouldContain("\"A\"");
+        }
+
+        await test.CallTextAsync("update_task", args);
+        (await GetAsync(test, item.Id)).Title.ShouldBe("B");
+    }
+
+    [Fact]
+    public async Task 変えたときだけ_アプリに知らせるためのDataChangedを呼ぶ()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        await test.AddListAsync("タスク", "a", isDefault: true);
+        var count = 0;
+        test.Server.GetRequiredService<TaskService>().DataChanged += (_, _) => count++;
+
+        await test.CallTextAsync("list_lists");
+        await test.CallErrorAsync("create_task", new { title = "" });
+        count.ShouldBe(0);
+
+        await test.CallTextAsync("create_task", new { title = "A" });
+        count.ShouldBe(1);
+    }
+
+    private static Task<TaskItem> GetAsync(McpTestServer test, JsonElement task) => GetAsync(test, task.GetProperty("id").GetGuid());
+
+    private static async Task<TaskItem> GetAsync(McpTestServer test, Guid id) =>
+        (await test.App.GetRequiredService<ITaskItemRepository>().GetAsync(id, Ct)).ShouldNotBeNull();
+
+    private static List<(Guid Id, string Title, bool Completed)> Steps(JsonElement result) =>
+        [.. result.GetProperty("task").GetProperty("steps").EnumerateArray()
+            .Select(s => (s.GetProperty("id").GetGuid(), s.GetProperty("title").GetString()!, s.GetProperty("completed").GetBoolean()))];
+}

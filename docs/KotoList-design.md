@@ -114,7 +114,7 @@ KotoList.sln
 │  ├─ KotoList.Core/            # ドメインモデル、インターフェース、ドメインロジック（依存なし）
 │  ├─ KotoList.Data.Local/      # EF Core + SQLite によるリポジトリ実装
 │  ├─ KotoList.Import.MsTodo/   # Microsoft To Do 取り込み（Graph API）
-│  ├─ KotoList.Mcp/             # AI のアプリからタスクを読む MCP サーバー（net10.0。開発中。設計は「ことリスト MCPサーバーの設計メモ.md」）
+│  ├─ KotoList.Mcp/             # AI のアプリからタスクを読み書きする MCP サーバー（net10.0。開発中。設計は「ことリスト MCPサーバーの設計メモ.md」）
 │  ├─ KotoList.Sync/            # 端末間の同期（ファイルの形と合わせ方。net10.0。10 章）
 │  ├─ KotoList.ViewModels/      # ViewModel（UI 非依存、net10.0）
 │  └─ KotoList.WinUI/           # Windows 版 UI、Windows 固有サービス実装、DI 構成
@@ -304,7 +304,7 @@ public interface ILocalChangeGate
 }
 ```
 
-- ドメインの操作（完了、繰り返しの次回生成、今日の予定への追加など）は `Core` のサービス（例：`TaskService`）にまとめ、ViewModel からはサービスを呼ぶ
+- ドメインの操作（完了、繰り返しの次回生成、今日の予定への追加など）は `Core` のサービス（例：`TaskService`）にまとめ、ViewModel と MCP サーバーのツールからはサービスを呼ぶ
 
 ---
 

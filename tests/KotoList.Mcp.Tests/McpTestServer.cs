@@ -2,18 +2,20 @@ using System.IO.Pipelines;
 using System.Text.Json;
 using KotoList.Core.Abstractions;
 using KotoList.Core.Models;
+using KotoList.Core.Services;
 using KotoList.Data.Local;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using NSubstitute;
 
 namespace KotoList.Mcp.Tests;
 
 /// <summary>
 /// 本物のデータベースのファイル（一時フォルダー）と、メモリの中でつないだ MCP サーバーとクライアント。
-/// アプリの側（書き込める接続）と MCP サーバーの側（読むだけの接続）を、別々に作る。
+/// アプリの側と MCP サーバーの側を、別のプロセスのときと同じように、別々に作る。
 /// </summary>
 internal sealed class McpTestServer : IAsyncDisposable
 {
@@ -23,13 +25,29 @@ internal sealed class McpTestServer : IAsyncDisposable
     private readonly ServiceProvider server;
     private readonly Task running;
 
-    private McpTestServer()
+    private McpTestServer(TimeSpan? lockTimeout)
     {
-        app = new ServiceCollection().AddSingleton<IClock>(Clock).AddKotoListLocalData(DatabasePath).BuildServiceProvider();
+        app = new ServiceCollection()
+            .AddSingleton<IClock>(Clock)
+            .AddSingleton(Substitute.For<IReminderScheduler>())
+            .AddSingleton<TaskService>()
+            .AddKotoListLocalData(DatabasePath)
+            .BuildServiceProvider();
 
         var toServer = new Pipe();
         var toClient = new Pipe();
-        var services = new ServiceCollection().AddLogging().AddSingleton<IClock>(Clock).AddKotoListLocalData(DatabasePath, readOnly: true);
+        var services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IClock>(Clock)
+            .AddSingleton(Settings)
+            .AddSingleton<IReminderScheduler>(Reminders)
+            .AddSingleton<TaskService>()
+            .AddKotoListLocalData(DatabasePath, createIfMissing: false);
+        if (lockTimeout is { } timeout)
+        {
+            services.AddSingleton<IDataLock>(new FileDataLock(DatabasePath + ".lock", timeout));
+        }
+
         services.AddKotoListMcpServer("1.2.3").WithStreamServerTransport(toServer.Reader.AsStream(), toClient.Writer.AsStream());
         server = services.BuildServiceProvider();
         running = server.GetRequiredService<McpServer>().RunAsync(stopping.Token);
@@ -37,6 +55,11 @@ internal sealed class McpTestServer : IAsyncDisposable
     }
 
     public TestClock Clock { get; } = new();
+
+    public IAppSettings Settings { get; } = Substitute.For<IAppSettings>();
+
+    /// <summary>MCP サーバーの側の、通知の予約。</summary>
+    public IReminderScheduler Reminders { get; } = Substitute.For<IReminderScheduler>();
 
     public string DatabasePath => Path.Combine(directory, "kotolist.db");
 
@@ -48,9 +71,9 @@ internal sealed class McpTestServer : IAsyncDisposable
 
     private StreamClientTransport Transport { get; }
 
-    public static async Task<McpTestServer> StartAsync(bool createDatabase = true)
+    public static async Task<McpTestServer> StartAsync(bool createDatabase = true, TimeSpan? lockTimeout = null)
     {
-        var test = new McpTestServer();
+        var test = new McpTestServer(lockTimeout);
         if (createDatabase)
         {
             await test.App.GetRequiredService<LocalDatabaseInitializer>().InitializeAsync(TestContext.Current.CancellationToken);

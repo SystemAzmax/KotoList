@@ -43,20 +43,23 @@ public sealed partial class ToastReminderScheduler(IClock clock, ILogger<ToastRe
         return Task.CompletedTask;
     }
 
-    public async Task CancelAsync(Guid taskId)
+    public Task CancelAsync(Guid taskId)
     {
         try
         {
             RemoveScheduled(ToastNotificationManager.CreateToastNotifier(), n => n.Tag == TagOf(taskId));
 
-            // もう表示した通知も、通知センターから消す
-            await AppNotificationManager.Default.RemoveByTagAndGroupAsync(TagOf(taskId), Group);
+            // もう表示した通知も、通知センターから消す。予約トーストで出した通知は、
+            // AppNotificationManager の RemoveByTagAndGroupAsync では消えない（成功したことになるが残る）
+            ToastNotificationManager.History.Remove(TagOf(taskId), Group);
             LogCanceled(logger, taskId);
         }
         catch (Exception ex)
         {
             LogFailed(logger, ex, taskId);
         }
+
+        return Task.CompletedTask;
     }
 
     public Task RescheduleAllAsync(IEnumerable<TaskItem> items)

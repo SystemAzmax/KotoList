@@ -51,6 +51,9 @@ public interface ITaskItemRepository
     /// <summary>完了にして、一覧のその場に残しているタスク（<see cref="TaskItem.StaysInPlace"/>）を、すべてのリストから返す。</summary>
     Task<IReadOnlyList<TaskItem>> GetStayingInPlaceAsync(CancellationToken ct = default);
 
+    /// <summary>新しいタスクとステップを、1 つのトランザクションで追加する。</summary>
+    Task AddWithStepsAsync(TaskItem item, IReadOnlyList<TaskStep> steps, CancellationToken ct = default);
+
     /// <summary>無ければ追加し、あれば更新する。</summary>
     Task UpsertAsync(TaskItem item, CancellationToken ct = default);
 

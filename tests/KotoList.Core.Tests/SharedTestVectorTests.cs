@@ -123,7 +123,7 @@ public class SharedTestVectorTests
         var store = Substitute.For<IBackupRepository>();
         store.ReadAllAsync(Arg.Any<CancellationToken>()).Returns(snapshot);
         var clock = new TestClock(exportedAt, DateOnly.FromDateTime(exportedAt.UtcDateTime));
-        var service = new BackupService(store, Substitute.For<IReminderScheduler>(), clock);
+        var service = new BackupService(store, new PassThroughGate(), Substitute.For<IReminderScheduler>(), clock);
         using var stream = new MemoryStream();
 
         await service.ExportAsync(stream, TestContext.Current.CancellationToken);
@@ -135,7 +135,7 @@ public class SharedTestVectorTests
     /// <summary>入力のファイルの中身を読み、読んだ中身か、読めない理由が期待値と同じかを確かめる。</summary>
     private static async Task ReadBackupAsync(JsonObject c)
     {
-        var service = new BackupService(Substitute.For<IBackupRepository>(), Substitute.For<IReminderScheduler>(), new TestClock());
+        var service = new BackupService(Substitute.For<IBackupRepository>(), new PassThroughGate(), Substitute.For<IReminderScheduler>(), new TestClock());
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(VectorRecords.RequiredText(c, "input")));
 
         JsonObject actual;

@@ -1,6 +1,4 @@
-using System.Globalization;
 using KotoList.Core.Abstractions;
-using KotoList.Core.Models;
 using KotoList.Core.Services;
 using KotoList.Data.Local;
 using KotoList.Mcp;
@@ -17,19 +15,14 @@ namespace KotoList.WinUI.Services;
 /// </summary>
 /// <remarks>
 /// 標準出力は MCP のやり取り専用。ログはファイルにだけ書く。
-/// データベースは読むだけで、作ったり形を変えたりしない（アプリが起動時に行う）。
+/// データベースを作ったり、形を変えたりはしない（アプリが起動時に行う）。同期も行わず、開いているアプリに知らせて任せる。
 /// </remarks>
 internal static class McpHost
 {
     public static async Task RunAsync()
     {
-        // エラーの文も、アプリで選んだ表示の言語に合わせる
-        var culture = new CultureInfo(
-            AppDisplayLanguage.ResourceLanguage(new LocalAppSettings().DisplayLanguage, App.GetWindowsCulture()));
-        CultureInfo.DefaultThreadCurrentCulture = culture;
-        CultureInfo.DefaultThreadCurrentUICulture = culture;
-        CultureInfo.CurrentCulture = culture;
-        CultureInfo.CurrentUICulture = culture;
+        // エラーの文と、予約する通知のボタンの文字も、アプリで選んだ表示の言語に合わせる
+        App.ApplyDisplayLanguage(new LocalAppSettings().DisplayLanguage);
 
         var localFolder = ApplicationData.Current.LocalFolder.Path;
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings
@@ -45,12 +38,16 @@ internal static class McpHost
 
         var version = Package.Current.Id.Version;
         builder.Services.AddSingleton<IClock, SystemClock>();
-        builder.Services.AddKotoListLocalData(Path.Combine(localFolder, "kotolist.db"), readOnly: true);
+        builder.Services.AddSingleton<IAppSettings, LocalAppSettings>();
+        builder.Services.AddSingleton<IReminderScheduler, ToastReminderScheduler>();
+        builder.Services.AddSingleton<TaskService>();
+        builder.Services.AddKotoListLocalData(Path.Combine(localFolder, "kotolist.db"), createIfMissing: false);
         builder.Services
             .AddKotoListMcpServer($"{version.Major}.{version.Minor}.{version.Build}")
             .WithStdioServerTransport();
 
         using var host = builder.Build();
+        host.Services.GetRequiredService<TaskService>().DataChanged += (_, _) => ExternalChangeSignal.Notify();
         await host.RunAsync().ConfigureAwait(false);
     }
 }

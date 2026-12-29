@@ -33,4 +33,28 @@
   <data name="InvalidArguments" xml:space="preserve">
     <value>引数の値が正しくありません。ツールの引数の形を確かめてください。</value>
   </data>
+  <data name="StepNotFound" xml:space="preserve">
+    <value>ステップが見つかりません。削除された可能性があります。今のステップの ID は get_task で確かめられます。</value>
+  </data>
+  <data name="EmptyText" xml:space="preserve">
+    <value>題名や名前を空にはできません。</value>
+  </data>
+  <data name="NothingToChange" xml:space="preserve">
+    <value>変える項目を 1 つ以上指定してください。</value>
+  </data>
+  <data name="SetAndClear" xml:space="preserve">
+    <value>同じ項目を、変えながら消すことはできません。繰り返しには期限が要るので、期限を消しながら繰り返しを付けることもできません。</value>
+  </data>
+  <data name="InvalidReminder" xml:space="preserve">
+    <value>リマインダーの日時を読めません。2027-01-15T09:00 のような形で指定してください。</value>
+  </data>
+  <data name="ReminderInPast" xml:space="preserve">
+    <value>リマインダーの日時が過ぎています。これからの日時を指定してください。</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>ことリストがほかの変更をしている途中です。何も変えていません。少し待ってから、もう一度試してください。</value>
+  </data>
+  <data name="InvalidRecurrence" xml:space="preserve">
+    <value>繰り返しの指定が正しくありません。間隔は 1 から {0} まで、曜日は週単位の繰り返しだけで指定できます。</value>
+  </data>
 </root>

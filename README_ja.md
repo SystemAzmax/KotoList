@@ -42,7 +42,7 @@ Microsoft Store からインストールし、スタート メニューから「
 | `src/KotoList.Core` | ドメインモデル、インターフェース、ドメインロジック（依存なし） |
 | `src/KotoList.Data.Local` | EF Core + SQLite によるリポジトリの実装 |
 | `src/KotoList.Import.MsTodo` | Microsoft To Do からの取り込み（Microsoft Graph + MSAL） |
-| `src/KotoList.Mcp` | AI のアプリからタスクを読む MCP サーバー（Windows に依存しない net10.0。開発中） |
+| `src/KotoList.Mcp` | AI のアプリからタスクを読み書きする MCP サーバー（Windows に依存しない net10.0。開発中） |
 | `src/KotoList.Sync` | OneDrive のフォルダーを使った同期（Windows に依存しない net10.0。形式は [docs/sync-format.md](docs/sync-format.md)） |
 | `src/KotoList.ViewModels` | ViewModel（UI 非依存、net10.0） |
 | `src/KotoList.WinUI` | Windows 版の UI（WinUI 3、単一プロジェクト MSIX）、Windows 固有のサービス、DI の構成 |

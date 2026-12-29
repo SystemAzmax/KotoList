@@ -20,6 +20,23 @@ internal static class Messages
 
     public static string InvalidArguments => Get(nameof(InvalidArguments));
 
+    public static string StepNotFound => Get(nameof(StepNotFound));
+
+    public static string EmptyText => Get(nameof(EmptyText));
+
+    public static string NothingToChange => Get(nameof(NothingToChange));
+
+    public static string SetAndClear => Get(nameof(SetAndClear));
+
+    public static string InvalidReminder => Get(nameof(InvalidReminder));
+
+    public static string ReminderInPast => Get(nameof(ReminderInPast));
+
+    public static string Busy => Get(nameof(Busy));
+
+    public static string InvalidRecurrence(int maximumInterval) =>
+        string.Format(CultureInfo.CurrentCulture, Get(nameof(InvalidRecurrence)), maximumInterval);
+
     public static string InvalidLimit(int maximum) =>
         string.Format(CultureInfo.CurrentCulture, Get(nameof(InvalidLimit)), maximum);
 

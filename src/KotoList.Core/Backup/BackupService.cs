@@ -8,7 +8,8 @@ namespace KotoList.Core.Backup;
 /// 全データの JSON へのエクスポートと、JSON からのインポート（設計書 7.6）。
 /// インポートは今のデータをバックアップの内容で置き換える（足し合わせない）。
 /// </summary>
-public sealed class BackupService(IBackupRepository store, IReminderScheduler reminders, IClock clock)
+public sealed class BackupService(
+    IBackupRepository store, ILocalChangeGate gate, IReminderScheduler reminders, IClock clock)
 {
     /// <summary>ファイルの <c>format</c> の値。ことリストのバックアップかどうかの判定に使う。</summary>
     public const string FormatName = "kotolist-backup";
@@ -109,16 +110,23 @@ public sealed class BackupService(IBackupRepository store, IReminderScheduler re
 
     /// <summary>
     /// 今のデータをすべて、バックアップの内容に置き換える。リマインダーの通知も予約し直す。
+    /// 途中でほかの変更（MCP サーバーを含む）が入らないよう、<see cref="ILocalChangeGate"/> の中で行う。
     /// </summary>
     public async Task RestoreAsync(BackupFile file, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(file);
 
-        await store.ReplaceAllAsync(file.Snapshot, ct).ConfigureAwait(false);
+        await gate.RunExclusiveAsync(
+            async () =>
+            {
+                await store.ReplaceAllAsync(file.Snapshot, ct).ConfigureAwait(false);
 
-        var now = clock.UtcNow;
-        await reminders.RescheduleAllAsync(
-            file.Snapshot.Tasks.Where(t => !t.IsCompleted && t.ReminderAt > now).ToList()).ConfigureAwait(false);
+                var now = clock.UtcNow;
+                await reminders.RescheduleAllAsync(
+                    file.Snapshot.Tasks.Where(t => !t.IsCompleted && t.ReminderAt > now).ToList()).ConfigureAwait(false);
+                return true;
+            },
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>ファイルの内容をエンティティにする。足りない値や、つながりの切れたデータがあれば壊れているとみなす。</summary>

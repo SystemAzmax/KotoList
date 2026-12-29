@@ -2,6 +2,7 @@ using KotoList.Core.Abstractions;
 using KotoList.Core.Domain;
 using KotoList.Core.Import;
 using KotoList.Core.Models;
+using KotoList.Core.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Graph.Models;
 using Microsoft.Graph.Models.ODataErrors;
@@ -35,7 +36,9 @@ public class MsTodoImporterTests
         source.GetListsAsync(Arg.Any<CancellationToken>()).Returns([todoDefault, todoWork]);
         source.GetTasksAsync(Arg.Any<string>(), Arg.Any<MsTodoTaskFilter>(), Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>()).Returns([]);
 
-        importer = new MsTodoImporter(source, store, lists, items, settings, NullLogger<MsTodoImporter>.Instance);
+        var gate = new TaskService(
+            lists, items, Substitute.For<ITaskStepRepository>(), Substitute.For<IReminderScheduler>(), Substitute.For<IClock>());
+        importer = new MsTodoImporter(source, store, lists, items, gate, settings, NullLogger<MsTodoImporter>.Instance);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

@@ -1,7 +1,4 @@
-using KotoList.Core.Abstractions;
-using KotoList.Core.Models;
 using KotoList.Data.Local;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -51,15 +48,31 @@ public class DatabaseReadinessTests
     }
 
     [Fact]
-    public async Task MCPサーバーの接続_書き込みは失敗する()
+    public async Task データベースが無い_書くツールも何も作らない()
+    {
+        await using var test = await McpTestServer.StartAsync(createDatabase: false);
+
+        (await test.CallErrorAsync("create_task", new { title = "牛乳" })).ShouldBe(Messages.DatabaseNotReady);
+        (await test.CallErrorAsync("create_list", new { name = "買い物" })).ShouldBe(Messages.DatabaseNotReady);
+
+        Directory.GetFileSystemEntries(Path.GetDirectoryName(test.DatabasePath)!).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task 形が新しい_書くツールは何も変えない()
     {
         await using var test = await McpTestServer.StartAsync();
+        var list = await test.AddListAsync("仕事", "a", isDefault: true);
+        await using var db = await OpenAppDatabaseAsync(test);
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO __EFMigrationsHistory (MigrationId, ProductVersion) VALUES ('99990101000000_Future', '99.0.0')",
+            TestContext.Current.CancellationToken);
 
-        var ex = await Should.ThrowAsync<DbUpdateException>(() => test.Server.GetRequiredService<ITaskListRepository>()
-            .UpsertAsync(new TaskList { Name = "書けない", SortKey = "a" }, TestContext.Current.CancellationToken));
+        (await test.CallErrorAsync("create_task", new { title = "牛乳" })).ShouldBe(Messages.DatabaseNotReady);
+        (await test.CallErrorAsync("rename_list", new { listId = list.Id.ToString(), name = "変えた" })).ShouldBe(Messages.DatabaseNotReady);
 
-        // 8 = SQLITE_READONLY
-        ex.InnerException.ShouldBeOfType<SqliteException>().SqliteErrorCode.ShouldBe(8);
+        (await db.Tasks.CountAsync(TestContext.Current.CancellationToken)).ShouldBe(0);
+        (await db.Lists.SingleAsync(TestContext.Current.CancellationToken)).Name.ShouldBe("仕事");
     }
 
     [Fact]

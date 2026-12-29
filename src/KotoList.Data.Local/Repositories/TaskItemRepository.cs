@@ -56,6 +56,18 @@ public sealed class TaskItemRepository(IDbContextFactory<KotoListDbContext> fact
             .ToListAsync(ct).ConfigureAwait(false);
     }
 
+    public async Task AddWithStepsAsync(TaskItem item, IReadOnlyList<TaskStep> steps, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(steps);
+        await using var db = await factory.CreateDbContextAsync(ct).ConfigureAwait(false);
+
+        // SaveChanges は、まとめて 1 つのトランザクションで保存する
+        db.Tasks.Add(item);
+        db.Steps.AddRange(steps);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+    }
+
     public async Task UpsertAsync(TaskItem item, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(item);

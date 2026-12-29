@@ -52,6 +52,11 @@ public sealed partial class ShellPage : Page
 
     private Point pressedPosition;
 
+    /// <summary>MCP サーバーがデータを変えたという知らせ。アプリが終わるまで待ち続ける。</summary>
+    private EventWaitHandle? externalChange;
+
+    private RegisteredWaitHandle? externalChangeWait;
+
     public ShellPage()
     {
         ViewModel = App.Services.GetRequiredService<MainViewModel>();
@@ -139,6 +144,9 @@ public sealed partial class ShellPage : Page
     private async void ShellPage_Loaded(object sender, RoutedEventArgs e)
     {
         Loaded -= ShellPage_Loaded;
+
+        // 読み込んでいる間に MCP サーバーが変えたことも受け取れるよう、読み込む前に作る
+        externalChange = ExternalChangeSignal.Create();
         await ViewModel.InitializeAsync(Strings.GetString("DefaultListName"));
         RebuildNavItems();
         ImportSuggestionBar.IsOpen = IsMsTodoImportEnabled && Settings.ShowImportSuggestion;
@@ -146,7 +154,10 @@ public sealed partial class ShellPage : Page
         // 同期（同期の形式 3.10、4 章）：同期の前に詳細ペインの編集中の内容を保存し、受け取ったら読み込み直す
         var sync = Sync;
         sync.BeforeSync = ViewModel.SaveDetailChangesAsync;
-        sync.AfterDataReceived = ReloadAfterSyncAsync;
+        sync.AfterDataReceived = () => ReloadChangedDataAsync(ViewModel.ReloadAfterSyncAsync);
+        sync.AfterExternalChange = () => ReloadChangedDataAsync(ViewModel.ReloadAfterExternalChangeAsync);
+        externalChangeWait = ExternalChangeSignal.Listen(
+            externalChange, () => DispatcherQueue.TryEnqueue(async () => await sync.OnExternalDataChangedAsync()));
         await sync.OnLaunchedAsync();
     }
 
@@ -154,14 +165,14 @@ public sealed partial class ShellPage : Page
     private static SyncViewModel Sync => App.Services.GetRequiredService<SyncViewModel>();
 
     /// <summary>
-    /// 同期で受け取った変更を、リストと一覧と詳細ペインに反映する。設定画面を開いていたら、開いたままにする。
+    /// 同期や MCP サーバーによる変更を、リストと一覧と詳細ペインに反映する。設定画面を開いていたら、開いたままにする。
     /// </summary>
-    private async Task ReloadAfterSyncAsync()
+    private async Task ReloadChangedDataAsync(Func<Task> reload)
     {
         keepSettingsOpen = true;
         try
         {
-            await ViewModel.ReloadAfterSyncAsync();
+            await reload();
         }
         finally
         {

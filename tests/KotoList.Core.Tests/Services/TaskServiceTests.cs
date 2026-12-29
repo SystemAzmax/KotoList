@@ -46,6 +46,73 @@ public class TaskServiceTests
         await lists.DidNotReceive().UpsertAsync(Arg.Any<TaskList>(), Arg.Any<CancellationToken>());
     }
 
+    // ---- まとめて作る・変える（MCP サーバーの書くツール） ----
+
+    [Fact]
+    public async Task CreateTask_繰り返しがあって期限が無ければ今日にし_ステップと一緒に1回で保存する()
+    {
+        var list = new TaskList { Name = "タスク", IsDefault = true, SortKey = "V" };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([list]);
+        IReadOnlyList<TaskStep> saved = [];
+        await items.AddWithStepsAsync(Arg.Any<TaskItem>(), Arg.Do<IReadOnlyList<TaskStep>>(s => saved = s), Arg.Any<CancellationToken>());
+
+        var item = await service.CreateTaskAsync(
+            new TaskDraft(" 掃除 ") { Recurrence = new(RecurrenceFrequency.Daily), Steps = ["床", "窓"], Note = "  " },
+            TestContext.Current.CancellationToken);
+
+        (item.Title, item.ListId, item.DueDate, item.Note).ShouldBe(("掃除", list.Id, clock.Today, null));
+        saved.Select(s => (s.TaskId, s.Title)).ShouldBe([(item.Id, "床"), (item.Id, "窓")]);
+        string.CompareOrdinal(saved[0].SortKey, saved[1].SortKey).ShouldBeLessThan(0);
+        await items.DidNotReceive().UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateTask_リストが無ければ作らない()
+    {
+        await Should.ThrowAsync<KeyNotFoundException>(() => service.CreateTaskAsync(
+            new TaskDraft("A") { ListId = Guid.NewGuid() }, TestContext.Current.CancellationToken));
+
+        await items.DidNotReceive().AddWithStepsAsync(Arg.Any<TaskItem>(), Arg.Any<IReadOnlyList<TaskStep>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EditTask_指定した項目だけを1回で保存する()
+    {
+        var item = new TaskItem { Title = "A", Note = "メモ", DueDate = clock.Today, Recurrence = new(RecurrenceFrequency.Daily) };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        await service.EditTaskAsync(
+            item.Id, new TaskEdit { Title = "B", IsImportant = true, Clear = TaskClearFields.DueDate }, TestContext.Current.CancellationToken);
+
+        (item.Title, item.IsImportant, item.Note, item.DueDate, item.Recurrence).ShouldBe(("B", true, "メモ", null, null));
+        await items.Received(1).UpsertAsync(item, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AddStep_タスクが無ければ足さない()
+    {
+        await Should.ThrowAsync<KeyNotFoundException>(() => service.AddStepAsync(Guid.NewGuid(), "A", TestContext.Current.CancellationToken));
+
+        await steps.DidNotReceive().UpsertAsync(Arg.Any<TaskStep>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ほかのプロセスとの排他が取れなければ_読みも書きもせず_次の操作は行える()
+    {
+        var item = new TaskItem { Title = "A" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        var dataLock = Substitute.For<IDataLock>();
+        dataLock.AcquireAsync(Arg.Any<CancellationToken>()).Returns(
+            _ => Task.FromException<IDisposable>(new DataLockTimeoutException(TimeSpan.Zero, null)),
+            _ => Task.FromResult(Substitute.For<IDisposable>()));
+        var locked = new TaskService(lists, items, steps, reminders, clock, dataLock);
+
+        await Should.ThrowAsync<DataLockTimeoutException>(() => locked.SetImportantAsync(item.Id, true, TestContext.Current.CancellationToken));
+        await items.DidNotReceive().GetAsync(item.Id, Arg.Any<CancellationToken>());
+
+        (await locked.SetImportantAsync(item.Id, true, TestContext.Current.CancellationToken)).IsImportant.ShouldBeTrue();
+    }
+
     // ---- 同期の「変えたとき」（同期の形式 4 章） ----
 
     [Fact]

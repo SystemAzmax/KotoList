@@ -44,7 +44,7 @@ The design document and the build guide are written in Japanese.
 | `src/KotoList.Core` | Domain models, interfaces, and domain logic (no dependencies) |
 | `src/KotoList.Data.Local` | Repositories with EF Core and SQLite |
 | `src/KotoList.Import.MsTodo` | Import from Microsoft To Do (Microsoft Graph and MSAL) |
-| `src/KotoList.Mcp` | MCP server that lets AI apps read tasks (Windows-independent net10.0; in development) |
+| `src/KotoList.Mcp` | MCP server that lets AI apps read and edit tasks (Windows-independent net10.0; in development) |
 | `src/KotoList.Sync` | Sync through a OneDrive folder (Windows-independent net10.0; the format is in [docs/sync-format.md](docs/sync-format.md), in Japanese) |
 | `src/KotoList.ViewModels` | View models (UI-independent, net10.0) |
 | `src/KotoList.WinUI` | Windows UI (WinUI 3, single-project MSIX), Windows-specific services, and DI setup |

@@ -529,6 +529,77 @@ public class SyncViewModelTests
         viewModel.ShowsLastSyncedAt.ShouldBeFalse();
     }
 
+    // ---- 別のプロセス（MCP サーバー）が変えたとき ----
+
+    [Fact]
+    public async Task 別のプロセスが変えたら_編集中の内容を保存してから読み込み直し_2秒後に同期する()
+    {
+        await viewModel.OnLaunchedAsync();
+        requests.Clear();
+        var calls = new List<string>();
+        viewModel.BeforeSync = () => Record("保存");
+        viewModel.AfterExternalChange = () => Record("読み込み");
+
+        await viewModel.OnExternalDataChangedAsync();
+
+        calls.ShouldBe(["保存", "読み込み"]);
+        requests.ShouldBeEmpty();
+        time.Advance(SyncViewModel.DebounceDelay);
+        await WaitUntilAsync(() => requests.Count == 1);
+
+        Task Record(string name)
+        {
+            calls.Add(name);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task 同期をオンにしていなくても_別のプロセスが変えたら読み込み直す()
+    {
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.Off, null, null));
+        await viewModel.OnLaunchedAsync();
+        var reloads = 0;
+        viewModel.AfterExternalChange = () => Task.FromResult(reloads++);
+
+        await viewModel.OnExternalDataChangedAsync();
+        time.Advance(SyncViewModel.DebounceDelay);
+
+        reloads.ShouldBe(1);
+        requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task 読み込み直している間に何度知らされても_終わってからもう1回だけ読み込み直す()
+    {
+        await viewModel.OnLaunchedAsync();
+        var release = new TaskCompletionSource();
+        var reloads = 0;
+        viewModel.AfterExternalChange = () => ++reloads == 1 ? release.Task : Task.CompletedTask;
+
+        var first = viewModel.OnExternalDataChangedAsync();
+        await viewModel.OnExternalDataChangedAsync();
+        await viewModel.OnExternalDataChangedAsync();
+        reloads.ShouldBe(1);
+
+        release.SetResult();
+        await first;
+        reloads.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task 読み込み直しに失敗しても_次に知らされたら読み込み直す()
+    {
+        await viewModel.OnLaunchedAsync();
+        var reloads = 0;
+        viewModel.AfterExternalChange = () => ++reloads == 1 ? throw new InvalidOperationException() : Task.CompletedTask;
+
+        await viewModel.OnExternalDataChangedAsync();
+        await viewModel.OnExternalDataChangedAsync();
+
+        reloads.ShouldBe(2);
+    }
+
     // ---- 購入（設計書 10.2） ----
 
     [Fact]
