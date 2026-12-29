@@ -215,6 +215,8 @@ NuGet パッケージを追加・更新したときや、.NET のランタイム
   | `msal-dotnet-LICENSE.txt` | Microsoft.Identity.Client.* | AzureAD/microsoft-authentication-library-for-dotnet |
   | `identitymodel-LICENSE.txt` | Microsoft.IdentityModel.* | AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet |
   | `recyclablememorystream-LICENSE.txt` | Microsoft.IO.RecyclableMemoryStream | microsoft/Microsoft.IO.RecyclableMemoryStream |
+  | `mcp-csharp-sdk-LICENSE.txt` | ModelContextProtocol、ModelContextProtocol.Core | modelcontextprotocol/csharp-sdk |
+  | `dotnet-extensions-LICENSE.txt` | Microsoft.Extensions.AI.Abstractions | dotnet/extensions |
 
 - SQLite（パブリックドメイン）と Windows SDK の .NET プロジェクションの節は、スクリプトに直接書いている
 

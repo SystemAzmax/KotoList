@@ -2,6 +2,46 @@
 
 Microsoft Store の「このバージョンの新機能」（listingData の `ReleaseNotes`、1,500 文字まで）に入れる文面を、バージョンごとに残す。新しいバージョンを上に足す。各言語のコードブロックの中身を、そのまま貼り付ける。
 
+## 1.3.0
+
+下書き。アドオン「AI 連携」（[StoreAddOns.md](StoreAddOns.md)）が公開されてから公開する。
+
+### 日本語（ja-jp）
+
+```text
+【新機能】
+・AI 連携：Claude など、MCP に対応した AI のアプリから、ことリストのリストとタスクを使えるようになりました。「今日の予定を見せて」「議事録から、やることをまとめて追加して」のように頼めます。
+　- リストとタスクを読む、検索する：無料
+　- タスクとリストを追加・変更する、完了にする：買い切りのアドオン「AI 連携」が必要です
+
+【改善】
+・タスクを完了にしても、表示済みのリマインダーの通知が通知センターに残ることがあったのを直しました。
+
+【AI 連携を使うには】
+設定の「AI 連携」で登録用のコマンドか JSON をコピーして、AI のアプリに登録します。くわしい手順は、設定の「使い方ガイドを開く」から見られます。
+使えるのは、ことリストを入れたパソコンで動く AI のアプリだけです。登録しなければ、何も動きません。AI が読んだ内容は、その AI のサービスに送られることがあります。
+
+これまでの機能は、同期も含めて、これからも無料で使えます。
+```
+
+### English (en-us)
+
+```text
+New features
+- AI tools: Use your KotoList lists and tasks from AI apps that support MCP, such as Claude. Ask things like "Show me My Day" or "Add the action items from these meeting notes".
+  - Read and search lists and tasks: free
+  - Add, change, and complete tasks, and add and rename lists: needs the AI Tools add-on (one-time purchase)
+
+Improvements
+- Fixed an issue where a reminder notification could stay in the notification center after you completed the task.
+
+To use AI tools
+Under "AI tools" in Settings, copy the command or JSON and register KotoList in your AI app. For the steps, select "Open the user guide" there.
+This works only with AI apps that run on the PC where KotoList is installed. Nothing runs unless you register an app. Content that the AI reads may be sent to its AI service.
+
+Everything you already use, including sync, is still free.
+```
+
 ## 1.2.0
 
 iPhone・iPad・Mac のことリストが App Store に出てから公開する（iCloud Drive の同期は、先に Apple 版でオンにする必要があるため）。

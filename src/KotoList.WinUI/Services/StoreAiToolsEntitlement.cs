@@ -15,10 +15,10 @@ public sealed partial class StoreAiToolsEntitlement(Func<nint> windowHandleProvi
     : IAiToolsEntitlement
 {
     /// <summary>
-    /// AI 連携のアドオンの Store ID（`9` で始まる 12 文字）。Partner Center でアドオンを作ったら入れる。
-    /// 空のうちは「購入していない」とし、購入もできない（入れ忘れたまま出しても、有料の機能が無料で開かないように）。
+    /// AI 連携のアドオンの Store ID（製品 ID は KotoListAiTools。docs/StoreAddOns.md）。
+    /// 空なら「購入していない」とし、購入もできない（有料の機能が無料で開かないように）。
     /// </summary>
-    public const string AddOnStoreId = "";
+    public const string AddOnStoreId = "9PG60P79W0K1";
 
     public async Task<AiToolsLicenseState> GetLicenseAsync()
     {

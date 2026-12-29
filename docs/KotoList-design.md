@@ -21,7 +21,7 @@
 ### 1.1 コンセプト
 - To Do から移ってきても迷わない、シンプルで軽いタスク管理
 - 目玉機能は **To Do からのワンクリック取り込み**
-- Windows 版は、端末間の同期（v2。1.1.0）も含めてすべて無料。Apple 版（iPhone、iPad、Mac、Apple Watch、Apple TV）を、試用期間のある有料のアプリにする（2026-12-22 に決定。10.2、10.3）
+- Windows 版は、端末間の同期（v2。1.1.0）も含めて無料。1.3.0 で足す AI 連携の、追加・変更だけを買い切りのアドオンにする（10.4）。Apple 版（iPhone、iPad、Mac、Apple Watch、Apple TV）を、試用期間のある有料のアプリにする（2026-12-22 に決定。10.2、10.3）
 
 ### 1.2 アプリ名に関する注意
 - 「To Do」「Microsoft」はアプリ名・アイコンに使わない（商標）。ストアの説明文で「Microsoft To Do からの取り込みに対応」と書くことは可
@@ -115,7 +115,7 @@ KotoList.sln
 │  ├─ KotoList.Core/            # ドメインモデル、インターフェース、ドメインロジック（依存なし）
 │  ├─ KotoList.Data.Local/      # EF Core + SQLite によるリポジトリ実装
 │  ├─ KotoList.Import.MsTodo/   # Microsoft To Do 取り込み（Graph API）
-│  ├─ KotoList.Mcp/             # AI のアプリからタスクを読み書きする MCP サーバー（net10.0。開発中。設計は「ことリスト MCPサーバーの設計メモ.md」）
+│  ├─ KotoList.Mcp/             # AI のアプリからタスクを読み書きする MCP サーバー（net10.0。10.4。設計は「ことリスト MCPサーバーの設計メモ.md」）
 │  ├─ KotoList.Sync/            # 端末間の同期（ファイルの形と合わせ方。net10.0。10 章）
 │  ├─ KotoList.ViewModels/      # ViewModel（UI 非依存、net10.0）
 │  └─ KotoList.WinUI/           # Windows 版 UI、Windows 固有サービス実装、DI 構成
@@ -376,6 +376,7 @@ public interface ILocalChangeGate
 - 完了時の効果音 ON/OFF（既定は ON）
 - 表示言語（Windows の設定に合わせる／日本語／English）：v2 で最優先で足す（2.3.2）
 - 同期（1.1.0）：オン・オフ、最後に同期した日時、「今すぐ同期」（10 章）
+- AI 連携（1.3.0）：アドオンの状態と購入、AI のアプリに登録するコマンドと JSON のコピー（10.4）
 - データのエクスポート・インポート
 - アプリの情報（StoreReleaseKit の決まりの「このアプリについて」「ライセンス情報」「使い方」の 3 つのボタン）と、プライバシーポリシーへのリンク（本文は `docs/PrivacyPolicy.md` に日本語と英語を書く。英語の画面からは英語の節にリンクする）
 
@@ -485,6 +486,7 @@ public interface ILocalChangeGate
 
 ### 10.2 課金（2026-12-22 に決定）
 - **Windows 版は、同期も含めてすべて無料**にする。お金をいただくのは、Apple 版だけにする（10.3）
+  - 2026-12-29 に見直し：新しく足す AI 連携のうち、追加・変更だけを買い切りのアドオンにする（10.4）。それまでの機能は、すべて無料のまま変えない
   - 理由：同期まで無料の Microsoft To Do と比べられても、選んでもらいやすくする。利用者と評価を増やすことを先にする。Windows 版に購入の案内、試用期間、返金の扱いが要らなくなり、作りが単純になる
   - Windows 版で無料にした同期を、あとから有料に戻すことはしない（使えていた機能を有料にすると、強い反発を受けるため）
 - 判定と購入の仕組みは残す。`SyncViewModel` は、同期をオンにするときと起動したときに `IEntitlementService` で確かめる（購入していなければ購入の案内、ライセンスが無くなったら同期を止める）。Windows 版は常に「購入済み」と答える `FreeEntitlementService` を使うので、案内は出ない。iOS 版を C# で作るなら App Store の実装を足してこの流れを使う予定だったが、Apple 版は Swift で作ることにした（2026-12-22。2.2）ので、Apple 版では使わない。このコードを残すかは未決（14 章）
@@ -502,6 +504,13 @@ public interface ILocalChangeGate
 - iCloud Drive で Windows 版と同期するには、Windows 版にも iCloud Drive を足す必要がある（かんたんルーレットでは Windows 版に足した）。Apple 版の A5 の中で足すと決め（2026-12-23）、同じ日に実装した。Windows 版と Apple 版の両方向で同期できることも、同じ日に A5-8 で確かめた（結果は Apple 版のリポジトリの手順書 `doc/A5 実機確認の手順.md` の 11.2）。フォルダーの場所は [同期の形式](sync-format.md) の 2 章
 - 課金：Apple 版は、試用期間のある有料のアプリにする（2026-12-22 に決定）。App Store では、買ってからダウンロードする有料のアプリに試用期間を付けられないので、アプリ本体は無料で出し、機能を開ける買い切りのアプリ内課金と、0 円の「◯日間の試用」の項目を用意する形を考えている。1 回買えば iPhone、iPad、Mac、Apple TV で使えるようにする（Universal Purchase）。細かい条件（Apple の審査ガイドライン 3.1.1）、試用の日数、価格は Apple 版の着手時に確かめて決める
 
+### 10.4 AI 連携（2026-12-29 に決定。1.3.0 で出す）
+- PC の中で動く MCP サーバーを同梱し、AI のアプリからリストとタスクを読み書きできるようにする。設計は [ことリスト MCPサーバーの設計メモ](%E3%81%93%E3%81%A8%E3%83%AA%E3%82%B9%E3%83%88%20MCP%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC%E3%81%AE%E8%A8%AD%E8%A8%88%E3%83%A1%E3%83%A2.md)
+- 読む機能は無料、追加・変更する機能は Microsoft Store の買い切りのアドオン（非消費型、無期限）にする。登録内容は [StoreAddOns.md](StoreAddOns.md)
+  - 理由：無料でも便利さが分かり、境目がはっきりする。サーバーの費用が続かないので、サブスクリプションにはしない
+  - 新しい機能なので、「無料にした機能を、あとから有料に戻さない」（10.2）とは矛盾しない
+- 判定は `IAiToolsEntitlement`（`StoreAiToolsEntitlement`）で行い、同期の `IEntitlementService` とは分ける
+
 ---
 
 ## 11. 非機能要件
@@ -513,7 +522,7 @@ public interface ILocalChangeGate
 | DB 移行 | EF Core のマイグレーションで管理。起動時に自動適用 |
 | ローカライズ | 日本語・英語（`.resw`）。表示名は日本語環境で「ことリスト」、それ以外で「KotoList」 |
 | アクセシビリティ | キーボードだけで全操作が可能、AutomationProperties を設定（アイコンだけのボタン、中身がアイコンと文字のボタン、一覧、入力欄に読み上げ用の名前を付ける） |
-| プライバシー | データを開発者に送らない。To Do 取り込み時のみ Microsoft Graph と通信する。1.1.0 の同期では、利用者の OneDrive のフォルダーにファイルを書く（OneDrive への送信は OneDrive のクライアントが行う） |
+| プライバシー | データを開発者に送らない。To Do 取り込み時のみ Microsoft Graph と通信する。1.1.0 の同期では、利用者の OneDrive のフォルダーにファイルを書く（OneDrive への送信は OneDrive のクライアントが行う）。1.3.0 の AI 連携では、利用者が登録した AI のアプリに PC の中で渡し、アプリからはインターネットに送らない（AI のアプリが AI のサービスに送ることはある） |
 | ログ | ローカルにファイル出力（個人情報やタスク本文は記録しない）。`LocalFolder\Logs\kotolist-yyyyMMdd.log` に 1 日 1 ファイルで、7 日分を残す。アプリは Information 以上、ライブラリ（`Microsoft.*`）は Warning 以上を記録する |
 
 ---

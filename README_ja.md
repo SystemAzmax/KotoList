@@ -12,15 +12,16 @@ Microsoft To Do からの移行先になる、シンプルで軽い Windows 向�
 - 「今日の予定」「重要」「予定」「すべて」「完了済み」でタスクをまとめて表示
 - タイトル・メモ・ステップを対象にした検索、キーボードのショートカット
 - OneDrive か iCloud Drive を使って、ほかの Windows のパソコンや iPhone・iPad・Mac とリストとタスクを同期する（Windows 版は無料。iCloud Drive は 1.2.0 以降）
+- MCP に対応した AI のアプリ（Claude など）から、PC の中のリストとタスクを読んだり、追加・変更したりする（1.3.0 以降。読むのは無料、追加・変更には買い切りのアドオンが必要）
 - すべてのデータを JSON ファイルにバックアップ・復元
-- データは利用者の端末と、利用者自身の OneDrive か iCloud Drive にだけ保存し、開発者には送らない。アカウントの登録や広告は無い
+- データは利用者の端末と、利用者自身の OneDrive か iCloud Drive にだけ保存し、開発者には送らない。アカウントの登録や広告は無い。AI のアプリとつないだときは、AI が読んだ内容がその AI のサービスに送られることがある
 
 ## 使い方
 
 Microsoft Store からインストールし、スタート メニューから「ことリスト」を起動する。
 入力欄にタスクを書いて Enter で追加し、タスクを選ぶと右側に詳細が開く。
 
-設定の項目や困ったときの対処は [使い方ガイド](docs/UserGuide_ja.md) にまとめている。
+設定の項目や困ったときの対処は [使い方ガイド](docs/UserGuide_ja.md) にまとめている。AI のアプリから使う方法は、ガイドの [AI 連携](docs/UserGuide_ja.md#ai-連携) に書いている。
 
 ## プライバシー
 
@@ -42,7 +43,7 @@ Microsoft Store からインストールし、スタート メニューから「
 | `src/KotoList.Core` | ドメインモデル、インターフェース、ドメインロジック（依存なし） |
 | `src/KotoList.Data.Local` | EF Core + SQLite によるリポジトリの実装 |
 | `src/KotoList.Import.MsTodo` | Microsoft To Do からの取り込み（Microsoft Graph + MSAL） |
-| `src/KotoList.Mcp` | AI のアプリからタスクを読み書きする MCP サーバー（Windows に依存しない net10.0。開発中） |
+| `src/KotoList.Mcp` | AI のアプリからタスクを読み書きする MCP サーバー（Windows に依存しない net10.0） |
 | `src/KotoList.Sync` | OneDrive か iCloud Drive のフォルダーを使った同期（Windows に依存しない net10.0。形式は [docs/sync-format.md](docs/sync-format.md)） |
 | `src/KotoList.ViewModels` | ViewModel（UI 非依存、net10.0） |
 | `src/KotoList.WinUI` | Windows 版の UI（WinUI 3、単一プロジェクト MSIX）、Windows 固有のサービス、DI の構成 |

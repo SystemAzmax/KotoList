@@ -5,6 +5,7 @@ English | [日本語](UserGuide_ja.md)
 KotoList is a simple, lightweight task manager. Keep your to-dos in lists, and use due dates and reminders so nothing slips through.
 You can bring over all your lists and tasks from Microsoft To Do at once.
 You can also keep your lists and tasks the same on your other devices by using OneDrive or iCloud Drive (free).
+AI apps such as Claude can also read, add and change your lists and tasks (adding and changing need an add-on, sold as a one-time purchase).
 
 - [1. Getting started](#1-getting-started)
 - [2. Screens and actions](#2-screens-and-actions)
@@ -113,6 +114,7 @@ Open "Settings" at the bottom left.
 | Sound | Turns "Play a sound when a task is completed" on or off. The default is on |
 | Completed tasks | Turn on "Move tasks to Completed as soon as they are checked" to move completed tasks to "Completed" right away. The default is off: they stay where they are until you select "Clear completed tasks" |
 | Sync | Keeps your lists and tasks the same on your other devices by using OneDrive or iCloud Drive (see [Sync with your other devices](#sync-with-your-other-devices)) |
+| AI tools | Lets you register KotoList in AI apps and buy the add-on (see [AI tools](#ai-tools)) |
 | Import from Microsoft To Do | Imports your lists and tasks from To Do (see [Import from Microsoft To Do](#import-from-microsoft-to-do)) |
 | Backup | Exports all your lists and tasks to a file, or restores them from an exported file (see [Backup](#backup)) |
 | Privacy policy | Opens the privacy policy in your web browser |
@@ -192,6 +194,118 @@ Changes made on another device appear at the next sync after OneDrive or iCloud 
 - Choose "Don't sync" in "Sync to". The lists and tasks on this PC and the files in the sync folder are kept.
 - If you don't need the files in the sync folder either, turn off sync on all your devices, then delete the `Apps\KotoList` folder in your OneDrive, or the `sync` folder inside the "KotoList" folder in your iCloud Drive.
 
+### AI tools
+
+Let AI apps such as Claude read, add and change your KotoList lists and tasks (version 1.3.0 or later).
+For example, you can ask "Add the action items from these meeting notes" or "Look at My Day and help me decide what to start with".
+
+- This works with AI apps that support MCP and run on the PC where KotoList is installed. MCP (Model Context Protocol) is a way for AI apps to use other programs. You can't use it from AI on your phone or in a web browser.
+- Only AI apps you register can use it. Nothing runs unless you register one.
+- Start KotoList once before you use it. After that, it works even when KotoList is closed.
+- **The lists and tasks that the AI reads may be sent to that app's AI service.** Check the settings and terms of the AI app to see how that content is handled.
+
+#### What's free and what needs the add-on
+
+| What you can do | What you need |
+| --- | --- |
+| Read and search lists and tasks | Free |
+| Add tasks and lists, change them, and complete tasks | The AI Tools add-on (one-time purchase) |
+
+To buy the add-on, select "Buy..." under "Settings" > "AI tools". You can check the price on the Microsoft Store purchase screen.
+Everything else in KotoList, including sync, is still free.
+
+#### Register KotoList in your AI app
+
+Register KotoList in each AI app you want to use. You can copy the command and the JSON under "Settings" > "AI tools".
+
+**Claude Code**
+
+1. Under "Settings" > "AI tools", select "Copy command".
+2. Paste it into PowerShell or Command Prompt, and run it.
+
+   ```
+   claude mcp add --scope user kotolist -- kotolist mcp
+   ```
+
+3. If Claude Code is open, close it and open it again.
+4. In Claude Code, enter `/mcp` and make sure `kotolist` is connected.
+
+**Claude Desktop**
+
+Registering KotoList in Claude Code doesn't make it available in Claude Desktop. Register it separately.
+
+1. Quit Claude Desktop completely. Closing the window isn't enough: also quit it from its icon in the notification area at the right end of the taskbar.
+2. Find the configuration file `claude_desktop_config.json`, and make a copy of it to be safe. Its location depends on the version of Claude Desktop. For example, it can be in `%APPDATA%\Claude` or in a folder inside `%LOCALAPPDATA%\Claude-Data`.
+3. Under "Settings" > "AI tools", select "Copy JSON". Open the configuration file in an app such as Notepad, edit it so that it contains the following, and save it.
+
+   ```json
+   {
+     "mcpServers": {
+       "kotolist": {
+         "command": "kotolist",
+         "args": ["mcp"]
+       }
+     }
+   }
+   ```
+
+   If the file has other settings, keep them and add only the `mcpServers` part. If it already has `mcpServers`, add only the `kotolist` part inside it.
+4. Start Claude Desktop.
+
+**Other apps**
+
+If the app can start an MCP server over standard input and output (stdio), register `kotolist` as the command and `mcp` as the argument. See the app's documentation for how to do this.
+
+#### Examples of what to ask
+
+| What you want to do | What to ask |
+| --- | --- |
+| Check your plans | "Show me My Day in KotoList" |
+| Find tasks | "Find tasks that contain 'estimate' in KotoList" |
+| Add a task | "Add milk to the Shopping list in KotoList, due tomorrow" |
+| Add several tasks | "Find my action items in these meeting notes and add them to the Work list in KotoList" |
+| Change a task | "Change the due date of 'Send the estimate' in the Work list to Friday" |
+| Add to My Day | "Add 'Send the estimate' in the Work list to My Day" |
+| Complete a task | "Complete milk in the Shopping list" |
+| Reopen a task | "Reopen the completed task 'Send the estimate'" |
+
+- **It's safest to include the name of the list.** This helps the AI pick the right task when another list has a task with the same name.
+- If you ask to add a task without naming a list, it goes into the default list (named "Tasks" at first).
+- You can't put tasks directly into the five lists at the top, such as "Important", "Planned" and "Completed". Ask to mark the task as important, set a due date, or complete it instead.
+- As when you complete a task in the app, a completed task stays where it is or moves to "Completed" depending on "Completed tasks" in Settings. To move it whatever the setting is, ask "Complete it and move it to Completed".
+
+#### Before you use it
+
+- **Changes made by the AI are saved right away and can't be undone.** The AI may not always do what you expect. When your AI app asks for confirmation before adding or changing something, check the details before you allow it. We recommend not choosing to always allow it. For important data, export a [backup](#backup) first.
+- If your tasks or notes contain text from other people, the AI might follow instructions written in that text. Keeping confirmation on helps you notice this.
+- The AI can't delete tasks, steps or lists. If you end up with a duplicate task, for example, delete it in KotoList.
+- While KotoList is open, changes made by the AI appear right away and are synced. Changes made while KotoList is closed are synced to your other devices the next time you start KotoList.
+
+#### Available tools
+
+Your AI app shows these names.
+
+| Tool | What it does | Add-on |
+| --- | --- | --- |
+| `list_lists` | Reads your lists | Not needed |
+| `list_tasks` | Reads the tasks in a list (including lists such as "My Day") | Not needed |
+| `search_tasks` | Searches task titles, notes and steps | Not needed |
+| `get_task` | Reads the details of one task | Not needed |
+| `create_task` | Adds a task | Needed |
+| `update_task` | Changes a task's name, note, due date, reminder, repeat setting, importance or My Day, or moves it to another list | Needed |
+| `set_task_completed` | Marks a task as complete or not complete | Needed |
+| `add_step` | Adds a step | Needed |
+| `update_step` | Renames a step, or marks it as complete or not complete | Needed |
+| `create_list` | Creates a list | Needed |
+| `rename_list` | Renames a list | Needed |
+
+#### Stop using AI tools
+
+Remove KotoList from your AI app. Your KotoList lists and tasks are kept.
+
+- In Claude Code, run `claude mcp remove --scope user kotolist`.
+- In Claude Desktop, remove the `kotolist` part from `mcpServers` in the configuration file.
+
 ### App info
 
 | Item | Description |
@@ -243,6 +357,31 @@ This appears on a PC that hasn't synced for a long time (about 90 days). It list
 This happens if you imported from Microsoft To Do on two PCs separately before version 1.1.0. Delete one of each pair of lists.
 From version 1.1.0, lists and tasks imported on two PCs are combined into one.
 
+### An AI app can't use KotoList
+
+- **The tools don't appear**: Make sure you closed and reopened the AI app after registering KotoList. In Claude Code, you can reconnect with `/mcp`. Claude Code and Claude Desktop are registered separately, so register KotoList in the one you use.
+- **`kotolist` can't be found or started**: In Windows "Settings", search for "App execution aliases", open it, and make sure `kotolist.exe` is turned on.
+- **The AI asks for access to a folder**: The AI may be trying to read KotoList's data files directly instead of using the tools you registered. Don't allow it, and check the registration. KotoList's tools (such as `list_lists`) work without access to any folder.
+- **You see "KotoList's data isn't ready."**: Start KotoList once. You may also see this after an update until you start KotoList.
+- **You see "KotoList is making another change."**: Wait a moment, then ask again.
+- **The connection drops while you're using it**: This can happen when KotoList is updated. Reconnect in the AI app, or close the AI app and open it again.
+
+### The AI can't add or change tasks
+
+- If you see "This action needs the AI Tools add-on.", buy the add-on under "Settings" > "AI tools". You don't need the add-on just to read.
+- If you bought the add-on but it doesn't work, make sure you're signed in to the Microsoft Store app with the Microsoft account you used to buy it. Then open "Settings" again and check the status under "AI tools".
+- If you see "Couldn't check whether you have the AI Tools add-on.", check your internet connection, wait a moment, and try again. If you already bought it, selecting "Buy..." won't charge you again.
+
+### The AI changed the wrong list or task
+
+- The previous content can't be restored. Fix it in KotoList or ask the AI to fix it. You can move a task that went into the wrong list to the right one.
+- Next time, include the name of the list, as in "milk in the Shopping list".
+- Mix-ups are more likely when two or more lists have the same name. Rename them so you can tell them apart.
+
+### KotoList can't be updated
+
+KotoList may not update while an AI app is using it. Quit the AI app, then try the update again in the Microsoft Store.
+
 ### I deleted a task or list by mistake
 
 Deleted items can't be restored. If you have a backup file, you can use "Import..." to go back to that point (changes made after the backup are lost).
@@ -254,6 +393,7 @@ Right-click "KotoList" in the Start menu and select "Uninstall".
 - Your KotoList lists, tasks, settings and logs are deleted when you uninstall.
 - Backup files you exported with "Export..." stay where you saved them. Delete them if you don't need them.
 - If you used sync, the files in the `Apps\KotoList` folder in your OneDrive, or in the "KotoList" folder in your iCloud Drive, are kept too. Delete them if you won't keep syncing on other devices.
+- If you used AI tools, KotoList stays registered in your AI apps. Remove it there too (see [Stop using AI tools](#stop-using-ai-tools)).
 
 ## Contact
 

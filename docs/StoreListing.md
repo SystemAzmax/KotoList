@@ -17,8 +17,8 @@ Partner Center の「ストア登録情報」に、言語ごとに入力する�
 | 発行元の表示名 | あずま屋（日本語と英語で同じ。Partner Center のアカウントの発行元の表示名、Package.appxmanifest の `PublisherDisplayName` と同じにする） |
 | 開発元 | SystemAzmax（日本語と英語で同じ。プライバシーポリシーでも「開発者」として書く） |
 | 著作権と商標の情報 | © 2026 SystemAzmax（Directory.Build.props の `<Copyright>` と同じ） |
-| 価格 | 無料 |
-| 年齢区分（IARC の質問） | ユーザー同士のやり取り・位置情報の共有・購入なし。個人情報は集めない |
+| 価格 | 無料（1.3.0 から、アドオン「AI 連携」がある。登録内容は [StoreAddOns.md](StoreAddOns.md)） |
+| 年齢区分（IARC の質問） | ユーザー同士のやり取り・位置情報の共有なし。個人情報は集めない。デジタル商品の購入は、1.3.0 からアドオンがあるので「はい」に変える（1.2.0 までは「いいえ」） |
 
 ## 日本語（ja-jp）
 
@@ -34,12 +34,15 @@ Microsoft To Do からの取り込みに対応しています。Microsoft アカ
 
 OneDrive か iCloud Drive を使って、ほかの Windows のパソコンや、iPhone・iPad・Mac のことリストと、リストとタスクをそろえられます（Windows 版は無料）。データはお使いの端末と、あなた自身の OneDrive か iCloud Drive にだけ保存し、開発者には送りません。ことリスト用のアカウントの登録は要らず、広告もありません。
 
+MCP に対応した AI のアプリ（Claude など）とつなぐと、「議事録から、やることをまとめて追加して」「今日の予定を見て、どれから始めるか一緒に考えて」のように頼めます。リストとタスクを読むのは無料で、追加・変更には買い切りのアドオン「AI 連携」が必要です。使えるのは、ことリストを入れたパソコンで動く AI のアプリだけです。AI のアプリは別に用意してください。つないだときは、AI が読んだ内容が、その AI のサービスに送られることがあります。
+
 iPhone・iPad・Mac 版は、App Store で配布している別のアプリです。iCloud Drive で同期するには、先に iPhone・iPad・Mac のことリストで iCloud Drive の同期をオンにしてください。
 
 ### 製品の機能
 
 - OneDrive か iCloud Drive を使って、ほかの Windows のパソコンや iPhone・iPad・Mac とリストとタスクを同期（Windows 版は無料。オフラインでも使え、つながったら合わせます）
 - Microsoft To Do からリストとタスクをまとめて取り込み
+- MCP に対応した AI のアプリから、リストとタスクを読む（無料）、追加・変更する（買い切りのアドオンが必要）
 - リストとタスクの作成、並べ替え、別のリストへの移動
 - ステップ、メモ、期限、繰り返しの設定
 - リマインダーを Windows の通知でお知らせ（アプリを閉じていても届きます）
@@ -48,7 +51,7 @@ iPhone・iPad・Mac 版は、App Store で配布している別のアプリで�
 - キーボードだけで操作できるショートカット
 - ライト／ダークのテーマ、日本語／英語の表示の切り替え
 - JSON ファイルへのバックアップと復元
-- データはお使いの端末と、あなたの OneDrive か iCloud Drive にだけ保存。アカウント登録不要、広告なし
+- データはお使いの端末と、あなたの OneDrive か iCloud Drive にだけ保存（AI のアプリとつながない限り、ほかへは送りません）。アカウント登録不要、広告なし
 
 ### 検索語
 
@@ -85,12 +88,15 @@ KotoList can import from Microsoft To Do. Just sign in with your Microsoft accou
 
 Keep your lists and tasks the same on your other Windows PCs, and in KotoList on your iPhone, iPad, and Mac, with OneDrive or iCloud Drive. Sync is free in the Windows app. Your data stays on your devices and in your own OneDrive or iCloud Drive, and is never sent to the developer. No KotoList account to create, no ads.
 
+Connect an AI app that supports MCP, such as Claude, and ask things like "Add the action items from these meeting notes" or "Look at My Day and help me decide what to start with". Reading your lists and tasks is free. Adding and changing them needs the AI Tools add-on, a one-time purchase. This works only with AI apps that run on the PC where KotoList is installed, and the AI app is not included. When you connect an AI app, the content it reads may be sent to its AI service.
+
 KotoList for iPhone, iPad, and Mac is a separate app on the App Store. To sync with iCloud Drive, first turn on iCloud Drive sync in KotoList on your iPhone, iPad, or Mac.
 
 ### Product features
 
 - Sync your lists and tasks with your other Windows PCs, iPhone, iPad, and Mac through OneDrive or iCloud Drive (free in the Windows app). Works offline and catches up when you're back online
 - Import your lists and tasks from Microsoft To Do in one go
+- Let AI apps that support MCP read your lists and tasks (free), and add and change them (needs a one-time purchase add-on)
 - Create and reorder lists and tasks, and move tasks between lists
 - Add steps, notes, due dates, and repeats
 - Get reminders as Windows notifications, even when the app is closed
@@ -99,7 +105,7 @@ KotoList for iPhone, iPad, and Mac is a separate app on the App Store. To sync w
 - Keyboard shortcuts for everything
 - Light and dark themes, and a choice of Japanese or English
 - Back up to and restore from a JSON file
-- Your data stays on your devices and in your own OneDrive or iCloud Drive. No account, no ads
+- Your data stays on your devices and in your own OneDrive or iCloud Drive, unless you connect an AI app. No account, no ads
 
 ### Search terms
 
@@ -121,11 +127,15 @@ KotoList for iPhone, iPad, and Mac is a separate app on the App Store. To sync w
 
 > KotoList works fully offline and stores all data locally. No account is required to use the app.
 >
-> The optional sync feature (Settings > Sync > "Sync to", set to "Don't sync" by default) writes files to the user's own OneDrive folder (%OneDrive%\Apps\KotoList\sync) or to the KotoList folder in the user's own iCloud Drive. The OneDrive app for Windows or iCloud for Windows uploads them. The app does not sign in or call any web service for sync, and no data is sent to the developer. Sync is free; there are no in-app purchases.
+> The optional sync feature (Settings > Sync > "Sync to", set to "Don't sync" by default) writes files to the user's own OneDrive folder (%OneDrive%\Apps\KotoList\sync) or to the KotoList folder in the user's own iCloud Drive. The OneDrive app for Windows or iCloud for Windows uploads them. The app does not sign in or call any web service for sync, and no data is sent to the developer. Sync is free.
 >
 > To test sync, choose "OneDrive" after signing in to the OneDrive app for Windows on the test PC. If OneDrive is not set up, the app shows a message asking the user to install OneDrive and sign in. "iCloud Drive" also needs iCloud for Windows and KotoList on an iPhone, iPad, or Mac, because the Apple version of the app creates the iCloud Drive folder first. Without them, the app shows a message explaining what to set up; this is expected.
 >
 > The "Import from Microsoft To Do" feature (Settings > Import from Microsoft To Do) signs in with a Microsoft account through Windows (WAM) and reads tasks via Microsoft Graph with the Tasks.Read permission only. Any Microsoft account that uses Microsoft To Do can be used to test it. The app never writes to To Do.
+>
+> The app has one in-app purchase: the durable add-on "KotoList AI Tools" (Settings > AI tools > "Buy..."). It lets AI apps on the same PC add and change tasks through a local MCP (Model Context Protocol) server. Reading tasks from an AI app is free, and everything else in the app works without the add-on. The app itself does not include or call any AI model or AI service.
+>
+> To test it, install an AI app that supports local MCP servers, such as Claude Code, and register KotoList with the command shown under Settings > AI tools (claude mcp add --scope user kotolist -- kotolist mcp). Start KotoList once, then ask the AI app to show your KotoList lists. Without the add-on, a request to add a task changes nothing and returns a message that the add-on is needed. The MCP server is KotoList.exe started with the "mcp" argument through the app execution alias kotolist.exe. It uses standard input and output, shows no window, and opens no network port.
 
 ## 制限付き機能（Restricted capabilities）
 

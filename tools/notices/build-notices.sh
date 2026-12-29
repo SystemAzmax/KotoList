@@ -43,7 +43,7 @@ section() {
   2. Entity Framework Core、Microsoft.Data.Sqlite 10.0.16 - MIT License
   3. SQLitePCLRaw 2.1.14 - Apache License 2.0
   4. SQLite - Public Domain
-  5. .NET 10（.NET ランタイム 10.0.16、Microsoft.Extensions のライブラリ）- MIT License
+  5. .NET 10（.NET ランタイム 10.0.16、Microsoft.Extensions のライブラリ 10.0.16・11.0.1）- MIT License
   6. Microsoft Graph SDK for .NET (Microsoft.Graph 6.12.0、Microsoft.Graph.Core 4.0.1) - MIT License
   7. Kiota のライブラリ (Microsoft.Kiota.* 2.0.0) - MIT License
   8. Std.UriTemplate 2.0.8 - Apache License 2.0
@@ -58,6 +58,9 @@ section() {
  15. Windows App SDK 2.7.2（WinUI などの部品）- Microsoft ソフトウェア ライセンス条項
  16. Windows SDK の .NET 向けプロジェクション (Microsoft.Windows.SDK.NET.Ref 10.0.19041.87)
      - Microsoft ソフトウェア ライセンス条項
+ 17. MCP C# SDK (ModelContextProtocol、ModelContextProtocol.Core 2.5.0)
+     - Apache License 2.0（一部は MIT License）
+ 18. Microsoft.Extensions.AI.Abstractions 11.1.0 - MIT License
 
 付録として、.NET Community Toolkit、Microsoft Edge WebView2 SDK、.NET、
 Windows App SDK に含まれるサードパーティのソフトウェアの表示を、
@@ -86,8 +89,9 @@ SQLite is in the Public Domain.
 https://www.sqlite.org/copyright.html
 EOF
 
-  # Microsoft.Extensions.* と Microsoft.Bcl.AsyncInterfaces も、.NET のランタイムと同じリポジトリ（dotnet/runtime）のもの
-  section "5. .NET 10 (.NET Runtime 10.0.16, Microsoft.Extensions libraries) - MIT License"
+  # Microsoft.Extensions.*（AI を除く）と Microsoft.Bcl.AsyncInterfaces も、.NET のランタイムと同じリポジトリのもの。
+  # Microsoft.Extensions の一部は、MCP C# SDK が求めるので 11.0.1 になる（ライセンスは同じ MIT）
+  section "5. .NET 10 (.NET Runtime 10.0.16, Microsoft.Extensions libraries 10.0.16 and 11.0.1) - MIT License"
   emit_file "$P/microsoft.netcore.app.runtime.win-x64/10.0.16/LICENSE.TXT"
 
   section "6. Microsoft Graph SDK for .NET (Microsoft.Graph 6.12.0, Microsoft.Graph.Core 4.0.1) - MIT License"
@@ -131,6 +135,15 @@ Copyright (c) Microsoft Corporation. All rights reserved.
 Redistributed under the Microsoft Software License Terms for the Windows SDK.
 https://aka.ms/WinSDKLicenseURL
 EOF
+
+  # 著作権表示は、パッケージ（nuspec）の copyright
+  section "17. MCP C# SDK (ModelContextProtocol, ModelContextProtocol.Core 2.5.0) - Apache License 2.0 (some parts under the MIT License)"
+  printf '© Model Context Protocol a Series of LF Projects, LLC.\n\n'
+  emit_file "$DL/mcp-csharp-sdk-LICENSE.txt"
+
+  # Microsoft.Extensions.AI は、ほかの Microsoft.Extensions と違うリポジトリ（dotnet/extensions）のもの
+  section "18. Microsoft.Extensions.AI.Abstractions 11.1.0 - MIT License"
+  emit_file "$DL/dotnet-extensions-LICENSE.txt"
 
   section "付録 A. .NET Community Toolkit - ThirdPartyNotices.txt"
   emit_file "$P/communitytoolkit.mvvm/8.4.2/ThirdPartyNotices.txt"

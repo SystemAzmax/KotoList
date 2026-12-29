@@ -1,4 +1,54 @@
-# Microsoft Store のアドオンの登録内容（同期）【見送った】
+# Microsoft Store のアドオンの登録内容
+
+| アドオン | 状態 |
+| --- | --- |
+| [AI 連携](#ai-連携) | 1.3.0 で出す |
+| [同期](#同期見送った) | 見送った（2026-12-22）。参考に残している |
+
+# AI 連携
+
+AI のアプリから、タスクとリストを追加・変更できるようにするアドオンです。読むだけなら要りません（設計書 10.4）。
+
+| 項目 | 値 |
+| --- | --- |
+| 製品の種類（Product type） | 非消費型（Durable） |
+| 製品 ID（Product ID） | `KotoListAiTools` |
+| Store ID | `9PG60P79W0K1` |
+| コードで Store ID を入れる所 | `src/KotoList.WinUI/Services/StoreAiToolsEntitlement.cs` の `AddOnStoreId` |
+| 製品の有効期間（Product lifetime） | 無期限（Forever） |
+| コンテンツの種類（Content type） | 電子ソフトウェアのダウンロード（Electronic software download） |
+| 市場（Markets） | 既定のまま |
+| 可視性（Visibility） | 1.3.0 を公開するまでは、アプリの掲載ページに出さない。公開に合わせて、出す設定に変える |
+| 価格 | この文書には書かない。アプリの画面と使い方ガイドにも書かず、ストアの購入の画面で確かめてもらう |
+
+ストア登録情報（説明は 200 文字まで）：
+
+| | 日本語 | 英語 |
+| --- | --- | --- |
+| 製品名（Title） | ことリスト AI 連携 | KotoList AI Tools |
+
+説明（日本語）:
+
+```
+AI のアプリ（Claude など、MCP に対応したもの）から、ことリストのタスクとリストを追加・変更できるようになります。ことリストを入れた Windows の PC で動く AI のアプリで使えます。リストとタスクを読むだけなら、購入しなくても使えます。一度購入すれば、ずっと使えます。
+```
+
+説明（英語）:
+
+```
+Add and change KotoList tasks and lists from AI apps that support MCP, such as Claude, on your Windows PC. Reading lists and tasks is free without this add-on. Buy once, use forever.
+```
+
+## 公開の順番
+
+1. アドオンを提出し、公開されるのを待つ
+2. ストアから入れたことリストを、Store ID を入れた 1.3.0 のテスト パッケージに置き換えて、購入を試す（実際に請求される）
+   - 購入の前は、AI のアプリから読めて、追加・変更は断られる
+   - 設定の「AI 連携」の「購入...」で購入の画面が出る。購入すると状態が変わり、つないだままの AI のアプリからも追加・変更できる
+3. 1.3.0 を提出する。年齢区分の質問で、デジタル商品の購入を「はい」に変える（[StoreListing.md](StoreListing.md)）
+4. 1.3.0 の公開に合わせて、アドオンの可視性を、掲載ページに出す設定に変える
+
+# 同期【見送った】
 
 > **この案は見送りました（2026-12-22）。** Windows 版は、同期も含めてすべて無料にしました。お金をいただくのは、将来の iOS 版（試用期間のある有料のアプリ）だけにします（設計書 10.2、10.3）。
 > そのため、このアドオンは Partner Center に作りません。アプリも、購入の案内を出しません（常に「購入済み」と答える `FreeEntitlementService` を使います）。

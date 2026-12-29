@@ -269,10 +269,10 @@ MCP の部分は、公式の C# SDK [ModelContextProtocol](https://www.nuget.org
   - 設定画面で使えるようにすると、サーバーをつないだまま、次の呼び出しから書ける
   - 登録用のコマンドと JSON をコピーできる
 - 残っていること
-  - ストアのアドオンを作り、Store ID を `StoreAiToolsEntitlement.AddOnStoreId` に入れる。空のうちは、ストア版では書くツールを使えない
+  - ストアのアドオン（[StoreAddOns.md](StoreAddOns.md)）を提出して公開する。Store ID は `StoreAiToolsEntitlement.AddOnStoreId` に入れた（12月29日）
   - ストア版で、アドオンのライセンスを読めることと、動いているサーバーに反映されることを確かめる（要確認）
   - Claude Desktop に `.mcpb` を配るかを決める。[仕様](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md)の例は、実行ファイルを `.mcpb` の中に入れる形だけで、`kotolist` という名前だけで起動できるかは書かれていない。実物で試して決める
-  - 文書とストアの掲載情報（10 章）
+  - 文書とストアの掲載情報（10 章）。10 章の文書は、どれも下書きを書いた（12月29日）。スクリーンショットと、バージョンを上げることは残っている。版は 1.3.0 と仮に書いてあるので、出す前に、版、プライバシーポリシーの改定日、`.mcpb` を配る場合の Claude Desktop の登録のしかたを見直す
 
 **段階 0 で確かめること**
 
