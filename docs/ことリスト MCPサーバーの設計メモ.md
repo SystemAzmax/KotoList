@@ -104,7 +104,7 @@ Claude Code：
 claude mcp add --scope user kotolist -- kotolist mcp
 ```
 
-Claude Desktop（`claude_desktop_config.json`）：
+設定ファイルで登録するアプリ（Claude Desktop では `claude_desktop_config.json`）：
 
 ```json
 {
@@ -118,9 +118,19 @@ Claude Desktop で確かめたこと（12月29日、Windows のストア形式�
 
 - この登録で、`kotolist-dev` という名前だけで起動できた。フルパスは要らなかった
 - 試した PC では、設定ファイルは `%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\` にあった。Web の記事によくある `%APPDATA%\Claude\` ではない。場所は版によって変わるとみられる
-- 設定の画面に「開発者」（Developer）の項目は無かった。画面から設定ファイルを開く方法は見つかっていない
+- 設定の画面に「開発者」（Developer）の項目は無かった。設定ファイルに登録したサーバーは、「デスクトップアプリ」にある「拡張機能」の画面の「ローカル MCP サーバー」に出る。同じ所に「設定を編集」のボタンがあり、登録の削除もできた
 - アプリは動いている間もこのファイルを書き換えるので、完全に終了してから（通知領域のアイコンからも終了する）直した
-- 今の[公式の説明](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)にあるのは、拡張機能（`.mcpb`）を設定の画面から入れる方法。設定ファイルは場所を見つけにくく、ほかの設定も入っていて壊しやすいので、**Claude Desktop には `.mcpb` を配るほうがよいかを、段階 3 で調べて決める**
+- 今の[公式の説明](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)にあるのは、拡張機能（`.mcpb`）を設定の画面から入れる方法。設定ファイルは場所を見つけにくく、ほかの設定も入っていて壊しやすい
+
+**Claude Desktop には、拡張機能（`.mcpb`）を配ります**（12月29日に決定）。開発版用の `.mcpb` を作り、同じ版の Claude Desktop で試して決めました。
+
+- 中身は manifest、アイコン、短い説明だけ。アプリの本体を入れなくても、`kotolist-dev` という名前だけで起動できた。11 個のツールが認識され、`list_lists` でリストの一覧が返った
+- 「設定」の「デスクトップアプリ」にある「拡張機能」の画面に、ファイルをドラッグして入れる
+- 署名が無くても入る。インストールの画面に、コンピューター上のすべてのデータへのアクセス権が付くことと、開発者情報が検証されていないことの注意が出る。はじめは署名なしで配り、使い方ガイドに注意の内容を書く
+- manifest の `localization` に入れた日本語は、日本語の画面でも出なかった。説明は、1 つの文に英語と日本語を並べる
+- つないだまま開発版を入れ直すと、サーバーが止まり、「失敗」（`Server disconnected`）と出たままになった。使い方ガイドの「困ったとき」に書く
+- 配る場所は GitHub の Releases。アプリの更新とは別に差し替えられる。作り方は [BuildGuide.md](BuildGuide.md)
+- ストア版の `kotolist` を起動するものは、`kotolist` が入ったストア版が出てから確かめる（要確認）
 
 設定画面に、この内容をコピーするボタンを置きます。Windows には、パッケージに入れた MCP サーバーを自動で登録する[仕組み](https://learn.microsoft.com/windows/ai/mcp/servers/mcp-server-overview)がありますが、まだプレビューなので、正式版になってから考えます。
 
@@ -271,8 +281,8 @@ MCP の部分は、公式の C# SDK [ModelContextProtocol](https://www.nuget.org
 - 残っていること
   - ストアのアドオン（[StoreAddOns.md](StoreAddOns.md)）を提出して公開する。Store ID は `StoreAiToolsEntitlement.AddOnStoreId` に入れた（12月29日）
   - ストア版で、アドオンのライセンスを読めることと、動いているサーバーに反映されることを確かめる（要確認）
-  - Claude Desktop に `.mcpb` を配るかを決める。[仕様](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md)の例は、実行ファイルを `.mcpb` の中に入れる形だけで、`kotolist` という名前だけで起動できるかは書かれていない。実物で試して決める
-  - 文書とストアの掲載情報（10 章）。10 章の文書は、どれも下書きを書いた（12月29日）。スクリーンショットと、バージョンを上げることは残っている。版は 1.3.0 と仮に書いてあるので、出す前に、版、プライバシーポリシーの改定日、`.mcpb` を配る場合の Claude Desktop の登録のしかたを見直す
+  - Claude Desktop の拡張機能（`.mcpb`。4 章）を、1.3.0 の公開に合わせて GitHub の Releases に出し、ストア版で動くことを確かめる
+  - 文書とストアの掲載情報（10 章）。10 章の文書は、どれも下書きを書いた（12月29日）。スクリーンショットと、バージョンを上げることは残っている。版は 1.3.0 と仮に書いてあるので、出す前に、版、プライバシーポリシーの改定日、`tools/mcpb/manifest.json` の版を見直す
 
 **段階 0 で確かめること**
 

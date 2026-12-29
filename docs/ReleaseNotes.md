@@ -18,7 +18,7 @@ Microsoft Store の「このバージョンの新機能」（listingData の `Re
 ・タスクを完了にしても、表示済みのリマインダーの通知が通知センターに残ることがあったのを直しました。
 
 【AI 連携を使うには】
-設定の「AI 連携」で登録用のコマンドか JSON をコピーして、AI のアプリに登録します。くわしい手順は、設定の「使い方ガイドを開く」から見られます。
+設定の「AI 連携」で登録用のコマンドか JSON をコピーして、AI のアプリに登録します。Claude Desktop では、拡張機能のファイルを入れます。くわしい手順は、設定の「使い方ガイドを開く」から見られます。
 使えるのは、ことリストを入れたパソコンで動く AI のアプリだけです。登録しなければ、何も動きません。AI が読んだ内容は、その AI のサービスに送られることがあります。
 
 これまでの機能は、同期も含めて、これからも無料で使えます。
@@ -36,7 +36,7 @@ Improvements
 - Fixed an issue where a reminder notification could stay in the notification center after you completed the task.
 
 To use AI tools
-Under "AI tools" in Settings, copy the command or JSON and register KotoList in your AI app. For the steps, select "Open the user guide" there.
+Under "AI tools" in Settings, copy the command or JSON and register KotoList in your AI app. For Claude Desktop, install the extension file instead. For the steps, select "Open the user guide" there.
 This works only with AI apps that run on the PC where KotoList is installed. Nothing runs unless you register an app. Content that the AI reads may be sent to its AI service.
 
 Everything you already use, including sync, is still free.

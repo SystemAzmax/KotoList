@@ -175,6 +175,26 @@ $msb = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe
 - ストアに提出するパッケージは、4 つ目の数字（リビジョン）を 0 にする必要がある
 - 画面では、4 つ目の数字が 0 のときは省いて `1.2.0` のように表示する
 
+## Claude Desktop の拡張機能（.mcpb）
+
+Claude Desktop に、ファイルをドラッグするだけでことリストを登録できる拡張機能。
+中身は `tools\mcpb\manifest.json`、アイコン、短い説明だけで、入っていることリストを `kotolist mcp` で起動する。
+
+1. リポジトリのフォルダーから次を実行する（Node.js が必要。初回は公式のツール `@anthropic-ai/mcpb` を取得する）。
+   `artifacts\mcpb\kotolist.mcpb` ができる
+
+   ```powershell
+   node tools/mcpb/build.mjs
+   ```
+
+2. GitHub の Releases に、`kotolist.mcpb` という名前のまま添付する
+
+- 使い方ガイドは `releases/latest/download/kotolist.mcpb` にリンクしている。**新しいリリースを作るたびに、中身が同じでも添付する**（添付しないと、リンクが切れる）
+- 中身を変えたときは、`manifest.json` の `version` を、そのときのアプリのバージョンにする。変えていなければ、上げなくてよい
+- ツールを足す・減らす・名前を変えるときは、`manifest.json` の `tools` も直す（そろっていないと、`McpbManifestTests` が失敗する）
+- 開発版で試すときは `--dev` を付ける。`kotolist-dev` を起動する `kotolist-dev.mcpb` ができる
+- 名前（`display_name`）は、Claude Desktop のログのファイル名にもなるので、英数字にする。`localization` の日本語は画面に出なかったので、説明は 1 つの文に英語と日本語を並べる
+
 ## ライセンス表示の更新
 
 「ライセンス情報」ボタンで開く `src\KotoList.WinUI\ThirdPartyNotices.txt` は、

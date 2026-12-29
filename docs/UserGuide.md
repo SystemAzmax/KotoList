@@ -232,29 +232,31 @@ Register KotoList in each AI app you want to use. You can copy the command and t
 
 **Claude Desktop**
 
-Registering KotoList in Claude Code doesn't make it available in Claude Desktop. Register it separately.
+Registering KotoList in Claude Code doesn't make it available in Claude Desktop. Install the KotoList extension instead.
 
-1. Quit Claude Desktop completely. Closing the window isn't enough: also quit it from its icon in the notification area at the right end of the taskbar.
-2. Find the configuration file `claude_desktop_config.json`, and make a copy of it to be safe. Its location depends on the version of Claude Desktop. For example, it can be in `%APPDATA%\Claude` or in a folder inside `%LOCALAPPDATA%\Claude-Data`.
-3. Under "Settings" > "AI tools", select "Copy JSON". Open the configuration file in an app such as Notepad, edit it so that it contains the following, and save it.
+1. Download [the extension file (kotolist.mcpb)](https://github.com/SystemAzmax/KotoList/releases/latest/download/kotolist.mcpb).
+2. In Claude Desktop, open "Settings", select "Desktop app", and open the "Extensions" screen.
+3. Drag the downloaded file onto that screen.
+4. Check the details and select "Install".
 
-   ```json
-   {
-     "mcpServers": {
-       "kotolist": {
-         "command": "kotolist",
-         "args": ["mcp"]
-       }
-     }
-   }
-   ```
-
-   If the file has other settings, keep them and add only the `mcpServers` part. If it already has `mcpServers`, add only the `kotolist` part inside it.
-4. Start Claude Desktop.
+- The install screen warns you that the extension gets access to everything on your computer and that Anthropic hasn't verified the developer information. Before you install it, make sure you downloaded the file from the link above.
+- All the extension does is start KotoList on this PC and connect to it. It doesn't include the KotoList app, so install KotoList and start it once first.
+- The names on the screens may differ depending on the version of Claude Desktop.
 
 **Other apps**
 
-If the app can start an MCP server over standard input and output (stdio), register `kotolist` as the command and `mcp` as the argument. See the app's documentation for how to do this.
+If the app can start an MCP server over standard input and output (stdio), register `kotolist` as the command and `mcp` as the argument. For apps that use a configuration file, select "Copy JSON" under "Settings" > "AI tools" to copy the following. See the app's documentation for where and how to add it.
+
+```json
+{
+  "mcpServers": {
+    "kotolist": {
+      "command": "kotolist",
+      "args": ["mcp"]
+    }
+  }
+}
+```
 
 #### Examples of what to ask
 
@@ -304,7 +306,7 @@ Your AI app shows these names.
 Remove KotoList from your AI app. Your KotoList lists and tasks are kept.
 
 - In Claude Code, run `claude mcp remove --scope user kotolist`.
-- In Claude Desktop, remove the `kotolist` part from `mcpServers` in the configuration file.
+- In Claude Desktop, open "Settings" > "Desktop app" > "Extensions" and remove KotoList.
 
 ### App info
 
@@ -359,12 +361,12 @@ From version 1.1.0, lists and tasks imported on two PCs are combined into one.
 
 ### An AI app can't use KotoList
 
-- **The tools don't appear**: Make sure you closed and reopened the AI app after registering KotoList. In Claude Code, you can reconnect with `/mcp`. Claude Code and Claude Desktop are registered separately, so register KotoList in the one you use.
+- **The tools don't appear**: Make sure you closed and reopened the AI app after registering KotoList. In Claude Code, you can reconnect with `/mcp`. Claude Code and Claude Desktop are registered separately, so register KotoList in the one you use. In Claude Desktop, try again in a new chat.
 - **`kotolist` can't be found or started**: In Windows "Settings", search for "App execution aliases", open it, and make sure `kotolist.exe` is turned on.
 - **The AI asks for access to a folder**: The AI may be trying to read KotoList's data files directly instead of using the tools you registered. Don't allow it, and check the registration. KotoList's tools (such as `list_lists`) work without access to any folder.
 - **You see "KotoList's data isn't ready."**: Start KotoList once. You may also see this after an update until you start KotoList.
 - **You see "KotoList is making another change."**: Wait a moment, then ask again.
-- **The connection drops while you're using it**: This can happen when KotoList is updated. Reconnect in the AI app, or close the AI app and open it again.
+- **The connection drops while you're using it**: This can happen when KotoList is updated. Reconnect in the AI app, or close the AI app and open it again. If Claude Desktop shows that the connection failed or "Server disconnected", also quit it from its icon in the notification area at the right end of the taskbar, then start it again.
 
 ### The AI can't add or change tasks
 
