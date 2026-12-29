@@ -273,6 +273,8 @@ public partial class App : Application
         services.AddSingleton<IClock, SystemClock>();
         // Windows 版は同期も含めてすべて無料なので、常に「購入済み」と答える（設計書 10.2）
         services.AddSingleton<IEntitlementService, FreeEntitlementService>();
+        // AI 連携の書くツールは、アドオンで使えるようになる（設計メモ 6 章）
+        services.AddAiToolsEntitlement(() => MainWindow is { } w ? WinRT.Interop.WindowNative.GetWindowHandle(w) : 0);
         services.AddSingleton<TaskService>();
         services.AddSingleton<ILocalChangeGate>(sp => sp.GetRequiredService<TaskService>());
         services.AddSingleton(TimeProvider.System);
@@ -318,6 +320,7 @@ public partial class App : Application
             StartupResourceLanguage,
             language => AppDisplayLanguage.ResourceLanguage(language, GetWindowsCulture())));
         services.AddTransient<MsTodoImportViewModel>();
+        services.AddTransient<AiToolsViewModel>();
 
         // 同期のきっかけは、アプリに 1 つだけ（画面のスレッドで作る）
         services.AddSingleton<SyncViewModel>();

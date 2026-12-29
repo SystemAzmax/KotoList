@@ -29,6 +29,7 @@ internal sealed class McpTestServer : IAsyncDisposable
 
     private McpTestServer(TimeSpan? lockTimeout)
     {
+        Entitlement.GetLicenseAsync().Returns(AiToolsLicenseState.Licensed);
         app = new ServiceCollection()
             .AddSingleton<IClock>(Clock)
             .AddSingleton(Substitute.For<IReminderScheduler>())
@@ -42,6 +43,7 @@ internal sealed class McpTestServer : IAsyncDisposable
             .AddLogging(b => b.AddProvider(Logs))
             .AddSingleton<IClock>(Clock)
             .AddSingleton(Settings)
+            .AddSingleton(Entitlement)
             .AddSingleton<IReminderScheduler>(Reminders)
             .AddSingleton<TaskService>()
             .AddKotoListLocalData(DatabasePath, createIfMissing: false);
@@ -59,6 +61,9 @@ internal sealed class McpTestServer : IAsyncDisposable
     public TestClock Clock { get; } = new();
 
     public IAppSettings Settings { get; } = Substitute.For<IAppSettings>();
+
+    /// <summary>書くツールを使えるかの判定（はじめは「使える」）。</summary>
+    public IAiToolsEntitlement Entitlement { get; } = Substitute.For<IAiToolsEntitlement>();
 
     /// <summary>MCP サーバーの側の、警告以上のログ。</summary>
     public LogCollector Logs { get; } = new();

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using KotoList.Core.Backup;
 using KotoList.Core.Models;
+using KotoList.Mcp;
 using KotoList.ViewModels;
 using KotoList.WinUI.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +12,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.ApplicationModel.Resources;
 using Microsoft.Windows.Storage.Pickers;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace KotoList.WinUI.Views;
 
@@ -19,6 +21,13 @@ public sealed partial class SettingsView : UserControl
 {
     private static readonly ResourceLoader Strings = new();
 
+    /// <summary>アプリ実行エイリアス（Package.appxmanifest と Package.Debug.appxmanifest の uap5:ExecutionAlias）。</summary>
+#if DEBUG
+    private const string McpAlias = "kotolist-dev";
+#else
+    private const string McpAlias = "kotolist";
+#endif
+
     private readonly BackupService backup;
     private readonly ILogger<SettingsView> logger;
 
@@ -26,6 +35,7 @@ public sealed partial class SettingsView : UserControl
     {
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
         Sync = App.Services.GetRequiredService<SyncViewModel>();
+        AiTools = App.Services.GetRequiredService<AiToolsViewModel>();
         backup = App.Services.GetRequiredService<BackupService>();
         logger = App.Services.GetRequiredService<ILogger<SettingsView>>();
         InitializeComponent();
@@ -40,6 +50,48 @@ public sealed partial class SettingsView : UserControl
 
     /// <summary>同期の状態（アプリに 1 つだけのもの）。</summary>
     public SyncViewModel Sync { get; }
+
+    /// <summary>AI 連携の書くツールの状態。</summary>
+    public AiToolsViewModel AiTools { get; }
+
+    // ---- AI 連携（docs\ことリスト MCPサーバーの設計メモ.md の 6 章） ----
+
+    /// <summary>Claude Code に登録するコマンド。</summary>
+    public static string ClaudeCodeCommand => McpRegistration.CreateClaudeCodeCommand(McpAlias);
+
+    public static string AiToolsStatusText(AiToolsStatus status) => Strings.GetString($"AiToolsStatus_{status}");
+
+    /// <summary>書くツールを使えるかを確かめ直す（設定画面を開いたとき）。</summary>
+    public async void RefreshAiTools()
+    {
+        AiToolsInfoBar.IsOpen = false;
+        await AiTools.RefreshAsync();
+    }
+
+    private void CopyMcpCommandButton_Click(object sender, RoutedEventArgs e) => CopyRegistration(ClaudeCodeCommand);
+
+    private void CopyMcpJsonButton_Click(object sender, RoutedEventArgs e) => CopyRegistration(McpRegistration.CreateConfigJson(McpAlias));
+
+    private void CopyRegistration(string text)
+    {
+        var copied = true;
+        try
+        {
+            var package = new DataPackage();
+            package.SetText(text);
+            Clipboard.SetContent(package);
+        }
+        catch (Exception ex)
+        {
+            // ほかのアプリがクリップボードを使っているときなど
+            LogCopyFailed(logger, ex);
+            copied = false;
+        }
+
+        AiToolsInfoBar.Severity = copied ? InfoBarSeverity.Success : InfoBarSeverity.Error;
+        AiToolsInfoBar.Message = Strings.GetString(copied ? "AiTools_Copied" : "AiTools_CopyFailed");
+        AiToolsInfoBar.IsOpen = true;
+    }
 
     // ---- 同期（設計書 10 章、同期の形式） ----
 
@@ -446,6 +498,9 @@ public sealed partial class SettingsView : UserControl
         string.Format(CultureInfo.CurrentCulture, Strings.GetString(key), args);
 
     // 個人情報やタスクの本文は記録しない（設計書 11 章）
+    [LoggerMessage(Level = LogLevel.Warning, Message = "登録用の文字列をコピーできませんでした")]
+    private static partial void LogCopyFailed(ILogger logger, Exception exception);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "エクスポートしました: リスト {ListCount} 件、タスク {TaskCount} 件")]
     private static partial void LogExported(ILogger logger, int listCount, int taskCount);
 

@@ -391,6 +391,9 @@ public sealed partial class ShellPage : Page
 
             // OneDrive や iCloud for Windows を入れたあとなど、同期フォルダーの場所が変わっていることがあるので、開くたびに読み直す
             SettingsPanel.RefreshSync();
+
+            // ストアで購入したり、返金されたりしていることがあるので、開くたびに確かめ直す
+            SettingsPanel.RefreshAiTools();
         }
 
         SettingsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;

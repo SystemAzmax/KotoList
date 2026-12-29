@@ -806,4 +806,46 @@
   <data name="SyncStatus_LicenseLost" xml:space="preserve">
     <value>同期のアドオンの購入を確かめられなかったため、同期をオフにしました。この PC のデータと同期フォルダーのファイルは、そのまま残っています。</value>
   </data>
+  <data name="SettingsAiToolsHeader.Text" xml:space="preserve">
+    <value>AI 連携</value>
+  </data>
+  <data name="SettingsAiToolsDescription.Text" xml:space="preserve">
+    <value>この PC の AI のアプリ（Claude など、MCP に対応したもの）から、リストとタスクを読んだり、追加・変更したりできます。登録したアプリだけが使えます。AI が読んだ内容は、そのアプリの AI のサービスに送られることがあります。</value>
+  </data>
+  <data name="AiToolsStatus_Checking" xml:space="preserve">
+    <value>状態を確かめています...</value>
+  </data>
+  <data name="AiToolsStatus_Licensed" xml:space="preserve">
+    <value>AI から、リストとタスクを読むことも、追加・変更することもできます。</value>
+  </data>
+  <data name="AiToolsStatus_NotLicensed" xml:space="preserve">
+    <value>AI から、リストとタスクを読めます（無料）。追加・変更するには、買い切りのアドオンが必要です。価格は、ストアの購入の画面で確かめられます。</value>
+  </data>
+  <data name="AiToolsStatus_Unknown" xml:space="preserve">
+    <value>アドオンを購入しているか、確かめられませんでした。AI から読むことはできます。購入済みの場合は、「購入」を押しても二重に請求されることはありません。</value>
+  </data>
+  <data name="AiToolsStatus_PurchaseFailed" xml:space="preserve">
+    <value>購入できませんでした。インターネットにつながっているか確かめて、もう一度お試しください。</value>
+  </data>
+  <data name="AiToolsBuyButton.Content" xml:space="preserve">
+    <value>購入...</value>
+  </data>
+  <data name="SettingsAiToolsCommandLabel.Text" xml:space="preserve">
+    <value>Claude Code では、次のコマンドで登録します。設定ファイルで登録するアプリでは、JSON をコピーして貼り付けます。</value>
+  </data>
+  <data name="CopyMcpCommandButton.Content" xml:space="preserve">
+    <value>コマンドをコピー</value>
+  </data>
+  <data name="CopyMcpJsonButton.Content" xml:space="preserve">
+    <value>JSON をコピー</value>
+  </data>
+  <data name="AiToolsGuideLink.Content" xml:space="preserve">
+    <value>使い方ガイドを開く</value>
+  </data>
+  <data name="AiTools_Copied" xml:space="preserve">
+    <value>コピーしました。</value>
+  </data>
+  <data name="AiTools_CopyFailed" xml:space="preserve">
+    <value>コピーできませんでした。もう一度お試しください。</value>
+  </data>
 </root>

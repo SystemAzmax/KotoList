@@ -806,4 +806,46 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
   <data name="SyncStatus_LicenseLost" xml:space="preserve">
     <value>Sync was turned off because the Sync add-on purchase couldn't be found. The data on this PC and the files in the sync folder are still there.</value>
   </data>
+  <data name="SettingsAiToolsHeader.Text" xml:space="preserve">
+    <value>AI tools</value>
+  </data>
+  <data name="SettingsAiToolsDescription.Text" xml:space="preserve">
+    <value>Let AI apps on this PC that support MCP, such as Claude, read, add, and change your lists and tasks. Only apps you register can use it. Content that the AI reads may be sent to the AI service of that app.</value>
+  </data>
+  <data name="AiToolsStatus_Checking" xml:space="preserve">
+    <value>Checking the status...</value>
+  </data>
+  <data name="AiToolsStatus_Licensed" xml:space="preserve">
+    <value>AI apps can read, add, and change lists and tasks.</value>
+  </data>
+  <data name="AiToolsStatus_NotLicensed" xml:space="preserve">
+    <value>AI apps can read lists and tasks for free. To add or change them, you need an add-on (one-time purchase). You can check the price on the Microsoft Store purchase screen.</value>
+  </data>
+  <data name="AiToolsStatus_Unknown" xml:space="preserve">
+    <value>Couldn't check whether you have the add-on. AI apps can still read lists and tasks. If you already bought it, choosing Buy won't charge you again.</value>
+  </data>
+  <data name="AiToolsStatus_PurchaseFailed" xml:space="preserve">
+    <value>Couldn't complete the purchase. Check your internet connection and try again.</value>
+  </data>
+  <data name="AiToolsBuyButton.Content" xml:space="preserve">
+    <value>Buy...</value>
+  </data>
+  <data name="SettingsAiToolsCommandLabel.Text" xml:space="preserve">
+    <value>In Claude Code, register KotoList with this command. For apps that use a configuration file, copy the JSON and paste it there.</value>
+  </data>
+  <data name="CopyMcpCommandButton.Content" xml:space="preserve">
+    <value>Copy command</value>
+  </data>
+  <data name="CopyMcpJsonButton.Content" xml:space="preserve">
+    <value>Copy JSON</value>
+  </data>
+  <data name="AiToolsGuideLink.Content" xml:space="preserve">
+    <value>Open the user guide</value>
+  </data>
+  <data name="AiTools_Copied" xml:space="preserve">
+    <value>Copied.</value>
+  </data>
+  <data name="AiTools_CopyFailed" xml:space="preserve">
+    <value>Couldn't copy. Try again.</value>
+  </data>
 </root>

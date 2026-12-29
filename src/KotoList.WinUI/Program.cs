@@ -21,6 +21,20 @@ public static class Program
             return;
         }
 
+#if DEBUG
+        // 開発版で、AI 連携の書くツールを使える・使えないを切り替える。画面は出さずに終わる（docs\BuildGuide.md）
+        if (args is ["ai-tools", var value])
+        {
+            if (!Enum.TryParse<KotoList.Core.Models.AiToolsLicenseState>(value, ignoreCase: true, out var state) || !Enum.IsDefined(state))
+            {
+                Environment.Exit(1);
+            }
+
+            DebugAiToolsEntitlement.SetState(state);
+            return;
+        }
+#endif
+
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(p =>
         {

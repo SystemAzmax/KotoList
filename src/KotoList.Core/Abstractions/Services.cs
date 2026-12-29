@@ -86,6 +86,19 @@ public interface IEntitlementService
 }
 
 /// <summary>
+/// AI 連携（MCP サーバー）の書くツールを使えるかの判定と購入。読むツールは、この判定を通さない。
+/// アプリと MCP サーバーの別々のプロセスで使うので、状態を覚えず、呼ばれるたびに確かめる。
+/// </summary>
+public interface IAiToolsEntitlement
+{
+    /// <summary>書くツールを使えるかを確かめる。オフラインでも、OS が持っているライセンスの情報で答える。</summary>
+    Task<AiToolsLicenseState> GetLicenseAsync();
+
+    /// <summary>購入する（ストアの購入の画面を出す）。ウィンドウのあるアプリの側だけで呼ぶ。</summary>
+    Task<AiToolsPurchaseResult> PurchaseAsync();
+}
+
+/// <summary>
 /// 端末間の同期（同期の形式 3 章。実装は KotoList.Sync の <c>SyncService</c>）。
 /// 同期は同時に 1 つだけ行う（重なって呼ばれたら、前のものが終わるのを待つ）。
 /// </summary>

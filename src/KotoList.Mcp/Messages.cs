@@ -34,6 +34,10 @@ internal static class Messages
 
     public static string Busy => Get(nameof(Busy));
 
+    public static string NotLicensed => Get(nameof(NotLicensed));
+
+    public static string LicenseUnknown => Get(nameof(LicenseUnknown));
+
     public static string InvalidRecurrence(int maximumInterval) =>
         string.Format(CultureInfo.CurrentCulture, Get(nameof(InvalidRecurrence)), maximumInterval);
 

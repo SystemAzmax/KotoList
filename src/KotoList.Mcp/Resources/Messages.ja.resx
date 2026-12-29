@@ -60,4 +60,10 @@
   <data name="SameNameLists" xml:space="preserve">
     <value>「{0}」という名前のリストが {1} つあります。何も変えていません。list_lists で今のリストを確かめ、どのリストにするかを利用者に聞いてから、選ばれたリストの listId と listConfirmed: true を指定して、もう一度試してください。</value>
   </data>
+  <data name="NotLicensed" xml:space="preserve">
+    <value>この操作には「AI 連携」のアドオンが必要です。何も変えていません。ことリストの［設定］→［AI 連携］で購入できます。リストやタスクを読むことは、アドオンが無くてもできます。</value>
+  </data>
+  <data name="LicenseUnknown" xml:space="preserve">
+    <value>「AI 連携」のアドオンを購入しているか、確かめられませんでした。何も変えていません。少し待ってから、もう一度試してください。続くときは、ことリストの［設定］→［AI 連携］で状態を確かめてください。</value>
+  </data>
 </root>

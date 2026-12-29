@@ -41,6 +41,7 @@ internal static class McpHost
         builder.Services.AddSingleton<IAppSettings, LocalAppSettings>();
         builder.Services.AddSingleton<IReminderScheduler, ToastReminderScheduler>();
         builder.Services.AddSingleton<TaskService>();
+        builder.Services.AddAiToolsEntitlement(() => 0); // 購入の画面は、アプリの側だけで出す
         builder.Services.AddKotoListLocalData(Path.Combine(localFolder, "kotolist.db"), createIfMissing: false);
         builder.Services
             .AddKotoListMcpServer($"{version.Major}.{version.Minor}.{version.Build}")

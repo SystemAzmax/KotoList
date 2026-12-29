@@ -60,4 +60,10 @@
   <data name="SameNameLists" xml:space="preserve">
     <value>There are {1} lists named "{0}". Nothing was changed. Call list_lists to get the current lists and ask the user which one to use, then try again with the listId of the chosen list and listConfirmed: true.</value>
   </data>
+  <data name="NotLicensed" xml:space="preserve">
+    <value>This action needs the AI Tools add-on. Nothing was changed. You can buy it in KotoList under Settings &gt; AI tools. Reading lists and tasks works without the add-on.</value>
+  </data>
+  <data name="LicenseUnknown" xml:space="preserve">
+    <value>Couldn't check whether you have the AI Tools add-on. Nothing was changed. Wait a moment and try again. If this keeps happening, check the status in KotoList under Settings &gt; AI tools.</value>
+  </data>
 </root>

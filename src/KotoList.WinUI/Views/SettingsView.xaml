@@ -115,6 +115,36 @@
                 <Button x:Uid="SyncNowButton" Command="{x:Bind Sync.SyncNowCommand}" Style="{StaticResource SettingsButtonStyle}" />
             </StackPanel>
 
+            <!-- AI 連携（docs\ことリスト MCPサーバーの設計メモ.md の 6 章） -->
+            <StackPanel Spacing="8">
+                <TextBlock x:Uid="SettingsAiToolsHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock
+                    x:Uid="SettingsAiToolsDescription"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    AutomationProperties.LiveSetting="Polite"
+                    Text="{x:Bind local:SettingsView.AiToolsStatusText(AiTools.Status), Mode=OneWay}"
+                    TextWrapping="Wrap" />
+                <Button
+                    x:Uid="AiToolsBuyButton"
+                    Command="{x:Bind AiTools.PurchaseCommand}"
+                    Style="{StaticResource SettingsButtonStyle}"
+                    Visibility="{x:Bind AiTools.CanBuy, Mode=OneWay}" />
+                <TextBlock x:Uid="SettingsAiToolsCommandLabel" TextWrapping="Wrap" />
+                <TextBlock
+                    FontFamily="Consolas"
+                    IsTextSelectionEnabled="True"
+                    Text="{x:Bind local:SettingsView.ClaudeCodeCommand}"
+                    TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Uid="CopyMcpCommandButton" Click="CopyMcpCommandButton_Click" Style="{StaticResource SettingsButtonStyle}" />
+                    <Button x:Uid="CopyMcpJsonButton" Click="CopyMcpJsonButton_Click" Style="{StaticResource SettingsButtonStyle}" />
+                </StackPanel>
+                <InfoBar x:Name="AiToolsInfoBar" IsOpen="False" />
+                <HyperlinkButton x:Uid="AiToolsGuideLink" Margin="-12,0,0,0" Click="UserGuideButton_Click" />
+            </StackPanel>
+
             <!-- Microsoft To Do からの取り込み（設計書 9 章）。機能フラグが off なら出さない -->
             <StackPanel Spacing="8" Visibility="{x:Bind local:ShellPage.IsMsTodoImportEnabled}">
                 <TextBlock x:Uid="SettingsMsTodoHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
