@@ -4,7 +4,7 @@ Microsoft Store の「このバージョンの新機能」（listingData の `Re
 
 ## 1.3.0
 
-下書き。アドオン「AI 連携」（[StoreAddOns.md](StoreAddOns.md)）が公開されてから公開する。
+アドオン「AI 連携」（[StoreAddOns.md](StoreAddOns.md)）は、2026-12-30 に公開された。
 
 ### 日本語（ja-jp）
 
