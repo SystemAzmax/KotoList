@@ -3,10 +3,12 @@ using System.Resources;
 
 namespace KotoList.Mcp;
 
-/// <summary>利用者の目に触れるエラーの文（Resources\Messages.resx と Messages.ja.resx）。言語は <see cref="CultureInfo.CurrentUICulture"/>。</summary>
+/// <summary>利用者の目に触れるエラーの文（Resources\Messages.resx と MessagesJa.resx）。言語は <see cref="CultureInfo.CurrentUICulture"/>。</summary>
 internal static class Messages
 {
-    private static readonly ResourceManager Resources = new("KotoList.Mcp.Resources.Messages", typeof(Messages).Assembly);
+    private static readonly ResourceManager English = new("KotoList.Mcp.Resources.Messages", typeof(Messages).Assembly);
+
+    private static readonly ResourceManager Japanese = new("KotoList.Mcp.Resources.MessagesJa", typeof(Messages).Assembly);
 
     public static string DatabaseNotReady => Get(nameof(DatabaseNotReady));
 
@@ -48,6 +50,7 @@ internal static class Messages
         string.Format(CultureInfo.CurrentCulture, Get(nameof(InvalidLimit)), maximum);
 
     private static string Get(string name) =>
-        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja" ? Japanese : English)
+            .GetString(name, CultureInfo.InvariantCulture)
         ?? throw new MissingManifestResourceException($"文字列がありません: {name}");
 }

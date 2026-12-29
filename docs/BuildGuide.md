@@ -121,6 +121,8 @@ $msb = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe
 - バンドルの中に、日本語のリソースのパッケージ（`KotoList.WinUI_<バージョン>_language-ja.msix`）があることを確かめる。
   ビルドツールの「使っていない言語のリソースを除く」処理が日本語まで除いてしまうため、
   csproj で `AppxFilterOutUnusedLanguagesResourceFileMaps` を `False` にしてある。これが無いと、日本語の環境でも英語で表示される
+- `src\KotoList.Mcp` のような参照先のプロジェクトで、日本語の文字列を `～.ja.resx` に置かない。日本語だけの別の DLL（`ja\～.resources.dll`）になり、
+  バンドルに入らず（日本語の環境でも英語になる）、arm64 のビルドも失敗する。`MessagesJa.resx` のように、文化の名前を付けずに本体の DLL に入れる
 - `<拇印>` には、発行元（`Package.appxmanifest` の `Publisher`）と同じ名前の、コード署名用の証明書の拇印を指定する。
   `Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq '<Publisher の値>'` で探す
 - ストアとの関連付けで csproj に足された `GenerateTemporaryStoreCertificate`（使い捨ての証明書でテスト パッケージに署名する設定）は、

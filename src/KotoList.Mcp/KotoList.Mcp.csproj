@@ -5,7 +5,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>KotoList.Mcp</RootNamespace>
-    <!-- Messages.resx は英語。日本語は Messages.ja.resx -->
+    <!-- Messages.resx は英語、MessagesJa.resx は日本語。どちらもこの DLL に入れる。
+         Messages.ja.resx という名前にすると日本語だけの別の DLL になり、ストア用のパッケージ（バンドル）に入らず、arm64 ではビルドも失敗する -->
     <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
 
