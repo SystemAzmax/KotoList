@@ -49,6 +49,23 @@ public class TaskServiceTests
     // ---- まとめて作る・変える（MCP サーバーの書くツール） ----
 
     [Fact]
+    public async Task CompleteAndMove_完了済みでその場に残しているタスクだけを移し_完了日時は変えない()
+    {
+        var completedAt = clock.UtcNow.AddDays(-1);
+        var staying = new TaskItem { Title = "A", IsCompleted = true, CompletedAt = completedAt, StaysInPlace = true };
+        var moved = new TaskItem { Title = "B", IsCompleted = true, CompletedAt = completedAt };
+        items.GetAsync(staying.Id, Arg.Any<CancellationToken>()).Returns(staying);
+        items.GetAsync(moved.Id, Arg.Any<CancellationToken>()).Returns(moved);
+
+        await service.CompleteAndMoveAsync(staying.Id, TestContext.Current.CancellationToken);
+        await service.CompleteAndMoveAsync(moved.Id, TestContext.Current.CancellationToken);
+
+        (staying.StaysInPlace, staying.CompletedAt).ShouldBe((false, completedAt));
+        await items.Received(1).UpsertAsync(staying, Arg.Any<CancellationToken>());
+        await items.DidNotReceive().UpsertAsync(moved, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CreateTask_繰り返しがあって期限が無ければ今日にし_ステップと一緒に1回で保存する()
     {
         var list = new TaskList { Name = "タスク", IsDefault = true, SortKey = "V" };

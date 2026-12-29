@@ -133,7 +133,7 @@ Claude Desktop（`claude_desktop_config.json`）：
 | --- | --- | --- |
 | `create_task` | `title`、`listId`（省略なら既定のリスト）、`note`、`dueDate`、`reminderAt`、`important`、`myDay`、`recurrence`、`steps[]` | `CreateTaskAsync` |
 | `update_task` | `taskId` と変える項目だけ。空にする項目は `clear[]` に名前で渡す。`listId` を渡すと移動 | `EditTaskAsync` |
-| `set_task_completed` | `taskId`、`completed` | `SetCompletedAsync` |
+| `set_task_completed` | `taskId`、`completed`、`moveToCompleted` | `SetCompletedAsync`、`CompleteAndMoveAsync` |
 | `add_step` / `update_step` | `taskId`、`title` / `stepId`、`title`、`completed` | `AddStepAsync` / `EditStepAsync` |
 | `create_list` / `rename_list` | `name` / `listId`、`name` | `CreateListAsync`、`RenameListAsync` |
 
@@ -142,7 +142,7 @@ Claude Desktop（`claude_desktop_config.json`）：
 細かい決まり：
 
 - `create_task` と `update_task` は、指定したすべての項目を 1 回で保存します。途中で失敗しても、中途半端なタスクは残りません。
-- 完了にしたタスクをその場に残すか、すぐ移すかは、アプリの設定（`MoveCompletedTasksImmediately`）に合わせます。
+- 完了にしたタスクをその場に残すか、すぐ移すかは、アプリの設定（`MoveCompletedTasksImmediately`）に合わせます。その場に残したときは、結果の `staysInPlace` で伝えます。利用者が「完了済みに移して」と頼んだときは、`moveToCompleted` でそのタスクだけを移せます。
 - 期限を消すと、繰り返しも外れます（今の決まり）。結果の `recurrenceRemoved` で AI に伝えます。
 - 期限の無いタスクに繰り返しを付けると、今日が期限になります（今の決まり）。
 - 繰り返しのタスクを完了にすると、作られた次の回を `nextOccurrence` で返します。
@@ -152,6 +152,8 @@ Claude Desktop（`claude_desktop_config.json`）：
 - 書くツールは、書いた後の 1 件を返します。AI が結果を確かめられるようにするためです。
 - 同じ名前のものがあっても断らず、前からあるものの ID を返します。`create_task` は `sameTitleTaskIds`（同じリストの未完了のタスク）、`create_list` と `rename_list` は `sameNameListIds` です。
 - `limit` の既定は 50 件、最大は 1,000 件。条件に合う件数（`total`）と、返していない残りの件数（`remaining`）を返します。
+- 検索で、完了しているために返していないタスクがあれば、その件数（`completedMatches`）を返します。
+- 検索とスマートリストの結果には、いくつかのリストのタスクが混ざるので、リストの名前（`listName`）を付けます。
 - 並び順は画面と同じです。`includeCompleted` の既定は `false` で、完了してその場に残しているタスクも除きます。`true` にすると画面に出ている分を返します（`completed` は、いつも完了したタスクを返します）。
 - 繰り返しは `frequency`、`interval`、`daysOfWeek` に分けて返します。値の無い項目は出しません。
 - すべてのツールに `title` と、`readOnlyHint` か `destructiveHint` を付けます。AI のアプリが、書く前に利用者に確認できるようにするためです。`destructiveHint` を付けるのは、前の内容が消える `update_task`、`update_step`、`rename_list` です。
@@ -284,7 +286,7 @@ MCP の部分は、公式の C# SDK [ModelContextProtocol](https://www.nuget.org
 | `KotoList-design.md` | AI 連携の章を足す |
 | `StoreListing.md` | 説明を足す。検索語にほかの製品の名前を入れない決まりは守る |
 | `PrivacyPolicy.md` | 7 章の内容 |
-| `UserGuide.md`、`UserGuide_ja.md` | 登録のしかた、ツールの一覧、頼み方の例、困ったとき（[試用で見つかった問題](MCPサーバー%20試用で見つかった問題.md) の 1、3、4、5） |
+| `UserGuide.md`、`UserGuide_ja.md` | 登録のしかた、ツールの一覧、頼み方の例、困ったとき（[試用で見つかった問題](MCPサーバー%20試用で見つかった問題.md) の 1、3、4、5、7〜10） |
 | `README.md`、`README_ja.md`、`ReleaseNotes.md` | 機能の紹介 |
 | `BuildGuide.md`、`ThirdPartyNotices.txt` | 開発版での試し方、SDK のライセンス |
 

@@ -75,18 +75,17 @@ public sealed partial class ReadTools(
         }
 
         // 「完了済み」は、画面でも完了した順のまま並ぶ
-        var result = smartList == SmartListKind.Completed
-            ? ToResult(found, limit)
-            : ToResult(InScreenOrder(found, includeCompleted), limit);
+        var ordered = smartList == SmartListKind.Completed ? found : InScreenOrder(found, includeCompleted);
+        var result = ToResult(ordered, limit, smartList is null ? null : await GetListNamesAsync(ct).ConfigureAwait(false));
         LogCompleted(logger, "list_tasks", result.Tasks.Count, ToolContext.ElapsedMs(started));
         return result;
     }
 
     [McpServerTool(Name = "search_tasks", Title = "Search tasks", ReadOnly = true, OpenWorld = false)]
-    [Description("Searches all lists for tasks whose title, note or step titles contain the text.")]
+    [Description("Searches all lists for tasks whose title, note or step titles contain the text. If completedMatches is returned, that many completed tasks also match; search again with includeCompleted: true to get them.")]
     public async Task<TasksResult> SearchTasksAsync(
         [Description("Text to search for (partial match; not split into words).")] string query,
-        [Description("Whether to include completed tasks.")] bool includeCompleted = false,
+        [Description("Whether to include completed tasks. Set it to true to find a task to reopen.")] bool includeCompleted = false,
         [Description(LimitDescription)] int limit = DefaultLimit,
         CancellationToken ct = default)
     {
@@ -100,7 +99,12 @@ public sealed partial class ReadTools(
         await context.EnsureReadyAsync(ct).ConfigureAwait(false);
 
         var found = await items.SearchAsync(query, ct).ConfigureAwait(false);
-        var result = ToResult(InScreenOrder(found, includeCompleted), limit);
+        var result = ToResult(InScreenOrder(found, includeCompleted), limit, await GetListNamesAsync(ct).ConfigureAwait(false));
+        if (!includeCompleted && found.Count(t => t.IsCompleted) is > 0 and var completed)
+        {
+            result = result with { CompletedMatches = completed };
+        }
+
         LogCompleted(logger, "search_tasks", result.Tasks.Count, ToolContext.ElapsedMs(started));
         return result;
     }
@@ -140,11 +144,15 @@ public sealed partial class ReadTools(
         }
     }
 
-    private TasksResult ToResult(IEnumerable<TaskItem> found, int limit)
+    private async Task<Dictionary<Guid, string>> GetListNamesAsync(CancellationToken ct) =>
+        (await lists.GetAllAsync(ct).ConfigureAwait(false)).ToDictionary(l => l.Id, l => l.Name);
+
+    /// <param name="listNames">タスクに付けるリストの名前。null なら付けない。</param>
+    private TasksResult ToResult(IEnumerable<TaskItem> found, int limit, Dictionary<Guid, string>? listNames)
     {
         var all = found.ToList();
         var today = clock.Today;
-        return new([.. all.Take(limit).Select(t => TaskSummary.From(t, today))], all.Count, Math.Max(0, all.Count - limit));
+        return new([.. all.Take(limit).Select(t => TaskSummary.From(t, today, listNames?.GetValueOrDefault(t.ListId)))], all.Count, Math.Max(0, all.Count - limit));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Tool}: {Count} 件、{ElapsedMs} ミリ秒")]

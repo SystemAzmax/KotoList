@@ -145,10 +145,13 @@ public sealed partial class WriteTools(
     }
 
     [McpServerTool(Name = "set_task_completed", Title = "Complete or reopen a task", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Marks a task as completed or not completed. Completing a repeating task creates its next occurrence, which is returned as nextOccurrence.")]
+    [Description("Marks a task as completed or not completed. Completing a repeating task creates its next occurrence, which is returned as nextOccurrence. "
+        + "To reopen a task, find it with search_tasks and includeCompleted: true. "
+        + "If the returned task has staysInPlace: true, it is completed but still shown in its original place, not in the Completed section of its list; tell the user that.")]
     public async Task<TaskWriteResult> SetTaskCompletedAsync(
         [Description("ID of the task from list_tasks or search_tasks.")] string taskId,
         [Description("true to complete the task, false to reopen it.")] bool completed,
+        [Description("Set to true only when the user asked to move the task to Completed (完了済み). It also moves a task that is already completed but stays in place. Omit to follow the app's setting. Has no effect when completed is false.")] bool moveToCompleted = false,
         CancellationToken ct = default)
     {
         var started = Stopwatch.GetTimestamp();
@@ -157,7 +160,9 @@ public sealed partial class WriteTools(
 
         // 完了にしたタスクをその場に残すかは、画面で完了にしたときと同じく、アプリの設定に合わせる
         var next = await RunAsync(
-            () => tasks.SetCompletedAsync(id, completed, staysInPlace: !settings.MoveCompletedTasksImmediately, CancellationToken.None),
+            () => completed && moveToCompleted
+                ? tasks.CompleteAndMoveAsync(id, CancellationToken.None)
+                : tasks.SetCompletedAsync(id, completed, staysInPlace: !settings.MoveCompletedTasksImmediately, CancellationToken.None),
             Messages.TaskNotFound).ConfigureAwait(false);
         return await ToResultAsync(
             "set_task_completed", id, started, next is null ? null : TaskSummary.From(next, clock.Today)).ConfigureAwait(false);

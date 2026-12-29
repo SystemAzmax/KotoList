@@ -269,11 +269,28 @@ public sealed class TaskService(
     /// </summary>
     /// <returns>作った次の回のタスク。作らなかったときは null。</returns>
     public Task<TaskItem?> SetCompletedAsync(Guid taskId, bool completed, bool staysInPlace, CancellationToken ct = default) =>
+        SetCompletedAsync(taskId, completed, staysInPlace, movesStayingTask: false, ct);
+
+    /// <summary>
+    /// 完了にして、完了済みに移す。もう完了していて、その場に残しているタスクも移す（そのタスクだけの「完了したタスクを片付ける」）。
+    /// </summary>
+    /// <returns>作った次の回のタスク。作らなかったときは null。</returns>
+    public Task<TaskItem?> CompleteAndMoveAsync(Guid taskId, CancellationToken ct = default) =>
+        SetCompletedAsync(taskId, completed: true, staysInPlace: false, movesStayingTask: true, ct);
+
+    private Task<TaskItem?> SetCompletedAsync(
+        Guid taskId, bool completed, bool staysInPlace, bool movesStayingTask, CancellationToken ct) =>
         RunExclusiveAsync(async () =>
         {
             var item = await GetTaskOrThrowAsync(taskId, ct).ConfigureAwait(false);
             if (item.IsCompleted == completed)
             {
+                if (movesStayingTask && item.StaysInPlace)
+                {
+                    item.StaysInPlace = false;
+                    await items.UpsertAsync(item, ct).ConfigureAwait(false);
+                }
+
                 return null;
             }
 

@@ -195,6 +195,32 @@ public class WriteToolsTests
     }
 
     [Fact]
+    public async Task set_task_completed_その場に残したら伝え_頼まれたら完了済みに移す()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        test.Settings.MoveCompletedTasksImmediately.Returns(false);
+        var list = await test.AddListAsync("仕事", "a");
+        var a = await test.AddTaskAsync(list, "A", "a");
+        var b = await test.AddTaskAsync(list, "B", "b");
+
+        var stayed = await test.CallJsonAsync("set_task_completed", new { taskId = a.Id.ToString(), completed = true });
+        stayed.GetProperty("task").GetProperty("staysInPlace").GetBoolean().ShouldBeTrue();
+
+        // もう完了していて、その場に残っているタスクと、未完了のタスク
+        foreach (var id in new[] { a.Id, b.Id })
+        {
+            var moved = await test.CallJsonAsync("set_task_completed", new { taskId = id.ToString(), completed = true, moveToCompleted = true });
+            moved.GetProperty("task").TryGetProperty("staysInPlace", out _).ShouldBeFalse();
+            var saved = await GetAsync(test, id);
+            (saved.IsCompleted, saved.StaysInPlace).ShouldBe((true, false));
+        }
+
+        // 未完了に戻すときは、移す指定があっても変わらない
+        await test.CallJsonAsync("set_task_completed", new { taskId = a.Id.ToString(), completed = false, moveToCompleted = true });
+        (await GetAsync(test, a.Id)).IsCompleted.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task set_task_completed_繰り返しは次の回を返し_アプリと同時に完了しても次の回は1件だけ()
     {
         await using var test = await McpTestServer.StartAsync();
@@ -353,6 +379,11 @@ public class WriteToolsTests
         await using var test = await McpTestServer.StartAsync();
 
         test.Client.ServerInstructions.ShouldNotBeNull().ShouldContain("ことリスト");
+        foreach (var name in new[] { "今日の予定", "重要", "予定", "すべて", "完了済み" })
+        {
+            test.Client.ServerInstructions.ShouldContain($"({name})");
+        }
+
         var create = (await test.Client.ListToolsAsync(cancellationToken: Ct)).Single(t => t.Name == "create_task").ProtocolTool;
         create.InputSchema.GetProperty("properties").GetProperty("listId").GetProperty("description").GetString()
             .ShouldNotBeNull().ShouldContain("ask the user");

@@ -135,6 +135,44 @@ public class ReadToolsTests
     }
 
     [Fact]
+    public async Task いくつかのリストが混ざる結果には_リストの名前を付ける()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var a = await test.AddListAsync("仕事", "a");
+        var b = await test.AddListAsync("家", "b");
+        await test.AddTaskAsync(a, "審査待ち", "a", t => t.MyDayDate = Today);
+        await test.AddTaskAsync(b, "審査待ち", "b", t => t.MyDayDate = Today);
+
+        ListNames(await test.CallJsonAsync("search_tasks", new { query = "審査" })).ShouldBe(["仕事", "家"], ignoreOrder: true);
+        ListNames(await test.CallJsonAsync("list_tasks", new { smartList = "myDay" })).ShouldBe(["仕事", "家"], ignoreOrder: true);
+
+        // 1 つのリストだけを読むときは、分かっているので付けない
+        (await test.CallJsonAsync("list_tasks", new { listId = a.Id.ToString() })).GetProperty("tasks")[0]
+            .TryGetProperty("listName", out _).ShouldBeFalse();
+
+        static IEnumerable<string?> ListNames(JsonElement result) =>
+            result.GetProperty("tasks").EnumerateArray().Select(t => t.GetProperty("listName").GetString());
+    }
+
+    [Fact]
+    public async Task search_tasks_完了済みにも該当があれば_件数を伝える()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var list = await test.AddListAsync("仕事", "a");
+        await test.AddTaskAsync(list, "報告書", "a", t => t.IsCompleted = true);
+        await test.AddTaskAsync(list, "報告書", "b", t => (t.IsCompleted, t.StaysInPlace) = (true, true));
+
+        var open = await test.CallJsonAsync("search_tasks", new { query = "報告書" });
+        (Titles(open).Count, open.GetProperty("completedMatches").GetInt32()).ShouldBe((0, 2));
+
+        var all = await test.CallJsonAsync("search_tasks", new { query = "報告書", includeCompleted = true });
+        all.TryGetProperty("completedMatches", out _).ShouldBeFalse();
+        all.GetProperty("tasks").EnumerateArray().Count(t => t.TryGetProperty("staysInPlace", out _)).ShouldBe(1);
+
+        (await test.CallJsonAsync("search_tasks", new { query = "無い" })).TryGetProperty("completedMatches", out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task get_task_すべての項目とステップを返す()
     {
         await using var test = await McpTestServer.StartAsync();

@@ -41,6 +41,7 @@ public sealed class ToolContext(
             item.IsImportant,
             item.MyDayDate == clock.Today,
             item.IsCompleted,
+            TaskSummary.StaysInPlaceOrNull(item),
             item.CompletedAt?.ToLocalTime(),
             item.CreatedAt.ToLocalTime(),
             item.UpdatedAt.ToLocalTime(),
