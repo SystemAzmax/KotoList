@@ -47,7 +47,7 @@ Add and change KotoList tasks and lists from AI apps that support MCP, such as C
    - 入れる前に、設定の「エクスポート...」でバックアップを取る
    - 購入の前は、AI のアプリから読めて、追加・変更は断られる
    - 設定の「AI 連携」の「購入...」で購入の画面が出る。購入すると状態が変わり、つないだままの AI のアプリからも追加・変更できる
-3. 1.3.0 を提出する。年齢区分の質問で、デジタル商品の購入を「はい」に変える（[StoreListing.md](StoreListing.md)）
+3. 1.3.0 を提出する（2026-12-30 に済み）。年齢区分の質問で、デジタル商品の購入を「はい」に変える（[StoreListing.md](StoreListing.md)）
 4. 1.3.0 の公開に合わせて、アドオンの可視性を、掲載ページに出す設定に変える
 5. 同じときに、GitHub の Releases に Claude Desktop の拡張機能 `kotolist.mcpb` を出し、使い方ガイドのリンクから入れて動くことを確かめる（[BuildGuide.md](BuildGuide.md)）
 
