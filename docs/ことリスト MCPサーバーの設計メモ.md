@@ -114,6 +114,14 @@ Claude Desktop（`claude_desktop_config.json`）：
 }
 ```
 
+Claude Desktop で確かめたこと（12月29日、Windows のストア形式の版 20.3155.2.0）：
+
+- この登録で、`kotolist-dev` という名前だけで起動できた。フルパスは要らなかった
+- 試した PC では、設定ファイルは `%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\` にあった。Web の記事によくある `%APPDATA%\Claude\` ではない。場所は版によって変わるとみられる
+- 設定の画面に「開発者」（Developer）の項目は無かった。画面から設定ファイルを開く方法は見つかっていない
+- アプリは動いている間もこのファイルを書き換えるので、完全に終了してから（通知領域のアイコンからも終了する）直した
+- 今の[公式の説明](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)にあるのは、拡張機能（`.mcpb`）を設定の画面から入れる方法。設定ファイルは場所を見つけにくく、ほかの設定も入っていて壊しやすいので、**Claude Desktop には `.mcpb` を配るほうがよいかを、段階 3 で調べて決める**
+
 設定画面に、この内容をコピーするボタンを置きます。Windows には、パッケージに入れた MCP サーバーを自動で登録する[仕組み](https://learn.microsoft.com/windows/ai/mcp/servers/mcp-server-overview)がありますが、まだプレビューなので、正式版になってから考えます。
 
 ## 5. 公開するツール
@@ -232,7 +240,7 @@ MCP の部分は、公式の C# SDK [ModelContextProtocol](https://www.nuget.org
 - 開発版を Claude Code に登録して読むツールを使い、問題がないことを確かめた
 - Claude Code と Claude Desktop の登録は別々。Claude Code に登録しても、Claude Desktop のチャットからは見えない。使い方ガイドでは分けて書く
 - 登録していないチャットで頼むと、AI がフォルダーへのアクセスの許可を求め、データベースのファイルを丸ごとコピーして読むことがある。使い方ガイドには、ツールの名前（`list_lists` など）で見分けることと、データベースのファイルへのアクセスは許可しなくてよいことを書く
-- **まだ確かめていないこと：** Claude Desktop からの利用
+- Claude Desktop からの利用は、段階 2 で確かめた
 
 **段階 2 で作ったもの**（2026年12月29日）
 
@@ -245,7 +253,7 @@ MCP の部分は、公式の C# SDK [ModelContextProtocol](https://www.nuget.org
   - 最初の応答まで、初回は約 3 秒、2 回目は約 0.5 秒
 - 確かめる途中で、完了にしても、もう表示した通知が通知センターに残る不具合を見つけて直した（アプリの画面で完了にしたときも同じだった。1.0.0 からある）
 - 開発版を Claude Code から使い、`create_task` でタスクを足せることを確かめた。試用で見つかった問題と、続けて試すことは「[MCP サーバー 試用で見つかった問題](MCP%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC%20%E8%A9%A6%E7%94%A8%E3%81%A7%E8%A6%8B%E3%81%A4%E3%81%8B%E3%81%A3%E3%81%9F%E5%95%8F%E9%A1%8C.md)」に書く
-- **まだ確かめていないこと：** `create_task` 以外の書くツールの AI のアプリからの利用、Claude Desktop からの利用、出た通知を手で押すこと
+- **まだ確かめていないこと：** 出た通知を手で押すこと。書くツールは 7 つとも Claude Code から使えて、Claude Desktop からも読み書きできた（[試用で見つかった問題](MCPサーバー%20試用で見つかった問題.md) の 5 章）
 
 **段階 0 で確かめること**
 
