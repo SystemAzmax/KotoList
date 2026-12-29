@@ -131,8 +131,8 @@ Claude Desktop（`claude_desktop_config.json`）：
 
 | ツール | 引数 | 使う `TaskService` のメソッド |
 | --- | --- | --- |
-| `create_task` | `title`、`listId`（省略なら既定のリスト）、`note`、`dueDate`、`reminderAt`、`important`、`myDay`、`recurrence`、`steps[]` | `CreateTaskAsync` |
-| `update_task` | `taskId` と変える項目だけ。空にする項目は `clear[]` に名前で渡す。`listId` を渡すと移動 | `EditTaskAsync` |
+| `create_task` | `title`、`listId`（省略なら既定のリスト）、`note`、`dueDate`、`reminderAt`、`important`、`myDay`、`recurrence`、`steps[]`、`listConfirmed` | `CreateTaskAsync` |
+| `update_task` | `taskId` と変える項目だけ。空にする項目は `clear[]` に名前で渡す。`listId` を渡すと移動（`listConfirmed` は同上） | `EditTaskAsync` |
 | `set_task_completed` | `taskId`、`completed`、`moveToCompleted` | `SetCompletedAsync`、`CompleteAndMoveAsync` |
 | `add_step` / `update_step` | `taskId`、`title` / `stepId`、`title`、`completed` | `AddStepAsync` / `EditStepAsync` |
 | `create_list` / `rename_list` | `name` / `listId`、`name` | `CreateListAsync`、`RenameListAsync` |
@@ -150,7 +150,8 @@ Claude Desktop（`claude_desktop_config.json`）：
 - 日付は `YYYY-MM-DD`、時刻は時差付きで受け取ります。時差が無ければ PC の時刻とみなします。過ぎた日時のリマインダーは断ります。
 - 同じ項目を変えながら消す指定や、変える項目が 1 つも無い `update_task` は、何も変えずにエラーにします。
 - 書くツールは、書いた後の 1 件を返します。AI が結果を確かめられるようにするためです。
-- 同じ名前のものがあっても断らず、前からあるものの ID を返します。`create_task` は `sameTitleTaskIds`（同じリストの未完了のタスク）、`create_list` と `rename_list` は `sameNameListIds` です。
+- 入れる先と同じ名前のリストがほかにあるとき、`create_task` と、リストを移す `update_task` は、何も変えずに断ります。AI が古い一覧を使っていても、どちらのリストかを利用者に聞けるようにするためです。利用者が選んだあとは、`listConfirmed` を付けて書きます。
+- 作るものと同じ名前のものがあっても断らず、前からあるものの ID を返します。`create_task` は `sameTitleTaskIds`（同じリストの未完了のタスク）、`create_list` と `rename_list` は `sameNameListIds` です。
 - `limit` の既定は 50 件、最大は 1,000 件。条件に合う件数（`total`）と、返していない残りの件数（`remaining`）を返します。
 - 検索で、完了しているために返していないタスクがあれば、その件数（`completedMatches`）を返します。
 - 検索とスマートリストの結果には、いくつかのリストのタスクが混ざるので、リストの名前（`listName`）を付けます。

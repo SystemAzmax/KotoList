@@ -37,6 +37,9 @@ internal static class Messages
     public static string InvalidRecurrence(int maximumInterval) =>
         string.Format(CultureInfo.CurrentCulture, Get(nameof(InvalidRecurrence)), maximumInterval);
 
+    public static string SameNameLists(string name, int count) =>
+        string.Format(CultureInfo.CurrentCulture, Get(nameof(SameNameLists)), name, count);
+
     public static string InvalidLimit(int maximum) =>
         string.Format(CultureInfo.CurrentCulture, Get(nameof(InvalidLimit)), maximum);
 

@@ -57,4 +57,7 @@
   <data name="InvalidRecurrence" xml:space="preserve">
     <value>繰り返しの指定が正しくありません。間隔は 1 から {0} まで、曜日は週単位の繰り返しだけで指定できます。</value>
   </data>
+  <data name="SameNameLists" xml:space="preserve">
+    <value>「{0}」という名前のリストが {1} つあります。何も変えていません。list_lists で今のリストを確かめ、どのリストにするかを利用者に聞いてから、選ばれたリストの listId と listConfirmed: true を指定して、もう一度試してください。</value>
+  </data>
 </root>

@@ -354,6 +354,32 @@ public class WriteToolsTests
     }
 
     [Fact]
+    public async Task 入れる先と同じ名前のリストがほかにある_利用者が選ぶまで何も変えない()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var first = await test.AddListAsync("買い物", "a", isDefault: true);
+        var other = await test.AddListAsync("仕事", "b");
+        var item = await test.AddTaskAsync(other, "卵", "a");
+        var listId = first.Id.ToString();
+        await test.CallJsonAsync("create_task", new { title = "牛乳", listId });
+
+        // AI が一覧を読んだあとで、アプリから同じ名前のリストが足された
+        await test.AddListAsync("買い物", "c");
+        var expected = Messages.SameNameLists("買い物", 2);
+        (await test.CallErrorAsync("create_task", new { title = "パン", listId })).ShouldBe(expected);
+        (await test.CallErrorAsync("update_task", new { taskId = item.Id.ToString(), title = "変えた", listId })).ShouldBe(expected);
+        (await test.App.GetRequiredService<ITaskItemRepository>().GetByListAsync(first.Id, Ct)).Count.ShouldBe(1);
+        (await GetAsync(test, item.Id)).Title.ShouldBe("卵");
+
+        // 利用者が選んだとき、リストの指定が無いとき、今と同じリストのときは断らない
+        await test.CallJsonAsync("create_task", new { title = "パン", listId, listConfirmed = true });
+        await test.CallJsonAsync("create_task", new { title = "バター" });
+        await test.CallJsonAsync("update_task", new { taskId = item.Id.ToString(), listId, listConfirmed = true });
+        await test.CallJsonAsync("update_task", new { taskId = item.Id.ToString(), title = "変えた", listId });
+        (await test.App.GetRequiredService<ITaskItemRepository>().GetByListAsync(first.Id, Ct)).Count.ShouldBe(4);
+    }
+
+    [Fact]
     public async Task create_listとrename_list_同じ名前のリストがあれば_変えたうえで伝える()
     {
         await using var test = await McpTestServer.StartAsync();

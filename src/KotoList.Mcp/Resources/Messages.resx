@@ -57,4 +57,7 @@
   <data name="InvalidRecurrence" xml:space="preserve">
     <value>The recurrence isn't valid. The interval must be between 1 and {0}, and days of the week can be used only with weekly.</value>
   </data>
+  <data name="SameNameLists" xml:space="preserve">
+    <value>There are {1} lists named "{0}". Nothing was changed. Call list_lists to get the current lists and ask the user which one to use, then try again with the listId of the chosen list and listConfirmed: true.</value>
+  </data>
 </root>

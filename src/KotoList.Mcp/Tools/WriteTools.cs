@@ -30,6 +30,9 @@ public sealed partial class WriteTools(
 {
     private const int MaximumInterval = 999;
 
+    private const string ListConfirmedDescription =
+        "Set to true only after the user chose this list from several lists with the same name. Without it, the call fails and changes nothing when another list has the same name.";
+
     private const string ReminderDescription =
         "Date and time of the reminder notification in ISO 8601, such as 2027-01-15T09:00 (this PC's local time) or 2027-01-15T09:00+09:00. Must be in the future.";
 
@@ -49,6 +52,7 @@ public sealed partial class WriteTools(
         [Description("Whether to add the task to My Day for today.")] bool myDay = false,
         [Description("How the task repeats. If there is no due date, it is set to today.")] RecurrenceInput? recurrence = null,
         [Description("Titles of the steps (subtasks), in order.")] IReadOnlyList<string>? steps = null,
+        [Description(ListConfirmedDescription)] bool listConfirmed = false,
         CancellationToken ct = default)
     {
         var started = Stopwatch.GetTimestamp();
@@ -70,6 +74,8 @@ public sealed partial class WriteTools(
             Steps = steps ?? [],
         };
         await context.EnsureReadyAsync(ct).ConfigureAwait(false);
+
+        await CheckListNameIsUniqueAsync(draft.ListId, listConfirmed, ct).ConfigureAwait(false);
 
         // 既定のリストは、アプリが起動時に作る
         var item = await RunAsync(
@@ -95,6 +101,7 @@ public sealed partial class WriteTools(
         [Description("Whether the task is in My Day today.")] bool? myDay = null,
         [Description("How the task repeats. If there is no due date, it is set to today.")] RecurrenceInput? recurrence = null,
         [Description("Fields to empty. Clearing dueDate also removes the recurrence. A field can't be both set and cleared.")] IReadOnlyList<ClearableField>? clear = null,
+        [Description(ListConfirmedDescription)] bool listConfirmed = false,
         CancellationToken ct = default)
     {
         var started = Stopwatch.GetTimestamp();
@@ -135,6 +142,11 @@ public sealed partial class WriteTools(
         await context.EnsureReadyAsync(ct).ConfigureAwait(false);
 
         var before = await items.GetAsync(id, ct).ConfigureAwait(false) ?? throw new McpException(Messages.TaskNotFound);
+        if (edit.ListId != before.ListId)
+        {
+            await CheckListNameIsUniqueAsync(edit.ListId, listConfirmed, ct).ConfigureAwait(false);
+        }
+
         await RunAsync(
             () => tasks.EditTaskAsync(id, edit, CancellationToken.None),
             listId is null ? Messages.TaskNotFound : Messages.ListNotFound).ConfigureAwait(false);
@@ -254,6 +266,24 @@ public sealed partial class WriteTools(
             .Where(l => l.Id != list.Id && IsSameName(l.Name, list.Name))
             .Select(l => l.Id).ToList();
         return same.Count == 0 ? null : same;
+    }
+
+    /// <summary>
+    /// 入れる先と同じ名前のリストがほかにあり、利用者が選んだものでなければ断る。
+    /// AI は前に読んだ一覧を使い回すことがあり、そのあとで足された同じ名前のリストに気付けないため、書く直前に確かめる。
+    /// </summary>
+    /// <param name="listId">入れる先のリスト。null（リストの指定が無い）なら確かめない。</param>
+    private async Task CheckListNameIsUniqueAsync(Guid? listId, bool confirmed, CancellationToken ct)
+    {
+        if (confirmed || listId is not { } id || await lists.GetAsync(id, ct).ConfigureAwait(false) is not { } list)
+        {
+            return;
+        }
+
+        if (await GetSameNameListIdsAsync(list).ConfigureAwait(false) is { } same)
+        {
+            throw new McpException(Messages.SameNameLists(list.Name, same.Count + 1));
+        }
     }
 
     /// <summary>利用者から見て同じ名前か。前後の空白と、大文字と小文字の違いは区別しない。</summary>
