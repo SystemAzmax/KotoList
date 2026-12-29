@@ -142,6 +142,7 @@
                     <Button x:Uid="CopyMcpJsonButton" Click="CopyMcpJsonButton_Click" Style="{StaticResource SettingsButtonStyle}" />
                 </StackPanel>
                 <InfoBar x:Name="AiToolsInfoBar" IsOpen="False" />
+                <TextBlock x:Uid="SettingsAiToolsDesktopLabel" TextWrapping="Wrap" />
                 <HyperlinkButton x:Uid="AiToolsGuideLink" Margin="-12,0,0,0" Click="UserGuideButton_Click" />
             </StackPanel>
 

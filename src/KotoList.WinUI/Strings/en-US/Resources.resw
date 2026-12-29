@@ -839,6 +839,9 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
   <data name="CopyMcpJsonButton.Content" xml:space="preserve">
     <value>Copy JSON</value>
   </data>
+  <data name="SettingsAiToolsDesktopLabel.Text" xml:space="preserve">
+    <value>In Claude Desktop, install the KotoList extension instead of using the command or JSON. See "AI tools" in the user guide.</value>
+  </data>
   <data name="AiToolsGuideLink.Content" xml:space="preserve">
     <value>Open the user guide</value>
   </data>

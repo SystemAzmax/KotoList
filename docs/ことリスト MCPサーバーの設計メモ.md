@@ -132,7 +132,7 @@ Claude Desktop で確かめたこと（12月29日、Windows のストア形式�
 - 配る場所は GitHub の Releases。アプリの更新とは別に差し替えられる。作り方は [BuildGuide.md](BuildGuide.md)
 - ストア版の `kotolist` を起動するものは、`kotolist` が入ったストア版が出てから確かめる（要確認）
 
-設定画面に、この内容をコピーするボタンを置きます。Windows には、パッケージに入れた MCP サーバーを自動で登録する[仕組み](https://learn.microsoft.com/windows/ai/mcp/servers/mcp-server-overview)がありますが、まだプレビューなので、正式版になってから考えます。
+設定画面に、コマンドと JSON をコピーするボタンと、Claude Desktop では拡張機能を入れること（入れ方は使い方ガイド）の案内を置きます。Windows には、パッケージに入れた MCP サーバーを自動で登録する[仕組み](https://learn.microsoft.com/windows/ai/mcp/servers/mcp-server-overview)がありますが、まだプレビューなので、正式版になってから考えます。
 
 ## 5. 公開するツール
 

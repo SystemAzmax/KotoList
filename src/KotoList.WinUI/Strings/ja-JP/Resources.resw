@@ -839,6 +839,9 @@
   <data name="CopyMcpJsonButton.Content" xml:space="preserve">
     <value>JSON をコピー</value>
   </data>
+  <data name="SettingsAiToolsDesktopLabel.Text" xml:space="preserve">
+    <value>Claude Desktop では、コマンドや JSON は使わず、拡張機能を入れます。入れ方は、使い方ガイドの「AI 連携」にあります。</value>
+  </data>
   <data name="AiToolsGuideLink.Content" xml:space="preserve">
     <value>使い方ガイドを開く</value>
   </data>
