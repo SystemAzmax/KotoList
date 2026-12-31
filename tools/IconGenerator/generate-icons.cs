@@ -9,10 +9,12 @@
 // 使い方（.NET 10 SDK のファイルベース実行）:
 //   dotnet run tools/IconGenerator/generate-icons.cs -- <出力フォルダー>
 //   dotnet run tools/IconGenerator/generate-icons.cs -- --package src/KotoList.WinUI/Assets
+//   dotnet run tools/IconGenerator/generate-icons.cs -- --addon artifacts/store-images
 //
 // 出力先だけを指定したとき: KotoList.ico（16～256px）、256px と 1024px の PNG、確認用の preview.png
 // --package: ストア版のパッケージ画像（67 枚。種類と大きさは StoreReleaseKit の build-package-images.ps1 と同じ）と
 //            exe とウィンドウ用の KotoList.ico を作る。確認用の %TEMP%\KotoListIcon\preview-package.png も作る。
+// --addon: ストアのアドオン「AI 連携」のアイコン（addon-ai-tools.png。300×300）を作る。
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -23,8 +25,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 bool package = args.Length > 0 && args[0] == "--package";
-string outDir = package
-    ? (args.Length > 1 ? args[1] : throw new ArgumentException("--package の後に出力フォルダーを指定してください。"))
+bool addOn = args.Length > 0 && args[0] == "--addon";
+string outDir = package || addOn
+    ? (args.Length > 1 ? args[1] : throw new ArgumentException($"{args[0]} の後に出力フォルダーを指定してください。"))
     : args.Length > 0 ? args[0] : Directory.GetCurrentDirectory();
 Directory.CreateDirectory(outDir);
 
@@ -33,6 +36,10 @@ var thread = new Thread(() =>
     if (package)
     {
         IconFactory.RunPackage(outDir);
+    }
+    else if (addOn)
+    {
+        IconFactory.RunAddOn(outDir);
     }
     else
     {
@@ -54,6 +61,41 @@ static class IconFactory
         SavePng(Render(DrawIcon, 1024), Path.Combine(outDir, "KotoList-1024.png"));
         SavePng(RenderPreview(), Path.Combine(outDir, "preview.png"));
         Console.WriteLine("done: " + outDir);
+    }
+
+    // ---------- ストアのアドオンのアイコン ----------
+
+    /// <summary>アドオンのアイコンの大きさ。Partner Center は、ちょうど 300×300 の PNG だけを受け取る。</summary>
+    const int AddOnIconSize = 300;
+
+    public static void RunAddOn(string outDir)
+    {
+        string path = Path.Combine(outDir, "addon-ai-tools.png");
+        SavePng(Render(DrawAddOnIcon, AddOnIconSize), path);
+        Console.WriteLine("done: " + path);
+    }
+
+    /// <summary>AI 連携: アプリのアイコンの右下に、紫の丸ときらめきの印（AI）を付ける。</summary>
+    static void DrawAddOnIcon(DrawingContext dc, double s)
+    {
+        DrawIcon(dc, s);
+
+        // 座標は 256 x 256 のもの
+        dc.PushTransform(new ScaleTransform(s / 256, s / 256));
+        var center = new Point(191, 191);
+        dc.DrawEllipse(Solid(Colors.White), null, center, 62, 62);
+        dc.DrawEllipse(Stops(new Point(0, 0), new Point(1, 1), (0, C(0xFF8B5CF6)), (1, C(0xFFDB2777))), null, center, 55, 55);
+        Sparkle(184, 197, 36);
+        Sparkle(217, 163, 15);
+        dc.Pop();
+
+        // 4 つの角がとがった星。へこんだ辺は、中心の近くに引き寄せた曲線で描く
+        void Sparkle(double x, double y, double r)
+        {
+            double c = r * 0.14;
+            dc.DrawGeometry(Solid(Colors.White), null, Geometry.Parse(FormattableString.Invariant(
+                $"M {x},{y - r} Q {x + c},{y - c} {x + r},{y} Q {x + c},{y + c} {x},{y + r} Q {x - c},{y + c} {x - r},{y} Q {x - c},{y - c} {x},{y - r} Z")));
+        }
     }
 
     // ---------- ストア版のパッケージ画像 ----------

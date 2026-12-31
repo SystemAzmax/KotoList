@@ -262,6 +262,13 @@ exe とウィンドウのアイコン（`src\KotoList.WinUI\Assets\KotoList.ico`
    dotnet run tools/IconGenerator/generate-icons.cs -- --package src/KotoList.WinUI/Assets
    ```
 
+3. ストアのアドオン「AI 連携」のアイコン（`addon-ai-tools.png`、300 x 300）を作る。アプリのアイコンに印を重ねて描くので、
+   絵柄を変えたら作り直し、Partner Center にも入れ直す（[StoreAddOns.md](StoreAddOns.md)）
+
+   ```powershell
+   dotnet run tools/IconGenerator/generate-icons.cs -- --addon artifacts/store-images
+   ```
+
 - 画像の種類や大きさを変えたときは、`Package.appxmanifest` の指定も合わせて確認する
 - ストアのページの「ストアのロゴ」には、手順 1 の 1024px の PNG を 300 x 300 などに縮小して使う
 

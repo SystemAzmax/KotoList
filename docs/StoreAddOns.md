@@ -39,6 +39,9 @@ AI のアプリ（Claude など、MCP に対応したもの）から、ことリ
 Add and change KotoList tasks and lists from AI apps that support MCP, such as Claude, on your Windows PC. Reading lists and tasks is free without this add-on. Buy once, use forever.
 ```
 
+アイコン（Icon。ちょうど 300 × 300 の PNG）: `artifacts/store-images/addon-ai-tools.png`（Git の管理外）を、日本語と英語の両方に入れる。
+任意の項目だが、入れないと、Microsoft Store アプリの「ライブラリ」で空の枠になる（2026-12-31 に確かめた）。画像の作り方は [BuildGuide.md](BuildGuide.md) の「アイコンとパッケージ画像の作り直し」。
+
 ## 公開の順番
 
 1. アドオンを提出し、公開されるのを待つ（2026-12-29 に提出し、2026-12-30 に公開された）
