@@ -19,8 +19,14 @@ public sealed partial class MainWindow : Window
     /// <summary>開いている間に、日付が変わったかを確かめる間隔。</summary>
     private static readonly TimeSpan DayCheckInterval = TimeSpan.FromMinutes(1);
 
+    /// <summary>ウィンドウの最小の幅（拡大率 100% のときの px）。メニューを開いたままでも、設定の画面のボタンが 1 列で収まる幅。</summary>
+    private const double MinimumWidth = 520;
+
     private readonly ILogger<MainWindow> logger = App.Services.GetRequiredService<ILogger<MainWindow>>();
     private readonly DispatcherQueueTimer dayCheckTimer;
+
+    /// <summary>最小の幅を決めたときの拡大率。まだ決めていなければ 0。</summary>
+    private double minimumWidthScale;
 
     public MainWindow()
     {
@@ -38,6 +44,14 @@ public sealed partial class MainWindow : Window
             AppWindow.SetIcon(iconPath);
         }
         AppWindow.Resize(new SizeInt32(1200, 780));
+
+        // 最小の幅。拡大率は画面を読み込んだあとに分かり、拡大率の違うモニターへ移すと変わる
+        ((FrameworkElement)Content).Loaded += (sender, _) =>
+        {
+            var xamlRoot = ((FrameworkElement)sender).XamlRoot;
+            ApplyMinimumWidth(xamlRoot.RasterizationScale);
+            xamlRoot.Changed += (root, _) => ApplyMinimumWidth(root.RasterizationScale);
+        };
 
         ApplyTheme(App.Services.GetRequiredService<IAppSettings>().Theme);
 
@@ -106,6 +120,19 @@ public sealed partial class MainWindow : Window
             AppTheme.Dark => TitleBarTheme.Dark,
             _ => TitleBarTheme.UseDefaultAppMode,
         };
+    }
+
+    /// <summary>ウィンドウの最小の幅を、画面の拡大率に合わせて決める。</summary>
+    private void ApplyMinimumWidth(double scale)
+    {
+        // XamlRoot.Changed は大きさが変わったときにも来るので、拡大率が変わったときだけ決め直す
+        if (scale == minimumWidthScale || AppWindow.Presenter is not OverlappedPresenter presenter)
+        {
+            return;
+        }
+
+        minimumWidthScale = scale;
+        presenter.PreferredMinimumWidth = (int)Math.Ceiling(MinimumWidth * scale);
     }
 
     /// <summary>日付が変わっていたら、一覧を読み込み直す。失敗しても、次の間隔でまた試す。</summary>

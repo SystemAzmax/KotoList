@@ -11,8 +11,8 @@
         <Style x:Key="SettingsButtonStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
             <Setter Property="Width" Value="180" />
         </Style>
-        <!-- 「アプリの情報」のボタン。ほかのボタンと同じ幅にし、文字がそれより長いときは、UniformWrapPanel がそろえた幅まで広げる -->
-        <Style x:Key="AppInfoButtonStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
+        <!-- UniformWrapPanel に並べるボタン。ほかのボタンと同じ幅にし、文字がそれより長いときは、UniformWrapPanel がそろえた幅まで広げる -->
+        <Style x:Key="SettingsWrapButtonStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
             <Setter Property="MinWidth" Value="180" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
         </Style>
@@ -142,10 +142,10 @@
                     IsTextSelectionEnabled="True"
                     Text="{x:Bind local:SettingsView.ClaudeCodeCommand}"
                     TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button x:Uid="CopyMcpCommandButton" Click="CopyMcpCommandButton_Click" Style="{StaticResource SettingsButtonStyle}" />
-                    <Button x:Uid="CopyMcpJsonButton" Click="CopyMcpJsonButton_Click" Style="{StaticResource SettingsButtonStyle}" />
-                </StackPanel>
+                <local:UniformWrapPanel HorizontalAlignment="Left" MaxColumns="2" Spacing="8">
+                    <Button x:Uid="CopyMcpCommandButton" Click="CopyMcpCommandButton_Click" Style="{StaticResource SettingsWrapButtonStyle}" />
+                    <Button x:Uid="CopyMcpJsonButton" Click="CopyMcpJsonButton_Click" Style="{StaticResource SettingsWrapButtonStyle}" />
+                </local:UniformWrapPanel>
                 <InfoBar x:Name="AiToolsInfoBar" IsOpen="False" />
                 <TextBlock x:Uid="SettingsAiToolsDesktopLabel" TextWrapping="Wrap" />
                 <HyperlinkButton x:Uid="AiToolsGuideLink" Margin="-12,0,0,0" Click="UserGuideButton_Click" />
@@ -167,22 +167,22 @@
                 x:Uid="SettingsBackupDescription"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 TextWrapping="Wrap" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="ExportButton" x:Uid="ExportButton" Click="ExportButton_Click" Style="{StaticResource SettingsButtonStyle}" />
-                <Button x:Name="ImportButton" x:Uid="ImportButton" Click="ImportButton_Click" Style="{StaticResource SettingsButtonStyle}" />
-            </StackPanel>
+            <local:UniformWrapPanel HorizontalAlignment="Left" MaxColumns="2" Spacing="8">
+                <Button x:Name="ExportButton" x:Uid="ExportButton" Click="ExportButton_Click" Style="{StaticResource SettingsWrapButtonStyle}" />
+                <Button x:Name="ImportButton" x:Uid="ImportButton" Click="ImportButton_Click" Style="{StaticResource SettingsWrapButtonStyle}" />
+            </local:UniformWrapPanel>
             <InfoBar x:Name="BackupInfoBar" IsOpen="False" />
 
             <!-- アプリの情報（StoreReleaseKit の「アプリの情報」の 6 つのボタン。この順に並べる）。
                  幅が足りなければ、文字が切れないように列を減らす -->
             <TextBlock x:Uid="SettingsAboutHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <local:UniformWrapPanel HorizontalAlignment="Left" MaxColumns="3" Spacing="8">
-                <Button x:Uid="AboutButton" Click="AboutButton_Click" Style="{StaticResource AppInfoButtonStyle}" />
-                <Button x:Uid="LicenseButton" Click="LicenseButton_Click" Style="{StaticResource AppInfoButtonStyle}" />
-                <Button x:Uid="UserGuideButton" Click="UserGuideButton_Click" Style="{StaticResource AppInfoButtonStyle}" />
-                <Button x:Uid="ReleaseNotesButton" Click="ReleaseNotesButton_Click" Style="{StaticResource AppInfoButtonStyle}" />
-                <Button x:Uid="MoreAppsButton" Click="MoreAppsButton_Click" Style="{StaticResource AppInfoButtonStyle}" />
-                <Button x:Uid="RateAppButton" Click="RateAppButton_Click" Style="{StaticResource AppInfoButtonStyle}" />
+                <Button x:Uid="AboutButton" Click="AboutButton_Click" Style="{StaticResource SettingsWrapButtonStyle}" />
+                <Button x:Uid="LicenseButton" Click="LicenseButton_Click" Style="{StaticResource SettingsWrapButtonStyle}" />
+                <Button x:Uid="UserGuideButton" Click="UserGuideButton_Click" Style="{StaticResource SettingsWrapButtonStyle}" />
+                <Button x:Uid="ReleaseNotesButton" Click="ReleaseNotesButton_Click" Style="{StaticResource SettingsWrapButtonStyle}" />
+                <Button x:Uid="MoreAppsButton" Click="MoreAppsButton_Click" Style="{StaticResource SettingsWrapButtonStyle}" />
+                <Button x:Uid="RateAppButton" Click="RateAppButton_Click" Style="{StaticResource SettingsWrapButtonStyle}" />
             </local:UniformWrapPanel>
             <!-- プライバシーポリシー（リンク先は表示言語ごとに Resources.resw の NavigateUri で決める） -->
             <HyperlinkButton x:Uid="PrivacyPolicyLink" Margin="-12,0,0,0" />
