@@ -20,6 +20,21 @@
 
     <!-- 設定画面（設計書 7.7） -->
     <ScrollViewer>
+        <VisualStateManager.VisualStateGroups>
+            <!-- 選択欄の最小の幅。ウィンドウが狭いときは 180 のままにして、右端が切れないようにする -->
+            <VisualStateGroup>
+                <VisualState>
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="600" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="LanguageComboBox.MinWidth" Value="260" />
+                        <Setter Target="StartupListComboBox.MinWidth" Value="260" />
+                        <Setter Target="SyncTargetComboBox.MinWidth" Value="260" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <StackPanel MaxWidth="720" Padding="24,16,24,24" HorizontalAlignment="Left" Spacing="8">
             <TextBlock x:Uid="SettingsTitle" Margin="0,0,0,8" Style="{StaticResource TitleTextBlockStyle}" />
 
@@ -39,7 +54,7 @@
             <ComboBox
                 x:Name="LanguageComboBox"
                 x:Uid="LanguageComboBox"
-                MinWidth="260"
+                MinWidth="180"
                 SelectedIndex="{x:Bind local:SettingsView.LanguageIndex(ViewModel.DisplayLanguage), Mode=TwoWay, BindBack=SetLanguageIndex}">
                 <ComboBoxItem x:Uid="LanguageSystemItem" />
                 <ComboBoxItem x:Name="LanguageJapaneseItem" />
@@ -62,8 +77,9 @@
             <!-- 起動時に表示するリスト -->
             <TextBlock x:Uid="SettingsStartupHeader" Margin="0,16,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <ComboBox
+                x:Name="StartupListComboBox"
                 x:Uid="StartupListComboBox"
-                MinWidth="260"
+                MinWidth="180"
                 ItemsSource="{x:Bind ViewModel.StartupChoices}"
                 SelectedItem="{x:Bind ViewModel.StartupList, Mode=TwoWay}">
                 <ComboBox.ItemTemplate>
@@ -94,8 +110,9 @@
                     TextWrapping="Wrap" />
                 <!-- 項目の並びは SyncTarget の値と同じ（同期しない、OneDrive、iCloud Drive） -->
                 <ComboBox
+                    x:Name="SyncTargetComboBox"
                     x:Uid="SyncTargetComboBox"
-                    MinWidth="260"
+                    MinWidth="180"
                     SelectedIndex="{x:Bind local:SettingsView.SyncTargetIndex(Sync.Target), Mode=TwoWay, BindBack=SetSyncTargetIndex}">
                     <ComboBoxItem x:Uid="SyncTargetOffItem" />
                     <ComboBoxItem x:Uid="SyncTargetOneDriveItem" />
