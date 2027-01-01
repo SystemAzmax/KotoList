@@ -84,6 +84,31 @@ public class AppInfoFilesTests
     }
 
     /// <summary>
+    /// 「リリースノート」で開くファイルが、日本語版と英語版ともリポジトリの docs フォルダーにあり、
+    /// 同じバージョンが同じ順に並んでいることを検証します。
+    /// </summary>
+    [Fact]
+    public void ReleaseNotes_docsフォルダー_日本語版と英語版のバージョンがそろっている()
+    {
+        var english = ReleaseNotesVersions("ReleaseNotes.md");
+        var japanese = ReleaseNotesVersions("ReleaseNotes_ja.md");
+
+        english.ShouldNotBeEmpty();
+        japanese.ShouldBe(english);
+    }
+
+    /// <summary>
+    /// 「ほかのアプリ」で開くストアの一覧の発行元の名前が、マニフェストの発行元の表示名と同じであることを検証します。
+    /// </summary>
+    [Fact]
+    public void StorePublisherName_マニフェスト_発行元の表示名と同じ()
+    {
+        LoadManifest("Package.appxmanifest").Descendants()
+            .Single(e => e.Name.LocalName == "PublisherDisplayName").Value
+            .ShouldBe(AppAboutInfo.STORE_PUBLISHER_NAME);
+    }
+
+    /// <summary>
     /// パッケージのリソースのアプリ名（スタートメニューの名前）が、<see cref="AppDisplayName"/> と同じであることを検証します。
     /// </summary>
     [Theory]
@@ -178,6 +203,13 @@ public class AppInfoFilesTests
     /// </summary>
     private static string ExecutionAlias(XDocument manifest) =>
         manifest.Descendants().Single(e => e.Name.LocalName == "ExecutionAlias").Attribute("Alias")!.Value;
+
+    /// <summary>
+    /// リリースノートのバージョンの見出し（「## 1.0.0」の形）を、上から順に返します。
+    /// </summary>
+    private static List<string> ReleaseNotesVersions(string fileName) =>
+        [.. File.ReadLines(Path.Combine(RepoRoot, "docs", fileName))
+            .Where(l => l.StartsWith("## ", StringComparison.Ordinal))];
 
     private static string FindRepoRoot()
     {

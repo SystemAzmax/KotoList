@@ -91,10 +91,67 @@ public class AppAboutInfoTests
     /// 使い方ガイドの URL が、このアプリのリポジトリの docs フォルダーのガイドを指すことを検証します。
     /// </summary>
     [Fact]
-    public void UserGuideBaseUrl_リポジトリのdocsフォルダー_使い方ガイドを指す()
+    public void DocumentsBaseUrl_リポジトリのdocsフォルダー_使い方ガイドを指す()
     {
-        var url = AppAboutInfo.CreateUserGuideUrl(AppAboutInfo.USER_GUIDE_BASE_URL, CultureInfo.GetCultureInfo("en-US"));
+        var url = AppAboutInfo.CreateUserGuideUrl(AppAboutInfo.DOCUMENTS_BASE_URL, CultureInfo.GetCultureInfo("en-US"));
 
         url.ShouldBe("https://github.com/SystemAzmax/KotoList/blob/master/docs/UserGuide.md");
+    }
+
+    /// <summary>
+    /// 表示言語が日本語なら日本語版、それ以外なら英語版のリリースノートの URL になることを検証します。
+    /// </summary>
+    [Theory]
+    [InlineData("https://example.com/docs", "ja-JP", "https://example.com/docs/ReleaseNotes_ja.md")]
+    [InlineData("https://example.com/docs/", "ja", "https://example.com/docs/ReleaseNotes_ja.md")]
+    [InlineData("https://example.com/docs", "en-US", "https://example.com/docs/ReleaseNotes.md")]
+    [InlineData("https://example.com/docs", "fr-FR", "https://example.com/docs/ReleaseNotes.md")]
+    public void CreateReleaseNotesUrl_表示言語_日本語なら日本語版でそれ以外は英語版を返す(string baseUrl, string cultureName, string expected)
+    {
+        var url = AppAboutInfo.CreateReleaseNotesUrl(baseUrl, CultureInfo.GetCultureInfo(cultureName));
+
+        url.ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// 「リリースノート」で開く URL が、このアプリのリポジトリの docs フォルダーのファイルを指すことを検証します。
+    /// </summary>
+    [Theory]
+    [InlineData("ja-JP", "https://github.com/SystemAzmax/KotoList/blob/master/docs/ReleaseNotes_ja.md")]
+    [InlineData("en-US", "https://github.com/SystemAzmax/KotoList/blob/master/docs/ReleaseNotes.md")]
+    public void DocumentsBaseUrl_リポジトリのdocsフォルダー_リリースノートを指す(string cultureName, string expected)
+    {
+        var url = AppAboutInfo.CreateReleaseNotesUrl(AppAboutInfo.DOCUMENTS_BASE_URL, CultureInfo.GetCultureInfo(cultureName));
+
+        url.ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// 「ほかのアプリ」で開く URL が、日本語なら開発者のサイト、それ以外ならストアの発行元の一覧になることを検証します。
+    /// 発行元の名前の日本語は、URL に使える形に直します。
+    /// </summary>
+    [Theory]
+    [InlineData("ja-JP", "https://systemazmax.com/apps/")]
+    [InlineData("en-US", "https://apps.microsoft.com/search/publisher?name=%E3%81%82%E3%81%9A%E3%81%BE%E5%B1%8B")]
+    [InlineData("fr-FR", "https://apps.microsoft.com/search/publisher?name=%E3%81%82%E3%81%9A%E3%81%BE%E5%B1%8B")]
+    public void CreateMoreAppsUrl_表示言語_日本語なら開発者のサイトでそれ以外はストアの一覧を返す(string cultureName, string expected)
+    {
+        var url = AppAboutInfo.CreateMoreAppsUrl(
+            AppAboutInfo.APP_LIST_URL,
+            AppAboutInfo.STORE_PUBLISHER_NAME,
+            CultureInfo.GetCultureInfo(cultureName));
+
+        url.ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// 「アプリを評価する」で開く URL が、このアプリのストア ID の評価の画面を指すことを検証します。
+    /// </summary>
+    [Fact]
+    public void CreateStoreReviewUrl_このアプリのストアID_評価とレビューの画面を指す()
+    {
+        var url = AppAboutInfo.CreateStoreReviewUrl(AppAboutInfo.STORE_ID);
+
+        url.ShouldBe("ms-windows-store://review/?ProductId=9NQ5PCX50XZ7");
     }
 }

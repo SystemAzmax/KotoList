@@ -30,7 +30,25 @@ public static class AppInfoProvider
     /// 表示言語（日本語なら日本語版、それ以外は英語版）の使い方ガイドの URL を取得します。
     /// </summary>
     public static string UserGuideUrl =>
-        AppAboutInfo.CreateUserGuideUrl(AppAboutInfo.USER_GUIDE_BASE_URL, StringsCulture);
+        AppAboutInfo.CreateUserGuideUrl(AppAboutInfo.DOCUMENTS_BASE_URL, StringsCulture);
+
+    /// <summary>
+    /// 表示言語（日本語なら日本語版、それ以外は英語版）のリリースノートの URL を取得します。
+    /// </summary>
+    public static string ReleaseNotesUrl =>
+        AppAboutInfo.CreateReleaseNotesUrl(AppAboutInfo.DOCUMENTS_BASE_URL, StringsCulture);
+
+    /// <summary>
+    /// 開発者のほかのアプリを紹介するページの URL を取得します。
+    /// 日本語なら開発者のサイト、それ以外は Microsoft Store の発行元のアプリの一覧です。
+    /// </summary>
+    public static string MoreAppsUrl =>
+        AppAboutInfo.CreateMoreAppsUrl(AppAboutInfo.APP_LIST_URL, AppAboutInfo.STORE_PUBLISHER_NAME, StringsCulture);
+
+    /// <summary>
+    /// Microsoft Store の、このアプリの評価とレビューを書く画面の URL を取得します。
+    /// </summary>
+    public static string StoreReviewUrl => AppAboutInfo.CreateStoreReviewUrl(AppAboutInfo.STORE_ID);
 
     /// <summary>画面の文字列（resw）の言語。日本語の resw が選ばれていれば ja-JP、それ以外は en-US。</summary>
     private static CultureInfo StringsCulture

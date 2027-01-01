@@ -395,7 +395,7 @@ public sealed partial class SettingsView : UserControl
         return await DialogQueue.ShowAsync(dialog) == ContentDialogResult.Primary;
     }
 
-    // ---- アプリの情報（StoreReleaseKit の「アプリの情報」の 3 つのボタン） ----
+    // ---- アプリの情報（StoreReleaseKit の「アプリの情報」の 6 つのボタン） ----
 
     /// <summary>
     /// 「このアプリについて」ボタンのクリックイベントを処理します。
@@ -434,9 +434,38 @@ public sealed partial class SettingsView : UserControl
     /// 「使い方」ボタンのクリックイベントを処理します。
     /// 表示言語の使い方ガイドを、既定のブラウザーで開きます。
     /// </summary>
-    private async void UserGuideButton_Click(object sender, RoutedEventArgs e)
+    private async void UserGuideButton_Click(object sender, RoutedEventArgs e) =>
+        await OpenPageAsync(AppInfoProvider.UserGuideUrl, "UserGuide_Title", "UserGuide_OpenFailed");
+
+    /// <summary>
+    /// 「リリースノート」ボタンのクリックイベントを処理します。
+    /// 表示言語のリリースノートを、既定のブラウザーで開きます。
+    /// </summary>
+    private async void ReleaseNotesButton_Click(object sender, RoutedEventArgs e) =>
+        await OpenPageAsync(AppInfoProvider.ReleaseNotesUrl, "ReleaseNotes_Title", "ReleaseNotes_OpenFailed");
+
+    /// <summary>
+    /// 「ほかのアプリ」ボタンのクリックイベントを処理します。
+    /// 開発者のほかのアプリを紹介するページを、既定のブラウザーで開きます。
+    /// </summary>
+    private async void MoreAppsButton_Click(object sender, RoutedEventArgs e) =>
+        await OpenPageAsync(AppInfoProvider.MoreAppsUrl, "MoreApps_Title", "MoreApps_OpenFailed");
+
+    /// <summary>
+    /// 「アプリを評価する」ボタンのクリックイベントを処理します。
+    /// Microsoft Store の、このアプリの評価とレビューの画面を開きます。
+    /// </summary>
+    private async void RateAppButton_Click(object sender, RoutedEventArgs e) =>
+        await OpenPageAsync(AppInfoProvider.StoreReviewUrl, "RateApp_Title", "RateApp_OpenFailed");
+
+    /// <summary>
+    /// ページを、既定のブラウザーか Microsoft Store アプリで開きます。開けなかったときは、メッセージを表示します。
+    /// </summary>
+    /// <param name="url">開くページの URL。AppInfoProvider が作ったものだけを渡します。</param>
+    /// <param name="titleKey">メッセージのタイトル（ボタンの名前）のリソースの名前。</param>
+    /// <param name="openFailedKey">開けなかったときのメッセージの 1 行目のリソースの名前。</param>
+    private async Task OpenPageAsync(string url, string titleKey, string openFailedKey)
     {
-        var url = AppInfoProvider.UserGuideUrl;
         try
         {
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
@@ -445,8 +474,8 @@ public sealed partial class SettingsView : UserControl
         {
             LogOpenFailed(logger, url, ex);
             await ShowMessageAsync(
-                Strings.GetString("UserGuide_Title"),
-                Strings.GetString("UserGuide_OpenFailed")
+                Strings.GetString(titleKey),
+                Strings.GetString(openFailedKey)
                 + "\n\n" + Format("OpenFailed_Url", url)
                 + "\n" + Format("OpenFailed_Detail", ex.Message));
         }

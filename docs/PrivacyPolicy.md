@@ -5,7 +5,7 @@
 ## 日本語
 
 制定日: 2026 年 12 月 11 日
-改定日: 2026 年 12 月 29 日（バージョン 1.3.0 の AI 連携と、アドオンの購入について書き足しました）
+改定日: 2027 年 1 月 2 日（「アプリの情報」のボタンなどで開くページについて書き足しました）
 
 SystemAzmax（以下「開発者」）は、Windows 用アプリ「ことリスト」（英語名: KotoList、以下「本アプリ」）における
 利用者の情報の取り扱いについて、次のとおり定めます。
@@ -66,6 +66,19 @@ Microsoft Store からインストールした場合、これらの情報は、�
 設定の「バックアップ」で「エクスポート」を選んだときに書き出す JSON ファイルは、利用者が選んだ場所に保存されます。
 開発者に送信されることはありません。このファイルは、本アプリをアンインストールしても削除されません。
 
+### ボタンで開くページ
+
+設定の画面にある次のボタンやリンクを押すと、Web ブラウザーや Microsoft Store アプリでページを開きます。
+押さないかぎり、本アプリがこれらのページを開くことはありません。
+
+- 「使い方」「リリースノート」「プライバシーポリシー」と、「AI 連携」の「使い方ガイドを開く」: GitHub のページ
+- 「ほかのアプリ」: 開発者の Web サイト（systemazmax.com）。表示の言語が日本語以外のときは、Microsoft Store の Web ページ
+- 「アプリを評価する」: Microsoft Store の評価とレビューの画面
+
+本アプリが、利用者の情報をこれらのページに渡すことはありません。
+開いたページでの情報の取り扱いは、それぞれのサイトやサービスの方針に従います。
+開発者の Web サイトでは、Google アナリティクスなどのアクセス解析を使っています。
+
 ### Microsoft の製品が扱う情報
 
 Windows、Microsoft Store、OneDrive、Microsoft アカウントのサインイン、Microsoft Graph など、Microsoft の製品やサービスが扱う情報は、
@@ -95,7 +108,7 @@ iCloud for Windows と iCloud Drive など、Apple の製品やサービスが�
 ## English
 
 Effective date: December 11, 2026
-Last updated: December 29, 2026 (added AI tools in version 1.3.0 and add-on purchases)
+Last updated: January 2, 2027 (added the pages opened from buttons such as those under "App info")
 
 This privacy policy describes how SystemAzmax (the "developer") handles user information
 in KotoList (Japanese name: ことリスト; the "app"), an app for Windows.
@@ -155,6 +168,19 @@ The app checks whether you have the add-on through the Microsoft Store features 
 
 When you choose "Export" under "Backup" in Settings, the JSON file is saved to the location you choose.
 It is never sent to the developer. This file is not deleted when you uninstall the app.
+
+### Pages Opened from the App
+
+The following buttons and links in Settings open a page in your web browser or the Microsoft Store app.
+The app never opens these pages unless you select one of them.
+
+- "User guide", "Release notes", "Privacy policy", and "Open the user guide" under "AI tools": pages on GitHub
+- "More apps": a Microsoft Store web page, or the developer's website (systemazmax.com) if the display language is Japanese
+- "Rate this app": the ratings and reviews page in the Microsoft Store
+
+The app does not pass user information to these pages.
+Information on the pages you open is handled in accordance with the policies of each site or service.
+The developer's website uses analytics services such as Google Analytics.
 
 ### Information Handled by Microsoft Products
 

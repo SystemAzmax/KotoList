@@ -65,7 +65,7 @@ iPhone・iPad・Mac 版は、App Store で配布している別のアプリで�
 
 ### 新機能
 
-[リリースノート](ReleaseNotes.md) の、そのバージョンの日本語の文面を使う。
+[日本語版のリリースノート](ReleaseNotes_ja.md) の、そのバージョンのコードブロックの中身をそのまま使う。
 
 ### 宣伝用の画像（16:9 Super hero art）
 
@@ -119,7 +119,7 @@ KotoList for iPhone, iPad, and Mac is a separate app on the App Store. To sync w
 
 ### What's new
 
-[リリースノート](ReleaseNotes.md) の、そのバージョンの英語の文面を使う。
+[英語版のリリースノート](ReleaseNotes.md) の、そのバージョンのコードブロックの中身をそのまま使う。
 
 ## 認定の注意事項（Notes for certification）
 
