@@ -96,6 +96,9 @@ public sealed partial class SyncViewModel : ObservableObject
     /// <summary>変え終わった同期先の番号（<see cref="targetVersion"/> と違う間は、同期先を変えている途中）。</summary>
     private int settledTargetVersion;
     private bool launched;
+
+    /// <summary>起動したときに同期の設定を読めなかったか（前面に戻ったときに、もう一度試す）。</summary>
+    private bool launchFailed;
     private Task? loop;
     private int suspended;
     private bool requestedWhileRunning;
@@ -192,6 +195,7 @@ public sealed partial class SyncViewModel : ObservableObject
     /// </summary>
     public async Task OnLaunchedAsync()
     {
+        launchFailed = false;
         try
         {
             await LoadSettingsAsync();
@@ -201,6 +205,7 @@ public sealed partial class SyncViewModel : ObservableObject
             // 同期の状態を読めなくても、端末の中のデータでそのまま使える
             LogFailed(log, ex);
             Status = SyncStatus.Failed;
+            launchFailed = true;
             return;
         }
 
@@ -250,6 +255,10 @@ public sealed partial class SyncViewModel : ObservableObject
         {
             // 「消された可能性がある」ものを「あとで」にしたあとは、前面に戻るたびには聞かない（起動したときと「今すぐ同期」で聞く）
             _ = SyncAsync(isUserRequest: false, asksAboutPending: !pendingPostponed);
+        }
+        else if (launchFailed)
+        {
+            _ = OnLaunchedAsync();
         }
     }
 

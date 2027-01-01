@@ -761,4 +761,22 @@ public class SyncViewModelTests
 
     private void SetICloudSettings() =>
         sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(new SyncSettings(SyncTarget.ICloudDrive, ICloudFolder, null));
+
+    [Fact]
+    public async Task 起動したときに同期の設定を読めなければ_前面に戻ったときにもう一度試す()
+    {
+        var fails = true;
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(_ => fails
+            ? throw new IOException()
+            : new SyncSettings(SyncTarget.OneDrive, "C:\\sync", null));
+        await viewModel.OnLaunchedAsync();
+        viewModel.Status.ShouldBe(SyncStatus.Failed);
+
+        fails = false;
+        viewModel.OnActivated();
+
+        viewModel.Target.ShouldBe(SyncTarget.OneDrive);
+        await sync.Received(1).SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>());
+        viewModel.OnDeactivated();
+    }
 }

@@ -887,4 +887,26 @@
   <data name="AiTools_CopyFailed" xml:space="preserve">
     <value>コピーできませんでした。もう一度お試しください。</value>
   </data>
+  <data name="OperationError_Title" xml:space="preserve">
+    <value>操作を完了できませんでした</value>
+  </data>
+  <data name="OperationError_NotFound" xml:space="preserve">
+    <value>対象のタスクやリストが見つかりませんでした。ほかの端末や AI のアプリで削除された可能性があります。一覧を最新の内容にしました。</value>
+  </data>
+  <data name="OperationError_Busy" xml:space="preserve">
+    <value>ほかの処理がデータを使っているため、保存できませんでした。少し待ってから、もう一度試してください。</value>
+  </data>
+  <data name="OperationError_Storage" xml:space="preserve">
+    <value>データを読み書きできませんでした。ディスクの空き容量を確かめてから、もう一度試してください。</value>
+  </data>
+  <data name="Backup_ExportInvalid" xml:space="preserve">
+    <value>データのつながりに問題があり、読み込めないバックアップになるため、書き出しをやめました。</value>
+  </data>
+  <data name="Startup_Failed" xml:space="preserve">
+    <value>データの準備ができなかったため、起動できませんでした。少し待ってから、もう一度開いてください。続くときは、PC を再起動してください。
+
+アンインストールすると、リストとタスクが消えます。
+
+詳細: {0}</value>
+  </data>
 </root>

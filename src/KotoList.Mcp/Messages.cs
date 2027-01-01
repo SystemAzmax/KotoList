@@ -49,6 +49,12 @@ internal static class Messages
     public static string InvalidLimit(int maximum) =>
         string.Format(CultureInfo.CurrentCulture, Get(nameof(InvalidLimit)), maximum);
 
+    public static string TextTooLong(int maximum) =>
+        string.Format(CultureInfo.CurrentCulture, Get(nameof(TextTooLong)), maximum);
+
+    public static string TooManySteps(int maximum) =>
+        string.Format(CultureInfo.CurrentCulture, Get(nameof(TooManySteps)), maximum);
+
     private static string Get(string name) =>
         (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja" ? Japanese : English)
             .GetString(name, CultureInfo.InvariantCulture)

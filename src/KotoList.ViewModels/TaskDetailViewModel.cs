@@ -95,21 +95,39 @@ public sealed partial class TaskDetailViewModel : ObservableObject
 
         Item = item;
         Refresh(item.Model);
+
+        // 完了の切り替えに失敗したときは、値が同じままでもチェックの表示だけが変わっているので、いつも知らせて元に戻す
+        OnPropertyChanged(nameof(IsCompleted));
     }
 
     /// <summary>
-    /// 同期でほかの端末の変更を受け取ったあとに呼ぶ。タイトルとメモを編集・保存していなければ、
-    /// 受け取ったタイトルとメモにする（編集中なら、編集中の内容を残す。同期の形式 3.10）。
+    /// 同期でほかの端末の変更を受け取ったあとに呼ぶ。タイトルとメモのうち、編集・保存していないほうを、
+    /// 受け取った内容にする（編集中のほうは、編集中の内容を残す。同期の形式 3.10）。
     /// </summary>
     internal void AcceptReceivedText()
     {
-        if (HasUnsavedChanges || SaveTitleCommand.IsRunning || SaveNoteCommand.IsRunning || SaveChangesCommand.IsRunning)
+        if (SaveChangesCommand.IsRunning)
         {
             return;
         }
 
-        Title = savedTitle = Item.Model.Title;
-        Note = savedNote = Item.Model.Note ?? "";
+        if (!SaveTitleCommand.IsRunning)
+        {
+            if (Title.Trim() == savedTitle)
+            {
+                Title = savedTitle = Item.Model.Title;
+            }
+            else if (string.IsNullOrWhiteSpace(Title))
+            {
+                // 空のまま編集を終えたら、受け取ったタイトルに戻す
+                savedTitle = Item.Model.Title;
+            }
+        }
+
+        if (!SaveNoteCommand.IsRunning && Note == savedNote)
+        {
+            Note = savedNote = Item.Model.Note ?? "";
+        }
     }
 
     /// <summary>
@@ -121,15 +139,13 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         var title = Title.Trim();
         if (title.Length > 0 && title != savedTitle)
         {
-            savedTitle = title;
-            await ApplyAsync(id => taskService.RenameTaskAsync(id, title));
+            await ApplyTitleAsync(title);
         }
 
         var note = Note;
         if (note != savedNote)
         {
-            savedNote = note;
-            await ApplyAsync(id => taskService.SetNoteAsync(id, note));
+            await ApplyNoteAsync(note);
         }
     }
 
@@ -212,8 +228,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             return;
         }
 
-        savedTitle = title;
-        await ApplyAsync(id => taskService.RenameTaskAsync(id, title));
+        await ApplyTitleAsync(title);
     }
 
     /// <summary>編集中のメモを保存する。</summary>
@@ -226,8 +241,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             return;
         }
 
-        savedNote = note;
-        await ApplyAsync(id => taskService.SetNoteAsync(id, note));
+        await ApplyNoteAsync(note);
     }
 
     /// <summary>編集中のタイトルとメモを保存する（別のタスクに切り替えるときなど）。</summary>
@@ -263,8 +277,17 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         }
 
         NewStepTitle = "";
-        var step = await taskService.AddStepAsync(TaskId, title);
-        Steps.Add(new TaskStepViewModel(step));
+        try
+        {
+            var step = await taskService.AddStepAsync(TaskId, title);
+            Steps.Add(new TaskStepViewModel(step));
+        }
+        catch when (NewStepTitle.Length == 0)
+        {
+            // 足せなかったときは、入力を戻す（続けて次を入力していたら、そちらを残す）
+            NewStepTitle = title;
+            throw;
+        }
     }
 
     private bool CanAddStep() => !string.IsNullOrWhiteSpace(NewStepTitle);
@@ -277,8 +300,16 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             return;
         }
 
-        var saved = await taskService.SetStepCompletedAsync(step.Id, !step.IsCompleted);
-        step.IsCompleted = saved.IsCompleted;
+        try
+        {
+            var saved = await taskService.SetStepCompletedAsync(step.Id, !step.IsCompleted);
+            step.IsCompleted = saved.IsCompleted;
+        }
+        catch
+        {
+            step.RefreshIsCompleted();
+            throw;
+        }
     }
 
     /// <summary>編集中のステップのタイトルを保存する。空にしたときは元に戻す。</summary>
@@ -303,8 +334,17 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             return;
         }
 
+        var previous = step.SavedTitle;
         step.SavedTitle = title;
-        await taskService.RenameStepAsync(step.Id, title);
+        try
+        {
+            await taskService.RenameStepAsync(step.Id, title);
+        }
+        catch when (step.SavedTitle == title)
+        {
+            step.SavedTitle = previous;
+            throw;
+        }
     }
 
     [RelayCommand]
@@ -317,6 +357,38 @@ public sealed partial class TaskDetailViewModel : ObservableObject
 
         await taskService.DeleteStepAsync(step.Id);
         Steps.Remove(step);
+    }
+
+    /// <summary>タイトルを保存する。失敗したら、まだ保存していないことにする（次に保存するときに、もう一度試す）。</summary>
+    private async Task ApplyTitleAsync(string title)
+    {
+        var previous = savedTitle;
+        savedTitle = title;
+        try
+        {
+            await ApplyAsync(id => taskService.RenameTaskAsync(id, title));
+        }
+        catch when (savedTitle == title)
+        {
+            savedTitle = previous;
+            throw;
+        }
+    }
+
+    /// <summary>メモを保存する。失敗したときは <see cref="ApplyTitleAsync"/> と同じ。</summary>
+    private async Task ApplyNoteAsync(string note)
+    {
+        var previous = savedNote;
+        savedNote = note;
+        try
+        {
+            await ApplyAsync(id => taskService.SetNoteAsync(id, note));
+        }
+        catch when (savedNote == note)
+        {
+            savedNote = previous;
+            throw;
+        }
     }
 
     private async Task ApplyAsync(Func<Guid, Task<TaskItem>> update)

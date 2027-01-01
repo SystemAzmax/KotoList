@@ -426,4 +426,30 @@ public class WriteToolsTests
     private static List<(Guid Id, string Title, bool Completed)> Steps(JsonElement result) =>
         [.. result.GetProperty("task").GetProperty("steps").EnumerateArray()
             .Select(s => (s.GetProperty("id").GetGuid(), s.GetProperty("title").GetString()!, s.GetProperty("completed").GetBoolean()))];
+
+    [Fact]
+    public async Task 長すぎる文と多すぎるステップ_何も変えずに断る()
+    {
+        await using var test = await McpTestServer.StartAsync();
+        var list = await test.AddListAsync("仕事", "a", isDefault: true);
+        var task = await test.AddTaskAsync(list, "A", "V");
+        var id = task.Id.ToString();
+        var tooLong = new string('あ', 501);
+
+        (await test.CallErrorAsync("create_task", new { title = tooLong })).ShouldBe(Messages.TextTooLong(500));
+        (await test.CallErrorAsync("create_task", new { title = "B", note = new string('a', 10_001) })).ShouldBe(Messages.TextTooLong(10_000));
+        (await test.CallErrorAsync("create_task", new { title = "B", steps = Enumerable.Repeat("s", 101).ToArray() })).ShouldBe(Messages.TooManySteps(100));
+        (await test.CallErrorAsync("update_task", new { taskId = id, note = new string('a', 10_001) })).ShouldBe(Messages.TextTooLong(10_000));
+        (await test.CallErrorAsync("create_list", new { name = tooLong })).ShouldBe(Messages.TextTooLong(500));
+        (await test.CallErrorAsync("search_tasks", new { query = tooLong })).ShouldBe(Messages.TextTooLong(500));
+
+        // ちょうど上限までは入る
+        var full = (await test.CallJsonAsync("create_task", new
+        {
+            title = new string('あ', 500),
+            note = new string('a', 10_000),
+            steps = Enumerable.Repeat("s", 100).ToArray(),
+        })).GetProperty("task").GetProperty("id").GetString();
+        (await test.CallErrorAsync("add_step", new { taskId = full, title = "s" })).ShouldBe(Messages.TooManySteps(100));
+    }
 }

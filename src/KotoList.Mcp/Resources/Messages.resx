@@ -66,4 +66,10 @@
   <data name="LicenseUnknown" xml:space="preserve">
     <value>Couldn't check whether you have the AI Tools add-on. Nothing was changed. Wait a moment and try again. If this keeps happening, check the status in KotoList under Settings &gt; AI tools.</value>
   </data>
+  <data name="TextTooLong" xml:space="preserve">
+    <value>The text is too long. Use up to {0} characters. Nothing was changed.</value>
+  </data>
+  <data name="TooManySteps" xml:space="preserve">
+    <value>A task can have up to {0} steps. Nothing was changed.</value>
+  </data>
 </root>

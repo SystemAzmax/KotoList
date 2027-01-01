@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using KotoList.Core.Services;
 using Microsoft.Extensions.Logging;
 
 namespace KotoList.WinUI.Services;
@@ -19,6 +20,8 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
     /// <summary>ログを残す日数。</summary>
     private const int RetentionDays = 7;
+
+    private static readonly string UserProfilePath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     private readonly string directory;
     private readonly LogLevel minimumLevel;
@@ -54,7 +57,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
             .AppendLine(message);
         if (exception is not null)
         {
-            text.AppendLine(exception.ToString());
+            text.AppendLine(LogText.HideUserProfile(exception.ToString(), UserProfilePath));
         }
 
         var path = Path.Combine(directory, $"{prefix}-{now:yyyyMMdd}.log");

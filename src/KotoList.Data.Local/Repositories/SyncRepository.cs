@@ -118,6 +118,13 @@ public sealed class SyncRepository(IDbContextFactory<KotoListDbContext> factory)
             .Where(s => taskIds.Contains(s.TaskId))
             .ToListAsync(ct).ConfigureAwait(false);
         var existingById = existing.ToDictionary(s => s.Id);
+
+        // ほかのタスクのステップと ID がぶつかったもの（ふつうは起きない）。足すと主キーの重複で、同期がずっと失敗する
+        var receivedIds = tasks.Where(r => !r.Task.IsDeleted).SelectMany(r => r.Steps).Select(s => s.Id).Distinct().ToList();
+        var usedByOthers = (await db.Steps.IgnoreQueryFilters()
+            .Where(s => receivedIds.Contains(s.Id) && !taskIds.Contains(s.TaskId))
+            .Select(s => s.Id)
+            .ToListAsync(ct).ConfigureAwait(false)).ToHashSet();
         var kept = new HashSet<Guid>();
 
         foreach (var record in tasks)
@@ -125,7 +132,7 @@ public sealed class SyncRepository(IDbContextFactory<KotoListDbContext> factory)
             var steps = record.Task.IsDeleted ? [] : record.Steps;
             foreach (var step in steps)
             {
-                if (!kept.Add(step.Id))
+                if (usedByOthers.Contains(step.Id) || !kept.Add(step.Id))
                 {
                     continue; // 同じ ID が 2 つあれば先のもの（同期の形式 2.8）
                 }

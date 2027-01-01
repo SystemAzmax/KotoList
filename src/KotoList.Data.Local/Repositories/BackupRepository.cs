@@ -1,5 +1,6 @@
 using KotoList.Core.Abstractions;
 using KotoList.Core.Models;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace KotoList.Data.Local.Repositories;
@@ -10,6 +11,13 @@ public sealed class BackupRepository(IDbContextFactory<KotoListDbContext> factor
     public async Task<BackupSnapshot> ReadAllAsync(CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct).ConfigureAwait(false);
+
+        // 3 つの表を同じ時点の内容で読む（間にほかのプロセスが変えると、リストの無いタスクなどが入るため）。
+        // 読むだけなので、書き込みのロックを取らない deferred にする
+        await db.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using var tx = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
+        await db.Database.UseTransactionAsync(tx, ct).ConfigureAwait(false);
+
         var lists = await db.Lists.AsNoTracking().OrderBy(l => l.SortKey).ToListAsync(ct).ConfigureAwait(false);
         var tasks = await db.Tasks.AsNoTracking().OrderBy(t => t.ListId).ThenBy(t => t.SortKey).ToListAsync(ct).ConfigureAwait(false);
         var steps = await db.Steps.AsNoTracking().OrderBy(s => s.TaskId).ThenBy(s => s.SortKey).ToListAsync(ct).ConfigureAwait(false);

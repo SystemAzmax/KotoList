@@ -713,7 +713,7 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public async Task ReloadAfterSync_詳細ペインは編集していなければ受け取ったタイトルとメモにし_編集中なら残す()
+    public async Task ReloadAfterSync_詳細ペインのタイトルとメモのうち_編集していないほうを受け取った内容にし_編集中のほうは残す()
     {
         var task = new TaskItem { ListId = workList.Id, Title = "前のタイトル", Note = "前のメモ", SortKey = "V" };
         items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [task]);
@@ -736,7 +736,7 @@ public class MainViewModelTests
         await viewModel.ReloadAfterSyncAsync();
 
         detail.Note.ShouldBe("編集中");
-        detail.Title.ShouldBe("受け取ったタイトル");
+        detail.Title.ShouldBe("また受け取った");
     }
 
     [Fact]

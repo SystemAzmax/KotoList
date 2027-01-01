@@ -24,6 +24,9 @@ public sealed partial class TaskStepViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsCompleted { get; set; }
 
+    /// <summary>完了の切り替えに失敗したとき、チェックの表示を今の値に戻すために呼ぶ。</summary>
+    internal void RefreshIsCompleted() => OnPropertyChanged(nameof(IsCompleted));
+
     /// <summary>保存済みのタイトル。編集を取り消すときに戻す。</summary>
     internal string SavedTitle { get; set; }
 }

@@ -19,6 +19,12 @@ public sealed partial class MainWindow : Window
     /// <summary>開いている間に、日付が変わったかを確かめる間隔。</summary>
     private static readonly TimeSpan DayCheckInterval = TimeSpan.FromMinutes(1);
 
+    /// <summary>タイトル バーで、検索ボックスのほかに使う幅（アイコン、余白、最小化・最大化・閉じるボタン）。</summary>
+    private const double TitleBarReservedWidth = 280;
+
+    /// <summary>起動したときの大きさ（拡大率 100% のときの px）。</summary>
+    private static readonly SizeInt32 InitialSize = new(1200, 780);
+
     /// <summary>ウィンドウの最小の幅（拡大率 100% のときの px）。メニューを開いたままでも、設定の画面のボタンが 1 列で収まる幅。</summary>
     private const double MinimumWidth = 520;
 
@@ -43,7 +49,7 @@ public sealed partial class MainWindow : Window
         {
             AppWindow.SetIcon(iconPath);
         }
-        AppWindow.Resize(new SizeInt32(1200, 780));
+        ApplyInitialBounds();
 
         // 最小の幅。拡大率は画面を読み込んだあとに分かり、拡大率の違うモニターへ移すと変わる
         ((FrameworkElement)Content).Loaded += (sender, _) =>
@@ -79,6 +85,21 @@ public sealed partial class MainWindow : Window
         dayCheckTimer.Start();
         Closed += (_, _) => dayCheckTimer.Stop();
     }
+
+    /// <summary>画面を出して、いちばん手前にする（最小化していたら元に戻す）。</summary>
+    public void BringToFront()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+        {
+            presenter.Restore();
+        }
+
+        Activate();
+        NativeWindow.BringToFront(WinRT.Interop.WindowNative.GetWindowHandle(this));
+    }
+
+    /// <summary>操作に失敗したことを知らせ、一覧を読み直す。</summary>
+    public Task ShowOperationErrorAsync(OperationErrorKind kind) => Shell.ShowOperationErrorAsync(kind);
 
     /// <summary>タスクを開く（通知から開いたとき）。</summary>
     public Task ShowTaskAsync(Guid taskId) => Shell.ShowTaskAsync(taskId);
@@ -122,6 +143,21 @@ public sealed partial class MainWindow : Window
         };
     }
 
+    /// <summary>起動したときの大きさを、画面の拡大率に合わせて決める。</summary>
+    private void ApplyInitialBounds()
+    {
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        var scale = NativeWindow.GetScale(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        var bounds = WindowBounds.FitInitial(
+            AppWindow.Position.X,
+            AppWindow.Position.Y,
+            InitialSize.Width,
+            InitialSize.Height,
+            scale,
+            new WindowBounds(area.X, area.Y, area.Width, area.Height));
+        AppWindow.MoveAndResize(new RectInt32(bounds.X, bounds.Y, bounds.Width, bounds.Height));
+    }
+
     /// <summary>ウィンドウの最小の幅を、画面の拡大率に合わせて決める。</summary>
     private void ApplyMinimumWidth(double scale)
     {
@@ -150,6 +186,12 @@ public sealed partial class MainWindow : Window
 
     [LoggerMessage(Level = LogLevel.Error, Message = "日付が変わったあとの一覧の読み込み直しに失敗しました")]
     private static partial void LogDayChangeRefreshFailed(ILogger logger, Exception exception);
+
+    /// <summary>
+    /// 検索ボックスの最小の幅を決める。ウィンドウが狭いときは、アイコンと最小化・閉じるボタンの間に収まるまで縮める。
+    /// </summary>
+    private void AppTitleBar_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        SearchBox.MinWidth = Math.Clamp(e.NewSize.Width - TitleBarReservedWidth, 160, 320);
 
     private void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
         Shell.ViewModel.SearchCommand.Execute(args.QueryText);

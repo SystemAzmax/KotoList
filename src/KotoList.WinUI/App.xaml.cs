@@ -14,6 +14,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Microsoft.Windows.AppNotifications;
+using Microsoft.Windows.ApplicationModel.Resources;
 using Windows.Storage;
 
 namespace KotoList.WinUI;
@@ -38,6 +39,11 @@ public partial class App : Application
     /// <summary>通知を押して起動したのに通知の内容が届かないとき、画面を出すまで待つ時間。</summary>
     private static readonly TimeSpan NotificationWaitTimeout = TimeSpan.FromSeconds(5);
 
+    private static App? instance;
+
+    /// <summary>もう一度起動された（2 つ目のアプリから知らされた）か。別のスレッドで変わる。</summary>
+    private static volatile bool activatedAgain;
+
     private readonly IHost host;
     private readonly ILogger<App> logger;
 
@@ -55,8 +61,23 @@ public partial class App : Application
         InitializeComponent();
         host = BuildHost();
         logger = host.Services.GetRequiredService<ILogger<App>>();
-        UnhandledException += (_, e) => LogUnhandledException(logger, e.Exception);
+        UnhandledException += (_, e) =>
+        {
+            // async void の処理とコマンドの例外は、先に ErrorHandlingSynchronizationContext で受けている
+            if (TryHandleOperationError(e.Exception))
+            {
+                e.Handled = true;
+                return;
+            }
+
+            LogUnhandledException(logger, e.Exception);
+        };
+        instance = this;
     }
+
+    /// <summary>通知を押して起動されたか。</summary>
+    internal static bool IsNotificationLaunch =>
+        Environment.GetCommandLineArgs().Any(a => a.Contains(NotificationActivationArgument, StringComparison.Ordinal));
 
     /// <summary>DI のサービス。</summary>
     public static IServiceProvider Services => ((App)Current).host.Services;
@@ -76,10 +97,27 @@ public partial class App : Application
         var version = Windows.ApplicationModel.Package.Current.Id.Version;
         LogLaunched(logger, $"{version.Major}.{version.Minor}.{version.Build}.{version.Revision}", activated.Kind);
 
-        await host.StartAsync();
+        try
+        {
+            await host.StartAsync();
 
-        // データベースを最新のスキーマにしてから画面を出す
-        await host.Services.GetRequiredService<LocalDatabaseInitializer>().InitializeAsync();
+            // データベースを最新のスキーマにしてから画面を出す
+            await host.Services.GetRequiredService<LocalDatabaseInitializer>().InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            // 画面を出せないまま動き続けないよう、知らせて終わる
+            LogInitializeFailed(logger, ex);
+            var strings = new ResourceLoader();
+            NativeWindow.ShowError(
+                AppInfoProvider.GetProductName(),
+                string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    strings.GetString("Startup_Failed"),
+                    $"{ex.GetType().Name} (0x{ex.HResult:X8})"));
+            ExitWithoutWindow();
+            return;
+        }
 
         // 画面を出すかどうかは起動の理由で決めるので、ここではまだ出さない
         window = new MainWindow();
@@ -91,7 +129,7 @@ public partial class App : Application
         {
             await HandleNotificationAsync(notification.Arguments);
         }
-        else if (Environment.GetCommandLineArgs().Any(a => a.Contains(NotificationActivationArgument, StringComparison.Ordinal)))
+        else if (IsNotificationLaunch)
         {
             // 通知の内容は NotificationInvoked で届く。届かなかったときは画面を出す
             await Task.Delay(NotificationWaitTimeout);
@@ -106,8 +144,57 @@ public partial class App : Application
 
             // 通知の予約が消えていても元に戻るよう、起動のたびに予約し直す。
             // 通知の処理だけで起動したときは、処理のあとすぐ終了して予約し直しが途中で止まるおそれがあるので行わない
-            await host.Services.GetRequiredService<TaskService>().RescheduleRemindersAsync();
+            try
+            {
+                await host.Services.GetRequiredService<TaskService>().RescheduleRemindersAsync();
+            }
+            catch (Exception ex) when (OperationError.Classify(ex) is not null)
+            {
+                // 予約は前のまま残っていることが多く、次の起動でまた行うので、知らせずに記録だけする
+                LogRescheduleFailed(logger, ex);
+            }
         }
+    }
+
+    /// <summary>
+    /// もう一度起動されたとき（2 つ目のアプリから知らされたとき）に、画面を手前に出す。別のスレッドで呼ばれる。
+    /// </summary>
+    internal static void OnActivatedAgain()
+    {
+        // 画面を出す準備の途中なら、印だけを見て出す（HandleNotificationAsync）か、準備ができてから出す
+        activatedAgain = true;
+        if (instance is { } app)
+        {
+            app.dispatcherQueue?.TryEnqueue(async () =>
+            {
+                await app.ready.Task;
+                app.window!.BringToFront();
+            });
+        }
+    }
+
+    /// <summary>
+    /// 想定できる失敗（対象が消えていた、データが使用中、読み書きできない）なら、利用者に知らせて一覧を読み直す。
+    /// アプリは終わらず、そのまま使い続けられる。画面のスレッドで呼ぶ。
+    /// </summary>
+    /// <returns>知らせたか。false なら想定していない例外。</returns>
+    internal static bool TryHandleOperationError(Exception exception)
+    {
+        if (instance is not { window: { Visible: true } window } app || OperationError.Classify(exception) is not { } kind)
+        {
+            return false;
+        }
+
+        LogOperationFailed(app.logger, kind, exception);
+        _ = window.ShowOperationErrorAsync(kind);
+        return true;
+    }
+
+    /// <summary>画面を出さずに終わる。</summary>
+    private void ExitWithoutWindow()
+    {
+        SingleInstance.Release();
+        Exit();
     }
 
     private void OnNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)
@@ -144,9 +231,13 @@ public partial class App : Application
             {
                 await window.ReloadTasksAsync();
             }
+            else if (activatedAgain)
+            {
+                window.Activate();
+            }
             else
             {
-                Exit();
+                ExitWithoutWindow();
             }
         }
         catch (Exception ex)
@@ -154,7 +245,14 @@ public partial class App : Application
             LogNotificationFailed(logger, ex);
             if (!window.Visible)
             {
-                Exit();
+                if (activatedAgain)
+                {
+                    window.Activate();
+                }
+                else
+                {
+                    ExitWithoutWindow();
+                }
             }
         }
     }
@@ -333,6 +431,15 @@ public partial class App : Application
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "処理されなかった例外")]
     private static partial void LogUnhandledException(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "データの準備ができないため、起動できませんでした")]
+    private static partial void LogInitializeFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "操作に失敗しました: {Kind}")]
+    private static partial void LogOperationFailed(ILogger logger, OperationErrorKind kind, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "リマインダーを予約し直せませんでした")]
+    private static partial void LogRescheduleFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "通知の処理に失敗しました")]
     private static partial void LogNotificationFailed(ILogger logger, Exception exception);

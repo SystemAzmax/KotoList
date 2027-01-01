@@ -17,8 +17,46 @@ public sealed class BackupService(
     /// <summary>今の形式の版。これより新しい版のファイルは読まない。</summary>
     public const int CurrentVersion = 1;
 
+    /// <summary>
+    /// 全データを JSON のファイルに書き出す。同じフォルダーの一時ファイルに書き、書き終わってから置き換えるので、
+    /// 途中で失敗しても、前からあるファイルは変わらない。
+    /// </summary>
+    /// <returns>書き出した内容。</returns>
+    /// <exception cref="InvalidBackupException">書き出しても読み込めないデータがある。</exception>
+    public async Task<BackupFile> ExportToFileAsync(string path, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+
+        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            BackupFile file;
+            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
+            {
+                file = await ExportAsync(stream, ct).ConfigureAwait(false);
+            }
+
+            File.Move(temporary, path, overwrite: true);
+            return file;
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // 消せなくても、もとの失敗のほうを知らせる
+            }
+
+            throw;
+        }
+    }
+
     /// <summary>全データを JSON で書き出す。</summary>
     /// <returns>書き出した内容。</returns>
+    /// <exception cref="InvalidBackupException">書き出しても読み込めないデータがある（何も書かない）。</exception>
     public async Task<BackupFile> ExportAsync(Stream destination, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(destination);
@@ -72,6 +110,9 @@ public sealed class BackupService(
                 CreatedAt = s.CreatedAt,
             }).ToList(),
         };
+
+        // 読み込むときと同じ検査をして、読み込めないバックアップを作らないようにする
+        _ = ToSnapshot(document);
 
         await JsonSerializer.SerializeAsync(destination, document, BackupJsonContext.Default.BackupDocument, ct)
             .ConfigureAwait(false);

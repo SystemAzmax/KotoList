@@ -66,4 +66,10 @@
   <data name="LicenseUnknown" xml:space="preserve">
     <value>「AI 連携」のアドオンを購入しているか、確かめられませんでした。何も変えていません。少し待ってから、もう一度試してください。続くときは、ことリストの［設定］→［AI 連携］で状態を確かめてください。</value>
   </data>
+  <data name="TextTooLong" xml:space="preserve">
+    <value>文字が長すぎます。{0} 文字までにしてください。何も変えていません。</value>
+  </data>
+  <data name="TooManySteps" xml:space="preserve">
+    <value>1 つのタスクに入れられるステップは {0} 件までです。何も変えていません。</value>
+  </data>
 </root>

@@ -30,6 +30,10 @@ public sealed partial class WriteTools(
 {
     private const int MaximumInterval = 999;
 
+    private const int MaximumNoteLength = 10_000;
+
+    private const int MaximumStepCount = 100;
+
     private const string ListConfirmedDescription =
         "Set to true only after the user chose this list from several lists with the same name. Without it, the call fails and changes nothing when another list has the same name.";
 
@@ -57,6 +61,8 @@ public sealed partial class WriteTools(
     {
         var started = Stopwatch.GetTimestamp();
         RequireText(title);
+        CheckNote(note);
+        CheckStepCount(steps?.Count ?? 0);
         foreach (var step in steps ?? [])
         {
             RequireText(step);
@@ -111,6 +117,7 @@ public sealed partial class WriteTools(
             RequireText(title);
         }
 
+        CheckNote(note);
         var clearing = (clear ?? []).ToHashSet();
         if (title is null && listId is null && note is null && dueDate is null && reminderAt is null
             && important is null && myDay is null && recurrence is null && clearing.Count == 0)
@@ -192,6 +199,7 @@ public sealed partial class WriteTools(
         RequireText(title);
         await context.EnsureReadyAsync(ct).ConfigureAwait(false);
 
+        CheckStepCount((await context.GetDetailAsync(id, ct).ConfigureAwait(false)).Steps.Count + 1);
         await RunAsync(() => tasks.AddStepAsync(id, title, CancellationToken.None), Messages.TaskNotFound).ConfigureAwait(false);
         return await ToResultAsync("add_step", id, started).ConfigureAwait(false);
     }
@@ -311,6 +319,18 @@ public sealed partial class WriteTools(
         if (string.IsNullOrWhiteSpace(text))
         {
             throw new McpException(Messages.EmptyText);
+        }
+
+        ToolContext.CheckLength(text, ToolContext.MaximumTextLength);
+    }
+
+    private static void CheckNote(string? note) => ToolContext.CheckLength(note, MaximumNoteLength);
+
+    private static void CheckStepCount(int count)
+    {
+        if (count > MaximumStepCount)
+        {
+            throw new McpException(Messages.TooManySteps(MaximumStepCount));
         }
     }
 

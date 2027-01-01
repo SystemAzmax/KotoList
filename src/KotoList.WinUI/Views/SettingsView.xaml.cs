@@ -257,18 +257,18 @@ public sealed partial class SettingsView : UserControl
         SetBusy(true);
         try
         {
-            BackupFile file;
-            await using (var stream = File.Create(picked.Path))
-            {
-                file = await backup.ExportAsync(stream);
-            }
-
+            var file = await backup.ExportToFileAsync(picked.Path);
             LogExported(logger, file.ListCount, file.TaskCount);
             ShowResult(InfoBarSeverity.Success, Format("Backup_Exported", file.ListCount, file.TaskCount));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (InvalidBackupException ex)
         {
-            LogFailed(logger, ex);
+            LogInvalid(logger, ex.Kind);
+            ShowResult(InfoBarSeverity.Error, Strings.GetString("Backup_ExportInvalid"));
+        }
+        catch (Exception ex)
+        {
+            LogFailed(logger, ex.GetType().FullName, ex.HResult);
             ShowResult(InfoBarSeverity.Error, Strings.GetString("Backup_ExportFailed"));
         }
         finally
@@ -313,7 +313,7 @@ public sealed partial class SettingsView : UserControl
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                LogFailed(logger, ex);
+                LogFailed(logger, ex.GetType().FullName, ex.HResult);
                 ShowResult(InfoBarSeverity.Error, Strings.GetString("Backup_ReadFailed"));
                 return;
             }
@@ -326,12 +326,12 @@ public sealed partial class SettingsView : UserControl
             // 読み込みと同期が重ならないよう、読み込み終わるまで同期を止める。読み込めたら、
             // 次の同期を「この端末のデータを使う」として行う（同期の形式 3.8）
             var restored = false;
-            await Sync.BeginBackupRestoreAsync();
-
             try
             {
                 try
                 {
+                    await Sync.BeginBackupRestoreAsync();
+
                     // 詳細ペインの編集中の内容が、置き換えたデータを上書きしないよう、先に保存して閉じる
                     await window.CloseDetailAsync();
                     await backup.RestoreAsync(file);
@@ -339,7 +339,7 @@ public sealed partial class SettingsView : UserControl
                 }
                 catch (Exception ex)
                 {
-                    LogFailed(logger, ex);
+                    LogFailed(logger, ex.GetType().FullName, ex.HResult);
                     ShowResult(InfoBarSeverity.Error, Strings.GetString("Backup_ImportFailed"));
                     return;
                 }
@@ -539,8 +539,9 @@ public sealed partial class SettingsView : UserControl
     [LoggerMessage(Level = LogLevel.Warning, Message = "バックアップとして読めないファイル: {Kind}")]
     private static partial void LogInvalid(ILogger logger, BackupErrorKind kind);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "エクスポート・インポートに失敗しました")]
-    private static partial void LogFailed(ILogger logger, Exception exception);
+    // 例外の文には、利用者が選んだファイルのパスが入ることがあるので、型と HResult だけを残す
+    [LoggerMessage(Level = LogLevel.Error, Message = "エクスポート・インポートに失敗しました: {ExceptionType} (HResult 0x{HResult:X8})")]
+    private static partial void LogFailed(ILogger logger, string? exceptionType, int hResult);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "表示の言語を変えるため、起動し直します: {Language}")]
     private static partial void LogRestarting(ILogger logger, string language);

@@ -66,4 +66,24 @@ public class RecurrenceCalculatorTests
 
         RecurrenceCalculator.GetNextDate(rule, new DateOnly(2028, 2, 29)).ShouldBe(new DateOnly(2029, 2, 28));
     }
+
+    [Theory]
+    [InlineData(RecurrenceFrequency.Daily, 1, DaysOfWeek.None)]
+    [InlineData(RecurrenceFrequency.Weekly, 1, DaysOfWeek.None)]
+    [InlineData(RecurrenceFrequency.Weekly, 1, DaysOfWeek.Monday)]
+    [InlineData(RecurrenceFrequency.Weekly, int.MaxValue, DaysOfWeek.Monday)]
+    [InlineData(RecurrenceFrequency.Monthly, 1, DaysOfWeek.None)]
+    [InlineData(RecurrenceFrequency.Yearly, 1, DaysOfWeek.None)]
+    public void TryGetNextDate_日付の範囲を越えるならnull(RecurrenceFrequency frequency, int interval, DaysOfWeek days)
+    {
+        RecurrenceCalculator.TryGetNextDate(new RecurrenceRule(frequency, interval, days), DateOnly.MaxValue).ShouldBeNull();
+    }
+
+    [Fact]
+    public void TryGetNextDate_範囲の中ならGetNextDateと同じ()
+    {
+        var rule = new RecurrenceRule(RecurrenceFrequency.Monthly);
+
+        RecurrenceCalculator.TryGetNextDate(rule, new DateOnly(2027, 1, 31)).ShouldBe(new DateOnly(2027, 2, 28));
+    }
 }

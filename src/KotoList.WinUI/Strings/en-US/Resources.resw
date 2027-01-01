@@ -389,7 +389,7 @@
     <value>Play a sound when a task is completed</value>
   </data>
   <data name="SettingsAboutHeader.Text" xml:space="preserve">
-    <value>App info</value>
+    <value>App information</value>
   </data>
   <data name="Toast_Complete" xml:space="preserve">
     <value>Mark as complete</value>
@@ -886,5 +886,27 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
   </data>
   <data name="AiTools_CopyFailed" xml:space="preserve">
     <value>Couldn't copy. Try again.</value>
+  </data>
+  <data name="OperationError_Title" xml:space="preserve">
+    <value>Couldn't complete the action</value>
+  </data>
+  <data name="OperationError_NotFound" xml:space="preserve">
+    <value>The task or list wasn't found. It may have been deleted on another device or by an AI app. The list now shows the latest data.</value>
+  </data>
+  <data name="OperationError_Busy" xml:space="preserve">
+    <value>Couldn't save because something else is using the data. Wait a moment, then try again.</value>
+  </data>
+  <data name="OperationError_Storage" xml:space="preserve">
+    <value>Couldn't read or write the data. Check your free disk space, then try again.</value>
+  </data>
+  <data name="Backup_ExportInvalid" xml:space="preserve">
+    <value>The export was canceled because some data isn't linked correctly and the backup couldn't be imported.</value>
+  </data>
+  <data name="Startup_Failed" xml:space="preserve">
+    <value>KotoList couldn't start because its data couldn't be prepared. Wait a moment, then open it again. If this keeps happening, restart your PC.
+
+Uninstalling KotoList deletes your lists and tasks.
+
+Details: {0}</value>
   </data>
 </root>

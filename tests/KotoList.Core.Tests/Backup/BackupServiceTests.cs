@@ -169,4 +169,53 @@ public class BackupServiceTests
         var step = new TaskStep { TaskId = milk.Id, Title = "店を決める", SortKey = "V" };
         return new BackupSnapshot([defaultList, work], [milk, done], [step]);
     }
+
+    [Fact]
+    public async Task ファイルに書き出す_前からあるファイルを置き換え_一時ファイルを残さない()
+    {
+        store.ReadAllAsync(Arg.Any<CancellationToken>()).Returns(CreateSnapshot());
+        var directory = Directory.CreateTempSubdirectory("kotolist-backup-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "backup.json");
+            await File.WriteAllTextAsync(path, "前のバックアップ", Ct);
+
+            await service.ExportToFileAsync(path, Ct);
+
+            await using (var stream = File.OpenRead(path))
+            {
+                (await service.ReadAsync(stream, Ct)).TaskCount.ShouldBe(2);
+            }
+
+            directory.GetFiles().Select(f => f.Name).ShouldBe(["backup.json"]);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ファイルに書き出す_読み込めないデータなら失敗し_前からあるファイルは変えない()
+    {
+        // リストの無いタスク
+        store.ReadAllAsync(Arg.Any<CancellationToken>())
+            .Returns(new BackupSnapshot([], [new TaskItem { ListId = Guid.NewGuid(), Title = "A", SortKey = "V" }], []));
+        var directory = Directory.CreateTempSubdirectory("kotolist-backup-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "backup.json");
+            await File.WriteAllTextAsync(path, "前のバックアップ", Ct);
+
+            (await Should.ThrowAsync<InvalidBackupException>(() => service.ExportToFileAsync(path, Ct)))
+                .Kind.ShouldBe(BackupErrorKind.Corrupted);
+
+            (await File.ReadAllTextAsync(path, Ct)).ShouldBe("前のバックアップ");
+            directory.GetFiles().Select(f => f.Name).ShouldBe(["backup.json"]);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 }

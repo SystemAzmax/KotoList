@@ -6,6 +6,7 @@ using KotoList.Import.MsTodo;
 using KotoList.ViewModels;
 using KotoList.WinUI.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -52,6 +53,14 @@ public sealed partial class ShellPage : Page
 
     private Point pressedPosition;
 
+    /// <summary>詳細ペインの幅（ShellPage.xaml の OpenPaneLength）。</summary>
+    private const double DetailPaneWidth = 360;
+
+    private readonly ILogger<ShellPage> logger = App.Services.GetRequiredService<ILogger<ShellPage>>();
+
+    /// <summary>操作に失敗したことを知らせている途中か（続けて失敗しても、知らせるのは 1 回にする）。</summary>
+    private bool showingOperationError;
+
     /// <summary>MCP サーバーがデータを変えたという知らせ。アプリが終わるまで待ち続ける。</summary>
     private EventWaitHandle? externalChange;
 
@@ -91,6 +100,56 @@ public sealed partial class ShellPage : Page
             SettingsPanel.ViewModel.LoadStartupChoices(ViewModel.SmartLists.Concat(ViewModel.Lists));
         }
     }
+
+    /// <summary>
+    /// 操作に失敗したことを知らせる。画面が実際のデータと合わなくなっていることがあるので、先に一覧を読み直す。
+    /// </summary>
+    public async Task ShowOperationErrorAsync(OperationErrorKind kind)
+    {
+        if (showingOperationError)
+        {
+            return;
+        }
+
+        showingOperationError = true;
+        try
+        {
+            try
+            {
+                // 起動したときの読み込みに失敗していたら、初めから読み込む
+                await (ViewModel.SelectedNavItem is null && !ViewModel.IsSearching
+                    ? ReloadAllAsync()
+                    : ReloadChangedDataAsync(ViewModel.ReloadAfterExternalChangeAsync));
+            }
+            catch (Exception ex)
+            {
+                // 読み直しもできないとき（ディスクのエラーなど）も、知らせることはする
+                LogReloadFailed(logger, ex);
+            }
+
+            await DialogQueue.ShowAsync(new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                RequestedTheme = MainWindow.DialogTheme(XamlRoot),
+                Title = Strings.GetString("OperationError_Title"),
+                Content = new TextBlock { Text = Strings.GetString($"OperationError_{kind}"), TextWrapping = TextWrapping.Wrap },
+                CloseButtonText = Strings.GetString("Dialog_OK"),
+                DefaultButton = ContentDialogButton.Close,
+            });
+        }
+        catch (Exception ex)
+        {
+            // ダイアログを出せないときは、記録だけにする
+            LogReloadFailed(logger, ex);
+        }
+        finally
+        {
+            showingOperationError = false;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "操作に失敗したあとの読み直しか、知らせるダイアログに失敗しました")]
+    private static partial void LogReloadFailed(ILogger logger, Exception exception);
 
     /// <summary>タスクを開く（通知から開いたとき）。設定画面を開いていたら閉じる。</summary>
     public async Task ShowTaskAsync(Guid taskId)
@@ -147,7 +206,15 @@ public sealed partial class ShellPage : Page
 
         // 読み込んでいる間に MCP サーバーが変えたことも受け取れるよう、読み込む前に作る
         externalChange = ExternalChangeSignal.Create();
-        await ViewModel.InitializeAsync(Strings.GetString("DefaultListName"));
+        try
+        {
+            await ViewModel.InitializeAsync(Strings.GetString("DefaultListName"));
+        }
+        catch (Exception ex) when (App.TryHandleOperationError(ex))
+        {
+            // 知らせるときに読み込み直す。同期などのきっかけは、このまま用意する
+        }
+
         RebuildNavItems();
         ImportSuggestionBar.IsOpen = IsMsTodoImportEnabled && Settings.ShowImportSuggestion;
 
@@ -698,6 +765,13 @@ public sealed partial class ShellPage : Page
     }
 
     // ---- 詳細ペイン ----
+
+    /// <summary>
+    /// ウィンドウが狭いときは、詳細ペインを表示できる幅まで縮める。SplitView は、ペインのほうが広いと、
+    /// ペインを閉じていても中身をペインの幅に広げるので、縮めないと一覧の右端も切れる。
+    /// </summary>
+    private void ContentGrid_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        DetailSplitView.OpenPaneLength = Math.Min(DetailPaneWidth, e.NewSize.Width);
 
     private void CloseDetailButton_Click(object sender, RoutedEventArgs e) => ViewModel.SelectedTask = null;
 

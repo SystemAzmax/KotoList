@@ -98,6 +98,31 @@ public class AppInfoFilesTests
     }
 
     /// <summary>
+    /// アプリのバージョンの節が、リリースノートにあることを検証します。バージョンだけを上げて、リリースノートを書き忘れることを防ぎます。
+    /// </summary>
+    [Fact]
+    public void ReleaseNotes_アプリのバージョン_節がある()
+    {
+        var version = Version.Parse(LoadManifest("Package.appxmanifest").Descendants()
+            .Single(e => e.Name.LocalName == "Identity").Attribute("Version")!.Value);
+
+        ReleaseNotesVersions("ReleaseNotes.md").ShouldContain($"## {version.ToString(3)}");
+    }
+
+    /// <summary>
+    /// 画面の文字列が、日本語と英語の両方にあり、埋め込む値（{0} など）もそろっていることを検証します。
+    /// </summary>
+    [Fact]
+    public void Resources_日本語と英語_名前と埋め込む値がそろっている()
+    {
+        var japanese = LoadStrings("ja-JP");
+        var english = LoadStrings("en-US");
+
+        english.Keys.Order(StringComparer.Ordinal).ShouldBe(japanese.Keys.Order(StringComparer.Ordinal));
+        japanese.Keys.Where(k => !Placeholders(japanese[k]).SequenceEqual(Placeholders(english[k]))).ShouldBeEmpty();
+    }
+
+    /// <summary>
     /// 「ほかのアプリ」で開くストアの一覧の発行元の名前が、マニフェストの発行元の表示名と同じであることを検証します。
     /// </summary>
     [Fact]
@@ -175,6 +200,19 @@ public class AppInfoFilesTests
 
         value.ShouldBe(expected);
     }
+
+    /// <summary>
+    /// 画面の文字列（resw）を、名前と値の組で返します。
+    /// </summary>
+    private static Dictionary<string, string> LoadStrings(string language) =>
+        XDocument.Load(Path.Combine(AppDir, "Strings", language, "Resources.resw")).Root!.Elements("data")
+            .ToDictionary(e => e.Attribute("name")!.Value, e => e.Element("value")!.Value, StringComparer.Ordinal);
+
+    /// <summary>
+    /// 文字列に埋め込む値（{0} の形。書式は除く）の番号を、重なりを除いて小さい順に返します。
+    /// </summary>
+    private static IEnumerable<int> Placeholders(string value) =>
+        Regex.Matches(value, @"\{(\d+)[^}]*\}").Select(m => int.Parse(m.Groups[1].Value)).Distinct().Order();
 
     /// <summary>
     /// マニフェストを、コメントを除いて読み込みます。

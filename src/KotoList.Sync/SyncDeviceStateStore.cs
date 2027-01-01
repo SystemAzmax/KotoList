@@ -29,6 +29,11 @@ public sealed partial class SyncDeviceStateStore(
 
     private const string ICloudDriveTargetText = "iCloudDrive";
 
+    /// <summary>ファイルを読めないとき（ほかのプログラムが開いているときなど）に、読み直す回数と間隔。</summary>
+    private const int MaximumReadAttempts = 5;
+
+    private static readonly TimeSpan ReadRetryDelay = TimeSpan.FromMilliseconds(100);
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -100,6 +105,10 @@ public sealed partial class SyncDeviceStateStore(
         File.Move(temporary, filePath, overwrite: true);
     }
 
+    /// <summary>
+    /// ファイルを読む。無いときと、中身が壊れているときは null。
+    /// 一時的に読めないだけのとき（<see cref="IOException"/>）は、作り直すと同期がオフに戻ってしまうので、例外のままにする。
+    /// </summary>
     private async Task<StateFile?> ReadFileAsync(CancellationToken ct)
     {
         if (!File.Exists(filePath))
@@ -109,14 +118,36 @@ public sealed partial class SyncDeviceStateStore(
 
         try
         {
-            var json = await File.ReadAllTextAsync(filePath, ct).ConfigureAwait(false);
+            var json = await ReadTextAsync(ct).ConfigureAwait(false);
             var file = JsonSerializer.Deserialize<StateFile>(json, JsonOptions);
             return file?.FormatVersion == FileVersion ? file : null;
         }
-        catch (Exception ex) when (ex is JsonException or IOException)
+        catch (JsonException)
         {
-            LogReadFailed(log, ex);
+            LogBroken(log);
             return null;
+        }
+    }
+
+    private async Task<string> ReadTextAsync(CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await File.ReadAllTextAsync(filePath, ct).ConfigureAwait(false);
+            }
+            catch (IOException ex)
+            {
+                if (attempt == MaximumReadAttempts)
+                {
+                    // 例外の文にはユーザー名を含むパスが入ることがあるので、型と HResult だけを残す
+                    LogReadFailed(log, ex.GetType().FullName, ex.HResult);
+                    throw;
+                }
+            }
+
+            await Task.Delay(ReadRetryDelay, ct).ConfigureAwait(false);
         }
     }
 
@@ -155,8 +186,11 @@ public sealed partial class SyncDeviceStateStore(
     [LoggerMessage(Level = LogLevel.Information, Message = "端末の ID を覚えたファイルが別の PC から移ってきたため、端末の ID を作り直します。")]
     private static partial void LogRecreated(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "同期の状態のファイルを読めませんでした。端末の ID を作り直します。")]
-    private static partial void LogReadFailed(ILogger logger, Exception ex);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "同期の状態のファイルが壊れているため、端末の ID を作り直します。")]
+    private static partial void LogBroken(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "同期の状態のファイルを読めませんでした: {ExceptionType} (HResult 0x{HResult:X8})")]
+    private static partial void LogReadFailed(ILogger logger, string? exceptionType, int hResult);
 
     /// <summary>ファイルの中身。</summary>
     private sealed class StateFile

@@ -128,7 +128,7 @@
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <Grid>
+            <Grid SizeChanged="ContentGrid_SizeChanged">
                 <!-- 設定画面（ナビゲーションの「設定」を選んだときだけ、タスク一覧の代わりに表示する） -->
                 <local:SettingsView x:Name="SettingsPanel" Visibility="Collapsed" />
 

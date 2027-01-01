@@ -134,4 +134,21 @@ public sealed class SyncDeviceStateStoreTests : IDisposable
     }
 
     private SyncDeviceStateStore CreateStore() => new(FilePath, () => machineKey);
+
+    [Fact]
+    public async Task ほかのプログラムが開いていて読めないときは_作り直さずに失敗し_あとで読める()
+    {
+        var state = await CreateStore().LoadAsync(Ct);
+        state.Target = SyncTarget.OneDrive;
+        await CreateStore().SaveAsync(state, Ct);
+
+        await using (new FileStream(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            await Should.ThrowAsync<IOException>(() => CreateStore().LoadAsync(Ct));
+        }
+
+        var read = await CreateStore().LoadAsync(Ct);
+        read.DeviceId.ShouldBe(state.DeviceId);
+        read.Target.ShouldBe(SyncTarget.OneDrive);
+    }
 }

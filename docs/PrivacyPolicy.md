@@ -108,7 +108,7 @@ iCloud for Windows と iCloud Drive など、Apple の製品やサービスが�
 ## English
 
 Effective date: December 11, 2026
-Last updated: January 2, 2027 (added the pages opened from buttons such as those under "App info")
+Last updated: January 2, 2027 (added the pages opened from buttons such as those under "App information")
 
 This privacy policy describes how SystemAzmax (the "developer") handles user information
 in KotoList (Japanese name: ことリスト; the "app"), an app for Windows.

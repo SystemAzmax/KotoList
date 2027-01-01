@@ -30,11 +30,27 @@ public static class RecurrenceCalculator
         };
     }
 
+    /// <summary>
+    /// <paramref name="current"/> の次の回の日付を返す。扱える日付の範囲（9999-12-31 まで）を越えるときは null。
+    /// </summary>
+    public static DateOnly? TryGetNextDate(RecurrenceRule rule, DateOnly current)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        try
+        {
+            return GetNextDate(rule, current);
+        }
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or OverflowException && Enum.IsDefined(rule.Frequency))
+        {
+            return null;
+        }
+    }
+
     private static DateOnly GetNextWeekly(DateOnly current, int interval, DaysOfWeek days)
     {
         if (days == DaysOfWeek.None)
         {
-            return current.AddDays(7 * interval);
+            return current.AddDays(checked(7 * interval));
         }
 
         // 同じ週の、今回より後の曜日
@@ -48,7 +64,7 @@ public static class RecurrenceCalculator
         }
 
         // 無ければ interval 週後の週の、最初の曜日
-        var nextWeekStart = weekStart.AddDays(7 * interval);
+        var nextWeekStart = weekStart.AddDays(checked(7 * interval));
         for (var i = 0; i < 7; i++)
         {
             var date = nextWeekStart.AddDays(i);

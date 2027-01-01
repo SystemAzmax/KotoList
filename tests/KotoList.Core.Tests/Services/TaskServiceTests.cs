@@ -318,9 +318,12 @@ public class TaskServiceTests
         next.Recurrence.ShouldBe(item.Recurrence);
 
         // ステップは未完了に戻して引き継ぐ
-        await steps.Received(1).UpsertAsync(
-            Arg.Is<TaskStep>(s => s.TaskId == next.Id && s.Title == "分別する" && !s.IsCompleted),
+        await items.Received(1).SaveWithNextOccurrenceAsync(
+            item,
+            next,
+            Arg.Is<IReadOnlyList<TaskStep>>(l => l.Count == 1 && l[0].TaskId == next.Id && l[0].Title == "分別する" && !l[0].IsCompleted),
             Arg.Any<CancellationToken>());
+        await items.DidNotReceive().UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
 
         // 次の回のリマインダーを予約する
         await reminders.Received(1).ScheduleAsync(next);
@@ -744,5 +747,24 @@ public class TaskServiceTests
         await items.Received(1).SoftDeleteAsync(b, Arg.Any<CancellationToken>());
         await reminders.Received(1).CancelAsync(a);
         await reminders.Received(1).CancelAsync(b);
+    }
+
+    [Fact]
+    public async Task SetCompleted_次の回が日付の範囲を越えるなら_完了だけにする()
+    {
+        var item = new TaskItem
+        {
+            Title = "A",
+            SortKey = "V",
+            DueDate = DateOnly.MaxValue,
+            Recurrence = new RecurrenceRule(RecurrenceFrequency.Daily),
+        };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+
+        var next = await service.SetCompletedAsync(item.Id, true, TestContext.Current.CancellationToken);
+
+        next.ShouldBeNull();
+        item.IsCompleted.ShouldBeTrue();
+        await items.Received(1).UpsertAsync(item, Arg.Any<CancellationToken>());
     }
 }

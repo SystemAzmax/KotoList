@@ -1,0 +1,41 @@
+using System.Data.Common;
+using KotoList.Core.Abstractions;
+
+namespace KotoList.ViewModels;
+
+/// <summary>操作の途中で起きることが想定できる失敗（利用者に知らせて、そのまま使い続けられるもの）。文は UI 側で決める。</summary>
+public enum OperationErrorKind
+{
+    /// <summary>対象のタスク、リスト、ステップが、同期や AI 連携で消えていた。</summary>
+    NotFound,
+
+    /// <summary>ほかの処理がデータを使い続けていて、待つ時間の上限を超えた。</summary>
+    Busy,
+
+    /// <summary>データを読み書きできなかった（ディスクの空きが無いなど）。</summary>
+    Storage,
+}
+
+/// <summary>例外を、想定できる失敗に分ける。</summary>
+public static class OperationError
+{
+    /// <returns>失敗の種類。想定していない例外（プログラムの誤りなど）なら null。</returns>
+    public static OperationErrorKind? Classify(Exception? exception)
+    {
+        // EF Core の例外（DbUpdateException）は、データベースの例外を中に持つ
+        for (var ex = exception; ex is not null; ex = ex.InnerException)
+        {
+            switch (ex)
+            {
+                case KeyNotFoundException:
+                    return OperationErrorKind.NotFound;
+                case DataLockTimeoutException:
+                    return OperationErrorKind.Busy;
+                case DbException or IOException or UnauthorizedAccessException:
+                    return OperationErrorKind.Storage;
+            }
+        }
+
+        return null;
+    }
+}

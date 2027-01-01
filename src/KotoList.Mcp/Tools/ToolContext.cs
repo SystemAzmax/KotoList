@@ -55,5 +55,17 @@ public sealed class ToolContext(
             .CountBy(t => t.ListId)
             .ToDictionary();
 
+    /// <summary>題名、リストの名前、検索する文字の長さの上限。</summary>
+    public const int MaximumTextLength = 500;
+
+    /// <summary>とても長い文で一覧が重くなったり、同期のファイルが大きくなったりしないように、長さを確かめる。</summary>
+    public static void CheckLength(string? text, int maximum)
+    {
+        if (text?.Length > maximum)
+        {
+            throw new McpException(Messages.TextTooLong(maximum));
+        }
+    }
+
     public static long ElapsedMs(long started) => (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 }

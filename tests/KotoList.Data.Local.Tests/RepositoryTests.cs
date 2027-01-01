@@ -195,4 +195,69 @@ public sealed class RepositoryTests : IAsyncLifetime
         await lists.UpsertAsync(list, Ct);
         return list;
     }
+
+    [Theory]
+    [InlineData("milk")]
+    [InlineData("MILK")]
+    public async Task Search_半角の英字の大文字と小文字を区別しない(string keyword)
+    {
+        var list = await AddListAsync();
+        var byTitle = new TaskItem { ListId = list.Id, Title = "Buy Milk", SortKey = "V" };
+        var byNote = new TaskItem { ListId = list.Id, Title = "A", Note = "milk and bread", SortKey = "W" };
+        var byStep = new TaskItem { ListId = list.Id, Title = "B", SortKey = "X" };
+        foreach (var item in new[] { byTitle, byNote, byStep })
+        {
+            await items.UpsertAsync(item, Ct);
+        }
+
+        await steps.UpsertAsync(new TaskStep { TaskId = byStep.Id, Title = "Get MILK", SortKey = "V" }, Ct);
+
+        (await items.SearchAsync(keyword, Ct)).Select(t => t.Id).ShouldBe([byTitle.Id, byNote.Id, byStep.Id], ignoreOrder: true);
+    }
+
+    [Theory]
+    [InlineData("50%", "50% 引き")]
+    [InlineData("a_b", "a_b")]
+    [InlineData(@"c:\d", @"C:\D を開く")]
+    public async Task Search_LIKEの記号も文字どおりに探す(string keyword, string expected)
+    {
+        var list = await AddListAsync();
+        foreach (var title in new[] { "50% 引き", "500 円", "a_b", "axb", @"C:\D を開く", "C:D" })
+        {
+            await items.UpsertAsync(new TaskItem { ListId = list.Id, Title = title, SortKey = "V" }, Ct);
+        }
+
+        (await items.SearchAsync(keyword, Ct)).Select(t => t.Title).ShouldBe([expected]);
+    }
+
+    [Fact]
+    public async Task Search_とても長い文字でもエラーにしない()
+    {
+        (await items.SearchAsync(new string('%', 5000), Ct)).ShouldBeEmpty();
+        (await items.SearchAsync(new string('あ', 100_000), Ct)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SaveWithNextOccurrence_完了と次の回とステップを保存し_失敗したら何も変えない()
+    {
+        var list = await AddListAsync();
+        var task = new TaskItem { ListId = list.Id, Title = "A", SortKey = "V" };
+        await items.UpsertAsync(task, Ct);
+        var step = new TaskStep { TaskId = task.Id, Title = "1", SortKey = "V" };
+        await steps.UpsertAsync(step, Ct);
+        var next = new TaskItem { ListId = list.Id, Title = "A", SortKey = "W" };
+
+        // ステップの ID をぶつけて失敗させる
+        task.IsCompleted = true;
+        await Should.ThrowAsync<DbUpdateException>(() => items.SaveWithNextOccurrenceAsync(
+            task, next, [new TaskStep { Id = step.Id, TaskId = next.Id, Title = "1", SortKey = "V" }], Ct));
+        (await items.GetAsync(task.Id, Ct))!.IsCompleted.ShouldBeFalse();
+        (await items.GetAsync(next.Id, Ct)).ShouldBeNull();
+
+        await items.SaveWithNextOccurrenceAsync(
+            task, next, [new TaskStep { TaskId = next.Id, Title = "1", SortKey = "V" }], Ct);
+        (await items.GetAsync(task.Id, Ct))!.IsCompleted.ShouldBeTrue();
+        (await items.GetAsync(next.Id, Ct)).ShouldNotBeNull();
+        (await steps.GetByTaskAsync(next.Id, Ct)).Single().Title.ShouldBe("1");
+    }
 }

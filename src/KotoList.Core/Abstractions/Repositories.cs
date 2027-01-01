@@ -43,7 +43,7 @@ public interface ITaskItemRepository
     /// <summary>スマートリストのタスクを返す。条件は <see cref="Domain.SmartListRules"/>。</summary>
     Task<IReadOnlyList<TaskItem>> GetSmartListAsync(SmartListKind kind, DateOnly today, CancellationToken ct = default);
 
-    /// <summary>タイトル・メモ・ステップのタイトルを対象に、部分一致で検索する。</summary>
+    /// <summary>タイトル・メモ・ステップのタイトルを対象に、部分一致で検索する（半角の英字の大文字と小文字は区別しない）。</summary>
     Task<IReadOnlyList<TaskItem>> SearchAsync(string keyword, CancellationToken ct = default);
 
     Task<TaskItem?> GetAsync(Guid id, CancellationToken ct = default);
@@ -53,6 +53,13 @@ public interface ITaskItemRepository
 
     /// <summary>新しいタスクとステップを、1 つのトランザクションで追加する。</summary>
     Task AddWithStepsAsync(TaskItem item, IReadOnlyList<TaskStep> steps, CancellationToken ct = default);
+
+    /// <summary>
+    /// 完了にした繰り返しのタスクと、次の回とそのステップを、1 つのトランザクションで保存する
+    /// （次の回は、論理削除済みなら上書きして戻す）。
+    /// </summary>
+    Task SaveWithNextOccurrenceAsync(
+        TaskItem completed, TaskItem next, IReadOnlyList<TaskStep> nextSteps, CancellationToken ct = default);
 
     /// <summary>無ければ追加し、あれば更新する。</summary>
     Task UpsertAsync(TaskItem item, CancellationToken ct = default);

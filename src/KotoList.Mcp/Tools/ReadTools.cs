@@ -96,6 +96,8 @@ public sealed partial class ReadTools(
             throw new McpException(Messages.EmptyQuery);
         }
 
+        ToolContext.CheckLength(query, ToolContext.MaximumTextLength);
+
         await context.EnsureReadyAsync(ct).ConfigureAwait(false);
 
         var found = await items.SearchAsync(query, ct).ConfigureAwait(false);

@@ -272,4 +272,23 @@ public sealed class SyncRepositoryTests : IAsyncLifetime
         entity.UpdatedBy = OtherDevice;
         return entity;
     }
+
+    [Fact]
+    public async Task Apply_ステップのIDがほかのタスクのものとぶつかったら_そのステップだけを取り込まない()
+    {
+        var list = new TaskList { Name = "リスト", SortKey = "V" };
+        await lists.UpsertAsync(list, Ct);
+        var other = new TaskItem { ListId = list.Id, Title = "ほかのタスク", SortKey = "V" };
+        await items.UpsertAsync(other, Ct);
+        var used = new TaskStep { TaskId = other.Id, Title = "もとのステップ", SortKey = "V" };
+        await steps.UpsertAsync(used, Ct);
+
+        var received = new TaskItem { ListId = list.Id, Title = "受け取ったタスク", SortKey = "W" };
+        var added = new TaskStep { Id = Guid.NewGuid(), Title = "足す", SortKey = "V" };
+        await sync.ApplyAsync(
+            [], [new SyncTaskRecord(received, [new TaskStep { Id = used.Id, Title = "ぶつかる", SortKey = "U" }, added])], Ct);
+
+        (await steps.GetByTaskAsync(received.Id, Ct)).Select(s => s.Id).ShouldBe([added.Id]);
+        (await steps.GetByTaskAsync(other.Id, Ct)).Single().Title.ShouldBe("もとのステップ");
+    }
 }

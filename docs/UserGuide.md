@@ -65,7 +65,7 @@ If you used Microsoft To Do, you can bring over all your lists and tasks at once
 | Reorder tasks | Drag a task and drop it where you want it. This works in your own lists (such as "Tasks"). Tasks can't be reordered in the five lists at the top, such as "My Day", or in search results |
 | Move to another list | Drag a task onto a list on the left, or right-click the task and choose a list under "Move to list". The task goes to the bottom of that list |
 | Open the details | Select a task to open its details on the right. Select "Close" to close them |
-| Search | Type in "Search" at the top and press Enter to search task titles, notes and steps. Clear the search box to return to the list |
+| Search | Type in "Search" at the top and press Enter to search task titles, notes and steps. Uppercase and lowercase English letters are treated as the same. Clear the search box to return to the list |
 
 ### Task details
 
@@ -308,7 +308,7 @@ Remove KotoList from your AI app. Your KotoList lists and tasks are kept.
 - In Claude Code, run `claude mcp remove --scope user kotolist`.
 - In Claude Desktop, open "Settings" > "Desktop app" > "Extensions" and remove KotoList.
 
-### App info
+### App information
 
 | Item | Description |
 | --- | --- |

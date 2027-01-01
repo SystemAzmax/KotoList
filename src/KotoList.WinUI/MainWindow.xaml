@@ -26,7 +26,8 @@
             x:Name="AppTitleBar"
             x:Uid="AppTitleBar"
             IsBackButtonVisible="False"
-            IsPaneToggleButtonVisible="False">
+            IsPaneToggleButtonVisible="False"
+            SizeChanged="AppTitleBar_SizeChanged">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/Square44x44Logo.png" />
             </TitleBar.IconSource>

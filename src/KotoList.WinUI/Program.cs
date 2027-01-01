@@ -6,7 +6,8 @@ namespace KotoList.WinUI;
 
 /// <summary>
 /// 起動の入口。<c>KotoList.exe mcp</c> のときは、画面を出さずに MCP サーバーとして動く（docs\ことリスト MCPサーバーの設計メモ.md の 4 章）。
-/// それ以外は、XAML が自動で作る Main（csproj の DISABLE_XAML_GENERATED_MAIN で止めている）と同じことをする。
+/// それ以外は、先に動いているアプリがあれば知らせて終わり、無ければ、XAML が自動で作る Main
+/// （csproj の DISABLE_XAML_GENERATED_MAIN で止めている）と同じように画面を始める。
 /// </summary>
 public static class Program
 {
@@ -36,10 +37,15 @@ public static class Program
 #endif
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        if (SingleInstance.TryRedirect(App.IsNotificationLaunch, App.OnActivatedAgain))
+        {
+            return;
+        }
+
         Application.Start(p =>
         {
             SynchronizationContext.SetSynchronizationContext(
-                new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+                new ErrorHandlingSynchronizationContext(DispatcherQueue.GetForCurrentThread(), App.TryHandleOperationError));
             _ = new App();
         });
     }

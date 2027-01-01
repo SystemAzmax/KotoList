@@ -297,20 +297,24 @@ public sealed class TaskService(
             item.IsCompleted = completed;
             item.CompletedAt = completed ? clock.UtcNow : null;
             item.StaysInPlace = completed && staysInPlace && item.Recurrence is null;
-            await items.UpsertAsync(item, ct).ConfigureAwait(false);
-            await UpdateReminderAsync(item).ConfigureAwait(false);
 
-            if (!completed || item.Recurrence is null)
+            // 途中で終わっても次の回が欠けないよう、完了と次の回は一緒に保存する
+            var next = completed && item.Recurrence is not null
+                ? await CreateNextOccurrenceAsync(item, ct).ConfigureAwait(false)
+                : null;
+            if (next is null)
             {
+                await items.UpsertAsync(item, ct).ConfigureAwait(false);
+                await UpdateReminderAsync(item).ConfigureAwait(false);
                 return null;
             }
 
-            var next = await CreateNextOccurrenceAsync(item, ct).ConfigureAwait(false);
-            if (next is not null)
-            {
-                await UpdateReminderAsync(next).ConfigureAwait(false);
-            }
-
+            var nextSteps = (await steps.GetByTaskAsync(item.Id, ct).ConfigureAwait(false))
+                .Select(s => new TaskStep { TaskId = next.Id, Title = s.Title, SortKey = s.SortKey }) // 未完了に戻して引き継ぐ
+                .ToList();
+            await items.SaveWithNextOccurrenceAsync(item, next, nextSteps, ct).ConfigureAwait(false);
+            await UpdateReminderAsync(item).ConfigureAwait(false);
+            await UpdateReminderAsync(next).ConfigureAwait(false);
             return next;
         }, ct);
 
@@ -545,7 +549,7 @@ public sealed class TaskService(
             changesData);
 
     /// <summary>
-    /// 繰り返しの次の回を作る。同じ ID の次の回がもうあれば作らずに null を返す。
+    /// 繰り返しの次の回を作る（保存はしない）。同じ ID の次の回がもうあるときと、次の回の日付が扱える範囲を越えるときは null を返す。
     /// 削除してあれば、作り直して戻す（同じ ID のレコードを上書きする）。
     /// </summary>
     private async Task<TaskItem?> CreateNextOccurrenceAsync(TaskItem completed, CancellationToken ct)
@@ -557,10 +561,19 @@ public sealed class TaskService(
         }
 
         var baseDate = completed.DueDate ?? clock.Today;
-        var nextDate = RecurrenceCalculator.GetNextDate(completed.Recurrence!, baseDate);
-        var shift = TimeSpan.FromDays(nextDate.DayNumber - baseDate.DayNumber);
+        if (RecurrenceCalculator.TryGetNextDate(completed.Recurrence!, baseDate) is not { } nextDate)
+        {
+            return null;
+        }
 
-        var next = new TaskItem
+        // 日数を UTC の時刻に足すので、夏時間のある地域では、切り替わりをまたぐと 1 時間ずれる（設計書 7.2 の「知っている制限」）
+        var shift = TimeSpan.FromDays(nextDate.DayNumber - baseDate.DayNumber);
+        if (completed.ReminderAt is { } reminderAt && DateTimeOffset.MaxValue - reminderAt < shift)
+        {
+            return null;
+        }
+
+        return new TaskItem
         {
             Id = nextId,
             ListId = completed.ListId,
@@ -572,17 +585,6 @@ public sealed class TaskService(
             Recurrence = completed.Recurrence,
             SortKey = await GetSortKeyAfterAsync(completed, ct).ConfigureAwait(false),
         };
-        await items.UpsertAsync(next, ct).ConfigureAwait(false);
-
-        // ステップは未完了に戻して引き継ぐ
-        foreach (var step in await steps.GetByTaskAsync(completed.Id, ct).ConfigureAwait(false))
-        {
-            await steps.UpsertAsync(
-                new TaskStep { TaskId = next.Id, Title = step.Title, SortKey = step.SortKey },
-                ct).ConfigureAwait(false);
-        }
-
-        return next;
     }
 
     private static string? NormalizeNote(string? note) => string.IsNullOrWhiteSpace(note) ? null : note;

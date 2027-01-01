@@ -269,4 +269,73 @@ public class TaskDetailViewModelTests
         target.MyDayDate = source.MyDayDate;
         target.SortKey = source.SortKey;
     }
+
+    [Fact]
+    public async Task タイトルを空にして編集している間に受け取ったメモは_画面に出して上書きしない()
+    {
+        var detail = await SelectTaskAsync();
+        detail.Title = "";
+        task.Title = "受け取ったタイトル";
+        task.Note = "受け取ったメモ";
+
+        await main.ReloadAfterExternalChangeAsync();
+        detail.Note.ShouldBe("受け取ったメモ");
+        detail.Title.ShouldBe("");
+
+        // 空のまま編集を終えると、受け取ったタイトルに戻る
+        await detail.SaveChangesCommand.ExecuteAsync(null);
+        detail.Title.ShouldBe("受け取ったタイトル");
+        (task.Title, task.Note).ShouldBe(("受け取ったタイトル", "受け取ったメモ"));
+    }
+
+    [Fact]
+    public async Task メモを編集している間に受け取ったタイトルは_画面に出し_メモは編集中のまま残す()
+    {
+        var detail = await SelectTaskAsync();
+        detail.Note = "編集中";
+        task.Title = "受け取ったタイトル";
+
+        await main.ReloadAfterExternalChangeAsync();
+
+        (detail.Title, detail.Note).ShouldBe(("受け取ったタイトル", "編集中"));
+    }
+
+    [Fact]
+    public async Task 保存に失敗したら_入力を残し_次に保存できる()
+    {
+        var detail = await SelectTaskAsync();
+        var fails = true;
+        items.When(x => x.UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>()))
+            .Do(_ =>
+            {
+                if (fails)
+                {
+                    throw new IOException();
+                }
+            });
+        detail.Title = "新しいタイトル";
+        detail.Note = "新しいメモ";
+
+        await Should.ThrowAsync<IOException>(() => detail.SaveTitleCommand.ExecuteAsync(null));
+        await Should.ThrowAsync<IOException>(() => detail.SaveNoteCommand.ExecuteAsync(null));
+        detail.HasUnsavedChanges.ShouldBeTrue();
+
+        fails = false;
+        await detail.SaveChangesCommand.ExecuteAsync(null);
+        detail.HasUnsavedChanges.ShouldBeFalse();
+        (task.Title, task.Note).ShouldBe(("新しいタイトル", "新しいメモ"));
+    }
+
+    [Fact]
+    public async Task AddStep_失敗したら_入力を戻す()
+    {
+        var detail = await SelectTaskAsync();
+        steps.When(x => x.UpsertAsync(Arg.Any<TaskStep>(), Arg.Any<CancellationToken>())).Do(_ => throw new IOException());
+        detail.NewStepTitle = "分別する";
+
+        await Should.ThrowAsync<IOException>(() => detail.AddStepCommand.ExecuteAsync(null));
+
+        detail.NewStepTitle.ShouldBe("分別する");
+        detail.Steps.ShouldBeEmpty();
+    }
 }

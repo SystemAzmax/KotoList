@@ -70,7 +70,8 @@
                 IsOpen="{x:Bind ViewModel.IsLanguageRestartRequired, Mode=OneWay}"
                 Severity="Informational">
                 <InfoBar.ActionButton>
-                    <Button x:Name="RestartButton" x:Uid="RestartButton" Click="RestartButton_Click" Style="{StaticResource SettingsButtonStyle}" />
+                    <!-- 案内の帯の中は狭いので、幅はそろえずに文字に合わせる（ウィンドウを一番狭くしても切れないように） -->
+                    <Button x:Name="RestartButton" x:Uid="RestartButton" Click="RestartButton_Click" />
                 </InfoBar.ActionButton>
             </InfoBar>
 
