@@ -2,6 +2,31 @@
 
 English | [日本語](ReleaseNotes_ja.md)
 
+## 1.4.0
+
+```text
+New features
+
+- App information: In Settings, App information now has "Release notes", "More apps", and "Rate this app". Open them any time to see what changed in each version, find other apps by the developer, or rate this app in the Microsoft Store.
+
+Improvements
+
+- The buttons and drop-down lists in Settings, the search box, and the task list are no longer cut off in a narrow window. The window also has a minimum width now.
+- Search no longer distinguishes between uppercase and lowercase English letters.
+- Opening KotoList again now brings the open window to the front instead of opening another one.
+- The window size at startup now follows your display scale.
+- When a task was deleted on another device or your data can't be saved, KotoList now shows a message instead of closing. Text that couldn't be saved stays until you close the app.
+- If exporting a backup fails, the previous file with the same name is now kept.
+
+Fixes
+
+- Fixed an issue where selecting "Mark as complete" on a notification closed KotoList if its window was minimized.
+- Fixed an issue that could keep KotoList from starting after it was closed partway through startup.
+- Fixed an issue that could turn sync off when the sync settings file couldn't be read for a moment.
+- Fixed an issue where the task list showed through the task details in a narrow window.
+- Fixed an issue where text you were entering in a note or title was lost if you closed the window without leaving the box.
+```
+
 ## 1.3.0
 
 ```text
