@@ -149,6 +149,31 @@ public class TaskServiceTests
     }
 
     [Fact]
+    public async Task WhenChangesFinished_順番を待つものも含めて_失敗しても_すべて終わるまで待つ()
+    {
+        var item = new TaskItem { Title = "牛乳" };
+        items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        var first = new TaskCompletionSource();
+        var second = new TaskCompletionSource();
+        items.UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>()).Returns(first.Task, second.Task);
+        service.HasPendingChanges.ShouldBeFalse();
+        await service.WhenChangesFinishedAsync();
+
+        var important = service.SetImportantAsync(item.Id, true, TestContext.Current.CancellationToken);
+        var myDay = service.SetMyDayAsync(item.Id, true, TestContext.Current.CancellationToken);
+        var finished = service.WhenChangesFinishedAsync();
+        first.SetException(new IOException());
+        await Should.ThrowAsync<IOException>(important);
+        finished.IsCompleted.ShouldBeFalse();
+        service.HasPendingChanges.ShouldBeTrue();
+
+        second.SetResult();
+        await finished;
+        service.HasPendingChanges.ShouldBeFalse();
+        await myDay;
+    }
+
+    [Fact]
     public async Task 変えない操作と同期の保存では_DataChangedを呼ばない()
     {
         var existing = new TaskList { Name = "Tasks", IsDefault = true, SortKey = "V" };

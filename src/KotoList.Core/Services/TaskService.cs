@@ -26,11 +26,49 @@ public sealed class TaskService(
 
     private readonly SemaphoreSlim gate = new(1, 1);
 
+    private readonly Lock pendingLock = new();
+    private int pendingChanges;
+
+    /// <summary>進行中の変更が無くなると終わる。</summary>
+    private TaskCompletionSource changesFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>
     /// リスト・タスク・ステップを変える操作が終わったとき（同期の「変えたとき」に使う。同期の形式 4 章）。
     /// 操作を行ったスレッドで呼ばれる。同期で受け取った変更の保存（<see cref="ILocalChangeGate"/>）では呼ばない。
     /// </summary>
     public event EventHandler? DataChanged;
+
+    /// <summary>リスト・タスク・ステップを変える操作が、まだ終わっていないか（順番を待っているものも含む。同期の保存は含まない）。</summary>
+    public bool HasPendingChanges
+    {
+        get
+        {
+            lock (pendingLock)
+            {
+                return pendingChanges > 0;
+            }
+        }
+    }
+
+    /// <summary>進行中の変更が、すべて終わるのを待つ（失敗しても例外にしない）。アプリを終わる前などに使う。</summary>
+    public async Task WhenChangesFinishedAsync()
+    {
+        while (true)
+        {
+            Task finished;
+            lock (pendingLock)
+            {
+                if (pendingChanges == 0)
+                {
+                    return;
+                }
+
+                finished = changesFinished.Task;
+            }
+
+            await finished.ConfigureAwait(false);
+        }
+    }
 
     // ---- リスト ----
 
@@ -530,24 +568,49 @@ public sealed class TaskService(
     /// <param name="changesData">データを変える操作か（終わったら <see cref="DataChanged"/> を呼ぶ）。</param>
     private async Task<T> RunExclusiveAsync<T>(Func<Task<T>> action, CancellationToken ct, bool changesData = true)
     {
-        T result;
+        if (!changesData)
+        {
+            return await RunInGateAsync(action, ct).ConfigureAwait(false);
+        }
+
+        lock (pendingLock)
+        {
+            if (pendingChanges++ == 0)
+            {
+                changesFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+        }
+
+        try
+        {
+            var result = await RunInGateAsync(action, ct).ConfigureAwait(false);
+            DataChanged?.Invoke(this, EventArgs.Empty);
+            return result;
+        }
+        finally
+        {
+            lock (pendingLock)
+            {
+                if (--pendingChanges == 0)
+                {
+                    changesFinished.SetResult();
+                }
+            }
+        }
+    }
+
+    private async Task<T> RunInGateAsync<T>(Func<Task<T>> action, CancellationToken ct)
+    {
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             using var acquired = dataLock is null ? null : await dataLock.AcquireAsync(ct).ConfigureAwait(false);
-            result = await action().ConfigureAwait(false);
+            return await action().ConfigureAwait(false);
         }
         finally
         {
             gate.Release();
         }
-
-        if (changesData)
-        {
-            DataChanged?.Invoke(this, EventArgs.Empty);
-        }
-
-        return result;
     }
 
     private Task RunExclusiveAsync(Func<Task> action, CancellationToken ct, bool changesData = true) =>

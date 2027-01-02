@@ -196,7 +196,7 @@ public partial class App : Application
         }
 
         LogOperationFailed(app.logger, kind, exception);
-        _ = window.ShowOperationErrorAsync(kind);
+        _ = window.ShowOperationErrorAsync(exception, kind);
         return true;
     }
 

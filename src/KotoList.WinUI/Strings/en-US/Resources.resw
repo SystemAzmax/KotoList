@@ -910,8 +910,11 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
     <value>The tasks below haven't been added yet. Any that can't be added go back to the "Add a task" box one at a time. Press Enter there to add them again. They will be lost if you close the app.
 {0}</value>
   </data>
+  <data name="OperationError_FailedOperation" xml:space="preserve">
+    <value>Some actions, such as completing a task, changing a due date, or deleting, couldn't be completed. Check your tasks and try again.</value>
+  </data>
   <data name="Restart_UnsavedInput" xml:space="preserve">
-    <value>KotoList didn't restart because your text couldn't be saved.</value>
+    <value>KotoList didn't restart because some changes couldn't be saved.</value>
   </data>
   <data name="CloseUnsaved_Title" xml:space="preserve">
     <value>Your text couldn't be saved</value>

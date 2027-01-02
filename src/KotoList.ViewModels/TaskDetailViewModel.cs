@@ -467,8 +467,10 @@ public sealed partial class TaskDetailViewModel : ObservableObject
                 Steps.Add(new TaskStepViewModel(step));
             }
         }
-        catch
+        catch (Exception ex)
         {
+            OperationError.MarkAsInput(ex);
+
             // もう一度試したものは、順序が変わらないように、先頭に戻す
             failedSteps.Insert(isRetry ? 0 : failedSteps.Count, title);
             throw;

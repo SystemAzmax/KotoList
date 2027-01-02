@@ -22,6 +22,17 @@ public enum OperationErrorKind
 /// <summary>例外を、想定できる失敗に分ける。</summary>
 public static class OperationError
 {
+    private const string InputKey = "KotoList.Input";
+
+    /// <summary>
+    /// 入力の保存（タイトル、メモ、タスクとステップの追加）の失敗だと印を付ける。
+    /// 入力は残っていて、あとでもう一度保存するので、ほかの操作の失敗と分けて扱う（<see cref="SaveBeforeExit"/>）。
+    /// </summary>
+    public static void MarkAsInput(Exception exception) => exception.Data[InputKey] = true;
+
+    /// <summary>入力の保存の失敗か。</summary>
+    public static bool IsInput(Exception exception) => exception.Data.Contains(InputKey);
+
     /// <returns>失敗の種類。想定していない例外（プログラムの誤りなど）なら null。</returns>
     public static OperationErrorKind? Classify(Exception? exception)
     {

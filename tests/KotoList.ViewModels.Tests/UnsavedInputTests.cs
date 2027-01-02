@@ -15,6 +15,7 @@ public sealed class UnsavedInputTests : IDisposable
     private readonly List<TaskItem> stored;
     private readonly List<TaskStep> storedSteps = [];
     private readonly MainViewModel viewModel;
+    private readonly SaveBeforeExit saver;
 
     /// <summary>タスクとステップの保存の結果（null なら成功）。完了していなければ、終わるまで保存の途中になる。</summary>
     private Task? saveResult;
@@ -105,6 +106,7 @@ public sealed class UnsavedInputTests : IDisposable
         var taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock);
         viewModel = new MainViewModel(
             lists, items, steps, taskService, Substitute.For<IAppSettings>(), Substitute.For<ISoundEffects>(), clock);
+        saver = new SaveBeforeExit(viewModel, taskService, Settle);
     }
 
     public void Dispose() => SynchronizationContext.SetSynchronizationContext(originalContext);
@@ -1240,6 +1242,192 @@ public sealed class UnsavedInputTests : IDisposable
         saving.SetResult();
         await adding;
         AddedTitles().ShouldBe(["一", "二"]);
+    }
+
+    // ---- 終わる前に、入力のほかの変更を待つ（SaveBeforeExit） ----
+
+    [Fact]
+    public async Task 終わる前に_進行中の変更が終わるのを待つ()
+    {
+        await OpenListAsync(0);
+        saver.IsNeeded.ShouldBeFalse();
+        var saving = StartMarkingImportant(out var marking);
+        saver.IsNeeded.ShouldBeTrue();
+
+        saver.BeginHolding();
+        var exiting = saver.SaveAsync();
+        await Settle();
+        exiting.IsCompleted.ShouldBeFalse();
+        saving.SetResult();
+        await exiting;
+        saver.EndHolding();
+        await marking;
+
+        stored[0].IsImportant.ShouldBeTrue();
+        (saver.IsNeeded, saver.HasHeldFailure, saver.FailedOperation).ShouldBe((false, false, null));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 終わる前に失敗したもののうち_もう一度保存できた入力は知らせず_ほかの操作だけを知らせる(bool isInput)
+    {
+        await OpenListAsync(0);
+        TaskCompletionSource saving;
+        Task running;
+        if (isInput)
+        {
+            (saving, running) = StartAddingTasks("牛乳").Single();
+        }
+        else
+        {
+            saving = StartMarkingImportant(out running);
+        }
+
+        saver.BeginHolding();
+        var reporting = ReportFailureAsync(running);
+        var exiting = saver.SaveAsync();
+        saving.SetException(new IOException());
+        await exiting;
+        saver.EndHolding();
+
+        (await reporting).ShouldBeTrue();
+        saver.HasHeldFailure.ShouldBeTrue();
+        saver.TakeFailedOperation().ShouldBe(isInput ? null : OperationErrorKind.Storage);
+        saver.TakeFailedOperation().ShouldBeNull();
+        AddedTitles().ShouldBe(isInput ? ["牛乳"] : []);
+    }
+
+    [Fact]
+    public async Task 終わる前に_入力を保存できなくても_ほかの操作の失敗を受け取ってから例外にする()
+    {
+        await OpenListAsync(0);
+        viewModel.SelectedTask = viewModel.ActiveTasks[1];
+        viewModel.Detail!.Note = "新しいメモ";
+        saveResult = Task.FromException(new IOException());
+        var saving = StartMarkingImportant(out var marking);
+
+        saver.BeginHolding();
+        var reporting = ReportFailureAsync(marking);
+        var exiting = saver.SaveAsync();
+        saving.SetException(new IOException());
+        await Should.ThrowAsync<IOException>(exiting);
+
+        saver.FailedOperation.ShouldBe(OperationErrorKind.Storage);
+        viewModel.TitlesToSaveBeforeExit.ShouldBe(["B"]);
+        (await reporting).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task 終わる前に_入力の保存が先に失敗しても_続いている操作が終わるまで待つ()
+    {
+        await OpenListAsync(0);
+        viewModel.SelectedTask = viewModel.ActiveTasks[1];
+        viewModel.Detail!.Note = "新しいメモ";
+        var savingNote = new TaskCompletionSource();
+        nextSaves.Enqueue(savingNote.Task);
+        var exiting = saver.SaveAsync();
+        await Settle();
+        var marking = StartMarkingImportant(out var marked);
+
+        savingNote.SetException(new IOException());
+        await Settle();
+        await Settle();
+        exiting.IsCompleted.ShouldBeFalse();
+
+        marking.SetResult();
+        await Should.ThrowAsync<IOException>(exiting);
+        await marked;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 再起動や読み込みの前は_ほかの操作に失敗したら中止し_もう一度保存できた入力だけなら進む(bool isInput)
+    {
+        await OpenListAsync(0);
+        TaskCompletionSource saving;
+        Task running;
+        if (isInput)
+        {
+            (saving, running) = StartAddingTasks("牛乳").Single();
+        }
+        else
+        {
+            saving = StartMarkingImportant(out running);
+        }
+
+        var reporting = ReportFailureAsync(running);
+        var closing = saver.CloseDetailAsync();
+        saving.SetException(new IOException());
+        if (isInput)
+        {
+            await closing;
+        }
+        else
+        {
+            await Should.ThrowAsync<InvalidOperationException>(closing);
+        }
+
+        (await reporting).ShouldBeTrue();
+
+        // 終わったあとの失敗は、すぐに知らせる
+        saver.TryHold(new IOException(), OperationErrorKind.Storage).ShouldBeFalse();
+
+        // 前に預かった失敗で、次が中止されない
+        await saver.CloseDetailAsync();
+        saver.HasHeldFailure.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void 保存する先が無くなった入力の失敗は_入力を捨てるので知らせる()
+    {
+        var error = new KeyNotFoundException();
+        OperationError.MarkAsInput(error);
+        saver.BeginHolding();
+
+        saver.TryHold(error, OperationErrorKind.NotFound).ShouldBeTrue();
+
+        saver.FailedOperation.ShouldBe(OperationErrorKind.NotFound);
+    }
+
+    [Fact]
+    public async Task 入力の保存の失敗には_どの欄でも印を付ける()
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.Title = "A2";
+        await ShouldBeInputAsync(() => detail.SaveTitleCommand.ExecuteAsync(null));
+        detail.Note = "新しいメモ";
+        await ShouldBeInputAsync(() => detail.SaveNoteCommand.ExecuteAsync(null));
+        detail.Steps.Single().Title = "新しいステップ";
+        await ShouldBeInputAsync(() => detail.SaveStepTitleCommand.ExecuteAsync(detail.Steps.Single()));
+        detail.NewStepTitle = "足すステップ";
+        await ShouldBeInputAsync(() => detail.AddStepCommand.ExecuteAsync(null));
+
+        async Task ShouldBeInputAsync(Func<Task> save)
+        {
+            saveResult = Task.FromException(new IOException());
+            OperationError.IsInput(await Should.ThrowAsync<IOException>(save)).ShouldBeTrue();
+        }
+    }
+
+    /// <summary>1 つ目のタスクを重要にし始める。</summary>
+    private TaskCompletionSource StartMarkingImportant(out Task marking)
+    {
+        var saving = new TaskCompletionSource();
+        nextSaves.Enqueue(saving.Task);
+        marking = viewModel.ToggleImportantCommand.ExecuteAsync(viewModel.ActiveTasks[0]);
+        return saving;
+    }
+
+    /// <summary>画面と同じように、操作の失敗を届ける。</summary>
+    /// <returns>預かったか。</returns>
+    private async Task<bool> ReportFailureAsync(Task operation)
+    {
+        var error = await Should.ThrowAsync<Exception>(operation);
+        return saver.TryHold(error, OperationError.Classify(error)!.Value);
     }
 
     /// <summary>リストを表示する（初めてなら、初期化もする）。</summary>

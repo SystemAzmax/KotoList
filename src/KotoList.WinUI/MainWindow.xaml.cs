@@ -1,5 +1,6 @@
 using KotoList.Core.Abstractions;
 using KotoList.Core.Models;
+using KotoList.Core.Services;
 using KotoList.ViewModels;
 using KotoList.WinUI.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,8 +41,8 @@ public sealed partial class MainWindow : Window
     /// <summary>閉じる前の保存をしている途中か。</summary>
     private bool savingBeforeClose;
 
-    /// <summary>閉じる前の保存をしている間に、操作に失敗したか（画面が実際のデータと合わなくなっていることがある）。</summary>
-    private bool failedBeforeClose;
+    /// <summary>閉じる前、再起動の前、バックアップの読み込みの前の保存。</summary>
+    private readonly SaveBeforeExit saver;
 
     /// <summary>残っている入力の確認が済んで、閉じてよいか。</summary>
     private bool canClose;
@@ -49,6 +50,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        saver = new SaveBeforeExit(Shell.ViewModel, App.Services.GetRequiredService<TaskService>(), WhenQueueIsEmptyAsync);
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -112,17 +114,14 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>操作に失敗したことを知らせ、一覧を読み直す。</summary>
-    public Task ShowOperationErrorAsync(OperationErrorKind kind)
-    {
-        if (savingBeforeClose)
-        {
-            // もう一度保存しているところなので、まだ知らせない（知らせたあとに保存できて、閉じることがあるため）。
-            // 保存できなければ、閉じるかを確かめるダイアログで知らせる
-            failedBeforeClose = true;
-            return Task.CompletedTask;
-        }
+    public Task ShowOperationErrorAsync(Exception exception, OperationErrorKind kind) =>
+        saver.TryHold(exception, kind) ? Task.CompletedTask : Shell.ShowOperationErrorAsync(kind);
 
-        return Shell.ShowOperationErrorAsync(kind);
+    /// <summary>画面のスレッドのキューが空くまで待つ（終わった操作の例外が、キューを通って届くのを待つため）。</summary>
+    private Task WhenQueueIsEmptyAsync()
+    {
+        var empty = new TaskCompletionSource();
+        return DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, empty.SetResult) ? empty.Task : Task.CompletedTask;
     }
 
     /// <summary>タスクを開く（通知から開いたとき）。</summary>
@@ -131,11 +130,23 @@ public sealed partial class MainWindow : Window
     /// <summary>表示中の一覧を読み込み直す（通知から完了にしたときなど、画面の外でタスクを変えたとき）。</summary>
     public Task ReloadTasksAsync() => Shell.ViewModel.ReloadTasksCommand.ExecuteAsync(null);
 
-    /// <summary>詳細ペインを閉じる。保存していないタイトルとメモは、保存し終わるまで待つ。</summary>
-    public Task CloseDetailAsync() => Shell.ViewModel.CloseDetailAsync();
+    /// <summary>詳細ペインを閉じる。保存していない入力は保存し、進行中の変更が終わるまで待つ。できなければ例外にする。</summary>
+    public async Task CloseDetailAsync()
+    {
+        try
+        {
+            await saver.CloseDetailAsync();
+        }
+        finally
+        {
+            await ReloadAfterFailureAsync();
+        }
+    }
 
-    /// <summary>閉じたタスクに、保存できていない入力が残っていることを知らせる文（前の文に続けて出す）。無ければ空。</summary>
-    public string DescribeUnsavedInput() => Shell.DescribeUnsavedInput();
+    /// <summary>
+    /// 保存できていない入力と、<see cref="CloseDetailAsync"/> の間に完了できなかった操作があることを知らせる文（前の文に続けて出す）。無ければ空。
+    /// </summary>
+    public string DescribeUnsavedChanges() => Shell.DescribeUnsavedInput() + Views.ShellPage.DescribeFailedOperation(saver.TakeFailedOperation());
 
     /// <summary>To Do からの取り込みのダイアログを出す。</summary>
     public Task ShowMsTodoImportAsync() => Shell.ShowMsTodoImportAsync();
@@ -204,7 +215,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (canClose || (!savingBeforeClose && Shell.ViewModel.TitlesToSaveBeforeExit.Count == 0))
+        if (canClose || (!savingBeforeClose && !saver.IsNeeded))
         {
             return;
         }
@@ -217,7 +228,7 @@ public sealed partial class MainWindow : Window
         }
 
         savingBeforeClose = true;
-        failedBeforeClose = false;
+        saver.BeginHolding();
         try
         {
             canClose = await SaveBeforeCloseAsync();
@@ -230,6 +241,7 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
+            saver.EndHolding();
             savingBeforeClose = false;
         }
 
@@ -237,15 +249,25 @@ public sealed partial class MainWindow : Window
         {
             Close();
         }
-        else if (failedBeforeClose)
+        else if (saver.TakeFailedOperation() is { } kind)
+        {
+            BringToFront();
+            await Shell.ShowOperationErrorAsync(kind);
+        }
+        else
         {
             await ReloadAfterFailureAsync();
         }
     }
 
-    /// <summary>閉じる前の保存の間に失敗した操作があれば、閉じないことになったあとで、画面を実際のデータに合わせる。</summary>
+    /// <summary>失敗を知らせずに預かっていたら、画面を実際のデータに合わせる（知らせるときは、そのときに読み直す）。</summary>
     private async Task ReloadAfterFailureAsync()
     {
+        if (!saver.HasHeldFailure)
+        {
+            return;
+        }
+
         try
         {
             await Shell.ViewModel.ReloadAfterExternalChangeAsync();
@@ -256,7 +278,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "閉じるのをやめたあとの読み直しに失敗しました")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "操作に失敗したあとの読み直しに失敗しました")]
     private static partial void LogReloadAfterFailureFailed(ILogger logger, Exception exception);
 
     /// <returns>閉じてよいか。</returns>
@@ -264,8 +286,10 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            await Shell.ViewModel.SaveInputBeforeExitAsync();
-            return true;
+            await saver.SaveAsync();
+
+            // 完了や削除などに失敗していたら、閉じずに知らせる（閉じると、失敗したことが分からないため）
+            return saver.FailedOperation is null;
         }
         catch (Exception ex)
         {
@@ -273,13 +297,13 @@ public sealed partial class MainWindow : Window
 
             // 最小化したまま、タスクバーから閉じたときも、ダイアログが見えるようにする
             BringToFront();
-            if (!await Shell.ConfirmCloseWithoutSavingAsync(OperationError.Classify(ex)))
+            if (!await Shell.ConfirmCloseWithoutSavingAsync(OperationError.Classify(ex), saver.TakeFailedOperation()))
             {
                 return false;
             }
 
             // ダイアログを出している間に、保存できるようになっていることがある。閉じると決めているので、長くは待たない
-            await Task.WhenAny(Shell.ViewModel.SaveInputBeforeExitAsync(), Task.Delay(LastSaveTimeout));
+            await Task.WhenAny(saver.SaveAsync(), Task.Delay(LastSaveTimeout));
             return true;
         }
     }

@@ -69,8 +69,9 @@ internal sealed class SavedText(string value)
             settled = text;
             failed = false;
         }
-        catch
+        catch (Exception ex)
         {
+            OperationError.MarkAsInput(ex);
             failed = true;
             if (Saved == text)
             {

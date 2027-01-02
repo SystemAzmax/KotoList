@@ -162,13 +162,19 @@ public sealed partial class ShellPage : Page
             titles.Count == 0 ? "" : "\n\n" + Format(key, string.Join("\n", titles));
     }
 
+    /// <summary>入力のほかに、完了できなかった操作があることを知らせる文（前の文に続けて出す）。無ければ空。</summary>
+    public static string DescribeFailedOperation(OperationErrorKind? kind) =>
+        kind is null ? "" : "\n\n" + Strings.GetString("OperationError_FailedOperation");
+
     /// <summary>入力を保存できなかったことを知らせ、保存せずに閉じるかを選んでもらう。</summary>
     /// <param name="kind">保存できなかった理由。分からなければ null。</param>
+    /// <param name="failedOperation">入力のほかに、完了できなかった操作の失敗の種類。無ければ null。</param>
     /// <returns>保存せずに閉じるか。</returns>
-    public async Task<bool> ConfirmCloseWithoutSavingAsync(OperationErrorKind? kind)
+    public async Task<bool> ConfirmCloseWithoutSavingAsync(OperationErrorKind? kind, OperationErrorKind? failedOperation)
     {
         var reason = kind is null ? "" : Strings.GetString($"OperationError_{kind}") + "\n\n";
-        var message = reason + Format("CloseUnsaved_MessageFormat", string.Join("\n", ViewModel.TitlesToSaveBeforeExit));
+        var message = reason + Format("CloseUnsaved_MessageFormat", string.Join("\n", ViewModel.TitlesToSaveBeforeExit))
+            + DescribeFailedOperation(failedOperation);
         var result = await DialogQueue.ShowAsync(new ContentDialog
         {
             XamlRoot = XamlRoot,

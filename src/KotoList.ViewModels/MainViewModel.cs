@@ -651,8 +651,9 @@ public sealed partial class MainViewModel(
             return await taskService.AddTaskAsync(
                 task.ListId ?? defaultListId, task.Title, task.AddToMyDay, task.IsImportant, task.DueDate);
         }
-        catch
+        catch (Exception ex)
         {
+            OperationError.MarkAsInput(ex);
             failedTasks.Insert(isRetry ? 0 : failedTasks.Count, task);
             throw;
         }

@@ -910,8 +910,11 @@
     <value>次のタスクは、まだ追加できていません。追加できなかったものは「タスクを追加」の欄に 1 つずつ戻るので、Enter を押して、もう一度追加してください。アプリを閉じると消えます。
 {0}</value>
   </data>
+  <data name="OperationError_FailedOperation" xml:space="preserve">
+    <value>完了できなかった操作（完了の切り替え、期限の変更、削除など）があります。画面で確かめて、もう一度行ってください。</value>
+  </data>
   <data name="Restart_UnsavedInput" xml:space="preserve">
-    <value>入力した内容を保存できなかったため、再起動しませんでした。</value>
+    <value>保存できなかった変更があるため、再起動しませんでした。</value>
   </data>
   <data name="CloseUnsaved_Title" xml:space="preserve">
     <value>入力した内容を保存できませんでした</value>
