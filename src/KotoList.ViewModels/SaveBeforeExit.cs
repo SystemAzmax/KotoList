@@ -12,6 +12,9 @@ namespace KotoList.ViewModels;
 /// <param name="settle">終わった操作の例外が <see cref="TryHold"/> に届くまで待つ処理（画面のスレッドのキューが空くまで）。</param>
 public sealed class SaveBeforeExit(MainViewModel viewModel, TaskService taskService, Func<Task> settle)
 {
+    /// <summary>ほかのプロセスがデータを使い終わるのを待つ時間の上限（全部合わせて）。</summary>
+    public static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
+
     private int holding;
 
     /// <summary>保存するか、待つものがあるか。</summary>
@@ -26,6 +29,12 @@ public sealed class SaveBeforeExit(MainViewModel viewModel, TaskService taskServ
     /// </summary>
     public OperationErrorKind? FailedOperation { get; private set; }
 
+    /// <summary>保存している間に、もう一度起動されたか、通知から開かれたか。保存だけして、閉じるのをやめる。</summary>
+    public bool IsStayRequested { get; private set; }
+
+    /// <summary>もう一度起動されたか、通知から開かれた。保存している途中なら、閉じるのをやめる。</summary>
+    public void RequestStay() => IsStayRequested = holding > 0;
+
     /// <summary>失敗を預かり始める。<see cref="EndHolding"/> と組で呼ぶ。</summary>
     public void BeginHolding()
     {
@@ -33,6 +42,7 @@ public sealed class SaveBeforeExit(MainViewModel viewModel, TaskService taskServ
         {
             HasHeldFailure = false;
             FailedOperation = null;
+            IsStayRequested = false;
         }
     }
 
@@ -69,8 +79,9 @@ public sealed class SaveBeforeExit(MainViewModel viewModel, TaskService taskServ
     /// 残っている入力を保存し、進行中の変更が終わるのを待つ。詳細ペインは開いたままにする。
     /// 入力のほかの操作に失敗しても例外にしない（<see cref="FailedOperation"/> を見る）。
     /// </summary>
+    /// <param name="waitLimit">ほかのプロセスを待つ時間の上限。null なら <see cref="WaitLimit"/>。</param>
     /// <exception cref="Exception">保存できない入力が残っている。</exception>
-    public Task SaveAsync() => SaveAsync(viewModel.SaveInputBeforeExitAsync);
+    public Task SaveAsync(TimeSpan? waitLimit = null) => SaveAsync(viewModel.SaveInputBeforeExitAsync, waitLimit ?? WaitLimit);
 
     /// <summary>入力を保存して詳細ペインを閉じ、進行中の変更が終わるのを待つ（再起動と、データの置き換えの前）。</summary>
     /// <exception cref="Exception">保存できない入力が残っているか、ほかの操作に失敗した。</exception>
@@ -79,7 +90,7 @@ public sealed class SaveBeforeExit(MainViewModel viewModel, TaskService taskServ
         BeginHolding();
         try
         {
-            await SaveAsync(viewModel.CloseDetailAsync);
+            await SaveAsync(viewModel.CloseDetailAsync, WaitLimit);
         }
         finally
         {
@@ -92,8 +103,10 @@ public sealed class SaveBeforeExit(MainViewModel viewModel, TaskService taskServ
         }
     }
 
-    private async Task SaveAsync(Func<Task> save)
+    private async Task SaveAsync(Func<Task> save, TimeSpan waitLimit)
     {
+        using var limit = taskService.LimitWaiting(waitLimit);
+
         // 待つ間に、また入力や操作をしていることがある
         do
         {

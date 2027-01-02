@@ -7,8 +7,10 @@ namespace KotoList.Core.Abstractions;
 public interface IDataLock
 {
     /// <summary>ほかのプロセスが変え終わるのを待って、ロックを取る。返したものを破棄すると、ロックを外す。</summary>
-    /// <exception cref="DataLockTimeoutException">決まった時間だけ待っても取れなかった。何も変えていない。</exception>
-    Task<IDisposable> AcquireAsync(CancellationToken ct = default);
+    /// <param name="ct">待つのをやめるとき。</param>
+    /// <param name="maxWait">待つ時間の上限を、決まった時間より短くするとき。0 でも 1 回は試す。</param>
+    /// <exception cref="DataLockTimeoutException">上限まで待っても取れなかった。何も変えていない。</exception>
+    Task<IDisposable> AcquireAsync(CancellationToken ct = default, TimeSpan? maxWait = null);
 }
 
 /// <summary>ほかのプロセスが変え終わらず、データを変えられなかった。</summary>

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using KotoList.Core.Abstractions;
 using KotoList.Core.Domain;
 using KotoList.Core.Models;
@@ -28,6 +29,9 @@ public sealed class TaskService(
 
     private readonly Lock pendingLock = new();
     private int pendingChanges;
+
+    /// <summary>待つ時間の上限（<see cref="LimitWaiting"/>）。</summary>
+    private readonly List<WaitingLimit> waitingLimits = [];
 
     /// <summary>進行中の変更が無くなると終わる。</summary>
     private TaskCompletionSource changesFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -68,6 +72,21 @@ public sealed class TaskService(
 
             await finished.ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// これから始める操作がほかのプロセスを待つ時間を、全部合わせて <paramref name="limit"/> までにする（アプリを終わる前に使う）。
+    /// 過ぎたあとの操作は、待たずに 1 回だけ試す。返したものを破棄すると、元に戻る。
+    /// </summary>
+    public IDisposable LimitWaiting(TimeSpan limit)
+    {
+        var waiting = new WaitingLimit(this, limit);
+        lock (pendingLock)
+        {
+            waitingLimits.Add(waiting);
+        }
+
+        return waiting;
     }
 
     // ---- リスト ----
@@ -599,12 +618,21 @@ public sealed class TaskService(
         }
     }
 
+    /// <summary>今からロックを待ってよい時間。上限を決めていなければ null。</summary>
+    private TimeSpan? GetMaxWait()
+    {
+        lock (pendingLock)
+        {
+            return waitingLimits.Count == 0 ? null : waitingLimits.Min(l => l.Remaining);
+        }
+    }
+
     private async Task<T> RunInGateAsync<T>(Func<Task<T>> action, CancellationToken ct)
     {
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            using var acquired = dataLock is null ? null : await dataLock.AcquireAsync(ct).ConfigureAwait(false);
+            using var acquired = dataLock is null ? null : await dataLock.AcquireAsync(ct, GetMaxWait()).ConfigureAwait(false);
             return await action().ConfigureAwait(false);
         }
         finally
@@ -789,5 +817,27 @@ public sealed class TaskService(
         return string.IsNullOrEmpty(trimmed)
             ? throw new ArgumentException("空にはできません。", paramName)
             : trimmed;
+    }
+
+    private sealed class WaitingLimit(TaskService owner, TimeSpan limit) : IDisposable
+    {
+        private readonly long started = Stopwatch.GetTimestamp();
+
+        public TimeSpan Remaining
+        {
+            get
+            {
+                var remaining = limit - Stopwatch.GetElapsedTime(started);
+                return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (owner.pendingLock)
+            {
+                owner.waitingLimits.Remove(this);
+            }
+        }
     }
 }

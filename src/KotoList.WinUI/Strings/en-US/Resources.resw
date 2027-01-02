@@ -916,6 +916,15 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
   <data name="Restart_UnsavedInput" xml:space="preserve">
     <value>KotoList didn't restart because some changes couldn't be saved.</value>
   </data>
+  <data name="SavingMessage.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Saving… Waiting for something else to finish using your data.</value>
+  </data>
+  <data name="SavingTitle.Text" xml:space="preserve">
+    <value>Saving…</value>
+  </data>
+  <data name="SavingNote.Text" xml:space="preserve">
+    <value>Waiting for something else to finish using your data.</value>
+  </data>
   <data name="CloseUnsaved_Title" xml:space="preserve">
     <value>Your text couldn't be saved</value>
   </data>

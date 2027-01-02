@@ -149,6 +149,48 @@ public class TaskServiceTests
     }
 
     [Fact]
+    public async Task LimitWaiting_決めている間だけ_残りの時間をロックに渡し_過ぎたら_0_にする()
+    {
+        var waits = new List<TimeSpan?>();
+        var dataLock = Substitute.For<IDataLock>();
+        dataLock.AcquireAsync(Arg.Any<CancellationToken>(), Arg.Any<TimeSpan?>()).Returns(c =>
+        {
+            waits.Add(c.ArgAt<TimeSpan?>(1));
+            return Substitute.For<IDisposable>();
+        });
+        var limited = new TaskService(lists, items, steps, reminders, clock, dataLock);
+
+        await DeleteAsync();
+        using (limited.LimitWaiting(TimeSpan.FromMinutes(2)))
+        {
+            await DeleteAsync();
+            using (limited.LimitWaiting(TimeSpan.FromMinutes(1)))
+            {
+                await DeleteAsync();
+            }
+
+            using (limited.LimitWaiting(TimeSpan.Zero))
+            {
+                await DeleteAsync();
+            }
+
+            await DeleteAsync();
+        }
+
+        await DeleteAsync();
+
+        waits.Count.ShouldBe(6);
+        waits[0].ShouldBeNull();
+        waits[1]!.Value.ShouldBeInRange(TimeSpan.FromSeconds(61), TimeSpan.FromMinutes(2));
+        waits[2]!.Value.ShouldBeInRange(TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
+        waits[3].ShouldBe(TimeSpan.Zero);
+        waits[4]!.Value.ShouldBeInRange(TimeSpan.FromSeconds(61), TimeSpan.FromMinutes(2));
+        waits[5].ShouldBeNull();
+
+        Task DeleteAsync() => limited.DeleteStepAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task WhenChangesFinished_順番を待つものも含めて_失敗しても_すべて終わるまで待つ()
     {
         var item = new TaskItem { Title = "牛乳" };

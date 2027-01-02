@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using KotoList.Core.Abstractions;
 using KotoList.Core.Models;
 using KotoList.Core.Services;
@@ -16,6 +17,7 @@ public sealed class UnsavedInputTests : IDisposable
     private readonly List<TaskStep> storedSteps = [];
     private readonly MainViewModel viewModel;
     private readonly SaveBeforeExit saver;
+    private readonly TestLock dataLock = new();
 
     /// <summary>タスクとステップの保存の結果（null なら成功）。完了していなければ、終わるまで保存の途中になる。</summary>
     private Task? saveResult;
@@ -103,7 +105,7 @@ public sealed class UnsavedInputTests : IDisposable
             await (afterStepWritten ?? Task.CompletedTask);
         });
 
-        var taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock);
+        var taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock, dataLock);
         viewModel = new MainViewModel(
             lists, items, steps, taskService, Substitute.For<IAppSettings>(), Substitute.For<ISoundEffects>(), clock);
         saver = new SaveBeforeExit(viewModel, taskService, Settle);
@@ -1413,6 +1415,78 @@ public sealed class UnsavedInputTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task 終わる前に待つ時間は_続けて追加した数によらず_全部合わせて上限まで()
+    {
+        await OpenListAsync(0);
+        dataLock.IsBusy = true;
+        var adding = Enumerable.Range(1, 4).Select(i =>
+        {
+            viewModel.NewTaskTitle = $"{i}";
+            return viewModel.AddTaskCommand.ExecuteAsync(null);
+        }).ToList();
+
+        var started = Stopwatch.GetTimestamp();
+        await Should.ThrowAsync<DataLockTimeoutException>(() => saver.SaveAsync(TestLock.Timeout));
+
+        // 1 つずつ上限まで待つと、5 回分かかる
+        Stopwatch.GetElapsedTime(started).ShouldBeLessThan(TestLock.Timeout * 3);
+        foreach (var task in adding)
+        {
+            await Should.ThrowAsync<DataLockTimeoutException>(task);
+        }
+
+        viewModel.TitlesToSaveBeforeExit.ShouldBe(["1", "2", "3", "4"]);
+        dataLock.IsBusy = false;
+        await saver.SaveAsync();
+        AddedTitles().ShouldBe(["1", "2", "3", "4"]);
+    }
+
+    [Fact]
+    public async Task 待つ時間の上限は_終わる前の保存の間だけ決める()
+    {
+        await OpenListAsync(0);
+        await AddWaitAsync(() => viewModel.AddTaskCommand.ExecuteAsync(null), fails: false);
+        dataLock.Waits[^1].ShouldBeNull();
+
+        await AddWaitAsync(() => saver.SaveAsync(), fails: true);
+        dataLock.Waits[^1]!.Value.ShouldBeInRange(TimeSpan.FromSeconds(1), SaveBeforeExit.WaitLimit);
+
+        await AddWaitAsync(saver.CloseDetailAsync, fails: true);
+        dataLock.Waits[^1]!.Value.ShouldBeInRange(TimeSpan.FromSeconds(1), SaveBeforeExit.WaitLimit);
+
+        await AddWaitAsync(() => viewModel.AddTaskCommand.ExecuteAsync(null), fails: false);
+        dataLock.Waits[^1].ShouldBeNull();
+
+        async Task AddWaitAsync(Func<Task> save, bool fails)
+        {
+            viewModel.NewTaskTitle = "牛乳";
+            if (fails)
+            {
+                nextSaves.Enqueue(Task.FromException(new IOException()));
+                await Should.ThrowAsync<IOException>(() => viewModel.AddTaskCommand.ExecuteAsync(null));
+            }
+
+            await save();
+        }
+    }
+
+    [Fact]
+    public void 閉じる前の保存の間にもう一度起動されたら_閉じるのをやめ_次に閉じるときには残らない()
+    {
+        saver.RequestStay();
+        saver.IsStayRequested.ShouldBeFalse();
+
+        saver.BeginHolding();
+        saver.IsStayRequested.ShouldBeFalse();
+        saver.RequestStay();
+        saver.EndHolding();
+        saver.IsStayRequested.ShouldBeTrue();
+
+        saver.BeginHolding();
+        saver.IsStayRequested.ShouldBeFalse();
+    }
+
     /// <summary>1 つ目のタスクを重要にし始める。</summary>
     private TaskCompletionSource StartMarkingImportant(out Task marking)
     {
@@ -1524,6 +1598,29 @@ public sealed class UnsavedInputTests : IDisposable
         };
 
     private static TaskStep Copy(TaskStep s) => new() { Id = s.Id, TaskId = s.TaskId, Title = s.Title, SortKey = s.SortKey };
+
+    /// <summary>ほかのプロセスが使っているときは、上限まで待って失敗するロック。</summary>
+    private sealed class TestLock : IDataLock
+    {
+        public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(1);
+
+        public bool IsBusy { get; set; }
+
+        public List<TimeSpan?> Waits { get; } = [];
+
+        public async Task<IDisposable> AcquireAsync(CancellationToken ct = default, TimeSpan? maxWait = null)
+        {
+            Waits.Add(maxWait);
+            if (IsBusy)
+            {
+                var limit = maxWait < Timeout ? maxWait.Value : Timeout;
+                await Task.Delay(limit, ct);
+                throw new DataLockTimeoutException(limit);
+            }
+
+            return Substitute.For<IDisposable>();
+        }
+    }
 
     /// <summary>送られた処理をその場で行い、例外を受ける。</summary>
     private sealed class PostedExceptions : SynchronizationContext

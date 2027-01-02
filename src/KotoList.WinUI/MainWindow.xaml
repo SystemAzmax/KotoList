@@ -11,7 +11,7 @@
     </Window.SystemBackdrop>
 
     <!-- ウィンドウ全体のショートカットなので、ツールチップは出さない（ShellPage と同じ） -->
-    <Grid KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid KeyboardAcceleratorPlacementMode="Hidden" PreviewKeyDown="Root_PreviewKeyDown">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -44,5 +44,42 @@
         </TitleBar>
 
         <views:ShellPage x:Name="Shell" Grid.Row="1" />
+
+        <!-- 閉じる前などの保存を待つ間の表示（設計書 7.2）。下の画面を操作できないように、全体を覆う -->
+        <Grid
+            x:Name="SavingOverlay"
+            Grid.RowSpan="2"
+            Background="{ThemeResource SmokeFillColorDefaultBrush}"
+            Visibility="Collapsed">
+            <ContentControl
+                x:Name="SavingMessage"
+                x:Uid="SavingMessage"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                AutomationProperties.LiveSetting="Assertive"
+                IsTabStop="True"
+                UseSystemFocusVisuals="False">
+                <StackPanel
+                    MaxWidth="400"
+                    Margin="24"
+                    Padding="32,24"
+                    Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                    BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource OverlayCornerRadius}"
+                    Spacing="12">
+                    <ProgressRing x:Name="SavingRing" IsActive="False" />
+                    <TextBlock
+                        x:Uid="SavingTitle"
+                        HorizontalAlignment="Center"
+                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock
+                        x:Uid="SavingNote"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </ContentControl>
+        </Grid>
     </Grid>
 </Window>

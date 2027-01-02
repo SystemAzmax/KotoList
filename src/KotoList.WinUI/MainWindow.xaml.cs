@@ -8,8 +8,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 
 namespace KotoList.WinUI;
@@ -22,6 +24,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>「保存せずに閉じる」が選ばれたあと、もう一度だけ保存を試す時間の上限。</summary>
     private static readonly TimeSpan LastSaveTimeout = TimeSpan.FromSeconds(2);
+
+    /// <summary>閉じる前などの保存がこれより長くかかったら、待っていることを表示する。</summary>
+    private static readonly TimeSpan SavingOverlayDelay = TimeSpan.FromSeconds(1);
 
     /// <summary>タイトル バーで、検索ボックスのほかに使う幅（アイコン、余白、最小化・最大化・閉じるボタン）。</summary>
     private const double TitleBarReservedWidth = 280;
@@ -43,6 +48,12 @@ public sealed partial class MainWindow : Window
 
     /// <summary>閉じる前、再起動の前、バックアップの読み込みの前の保存。</summary>
     private readonly SaveBeforeExit saver;
+
+    /// <summary>待っていることを表示している保存の数。</summary>
+    private int savingOverlays;
+
+    /// <summary>待っていることを表示する前に、カーソルがあった部品。</summary>
+    private UIElement? focusedBeforeSaving;
 
     /// <summary>残っている入力の確認が済んで、閉じてよいか。</summary>
     private bool canClose;
@@ -113,6 +124,9 @@ public sealed partial class MainWindow : Window
         NativeWindow.BringToFront(WinRT.Interop.WindowNative.GetWindowHandle(this));
     }
 
+    /// <summary>もう一度起動されたか、通知から開かれた。閉じる前の保存をしている途中なら、閉じるのをやめる。</summary>
+    public void KeepOpen() => saver.RequestStay();
+
     /// <summary>操作に失敗したことを知らせ、一覧を読み直す。</summary>
     public Task ShowOperationErrorAsync(Exception exception, OperationErrorKind kind) =>
         saver.TryHold(exception, kind) ? Task.CompletedTask : Shell.ShowOperationErrorAsync(kind);
@@ -135,7 +149,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            await saver.CloseDetailAsync();
+            await ShowWhileSavingAsync(saver.CloseDetailAsync());
         }
         finally
         {
@@ -286,14 +300,21 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            await saver.SaveAsync();
+            await ShowWhileSavingAsync(saver.SaveAsync());
 
             // 完了や削除などに失敗していたら、閉じずに知らせる（閉じると、失敗したことが分からないため）
-            return saver.FailedOperation is null;
+            return saver.FailedOperation is null && !saver.IsStayRequested;
         }
         catch (Exception ex)
         {
             LogSaveBeforeCloseFailed(logger, ex);
+            if (saver.IsStayRequested && OperationError.Classify(ex) is { } kind)
+            {
+                // 閉じるのをやめたので、閉じるかは確かめずに、ふつうの失敗として知らせる
+                _ = saver.TakeFailedOperation();
+                await Shell.ShowOperationErrorAsync(kind);
+                return false;
+            }
 
             // 最小化したまま、タスクバーから閉じたときも、ダイアログが見えるようにする
             BringToFront();
@@ -303,10 +324,70 @@ public sealed partial class MainWindow : Window
             }
 
             // ダイアログを出している間に、保存できるようになっていることがある。閉じると決めているので、長くは待たない
-            await Task.WhenAny(saver.SaveAsync(), Task.Delay(LastSaveTimeout));
+            await Task.WhenAny(saver.SaveAsync(LastSaveTimeout), Task.Delay(LastSaveTimeout));
             return true;
         }
     }
+
+    /// <summary>保存が終わるのを待つ。長くかかるときは、待っていることを表示して、画面を操作できないようにする。</summary>
+    private async Task ShowWhileSavingAsync(Task saving)
+    {
+        if (await Task.WhenAny(saving, Task.Delay(SavingOverlayDelay)) == saving)
+        {
+            await saving;
+            return;
+        }
+
+        ShowSavingOverlay();
+        try
+        {
+            await saving;
+        }
+        finally
+        {
+            HideSavingOverlay();
+        }
+    }
+
+    private void ShowSavingOverlay()
+    {
+        if (savingOverlays++ > 0)
+        {
+            return;
+        }
+
+        SavingOverlay.Visibility = Visibility.Visible;
+        SavingRing.IsActive = true;
+
+        // 入力欄に文字が入らないよう、カーソルを移す。ダイアログを開いているときは、ダイアログから外さない
+        var root = Content.XamlRoot;
+        focusedBeforeSaving = null;
+        if (VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count == 0)
+        {
+            focusedBeforeSaving = FocusManager.GetFocusedElement(root) as UIElement;
+            SavingOverlay.UpdateLayout();
+            SavingMessage.Focus(FocusState.Programmatic);
+        }
+
+        FrameworkElementAutomationPeer.CreatePeerForElement(SavingMessage)
+            .RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private void HideSavingOverlay()
+    {
+        if (--savingOverlays > 0)
+        {
+            return;
+        }
+
+        SavingRing.IsActive = false;
+        SavingOverlay.Visibility = Visibility.Collapsed;
+        focusedBeforeSaving?.Focus(FocusState.Programmatic);
+        focusedBeforeSaving = null;
+    }
+
+    /// <summary>待っていることを表示している間は、キー操作（ショートカットも）を受け付けない。</summary>
+    private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e) => e.Handled |= savingOverlays > 0;
 
     [LoggerMessage(Level = LogLevel.Error, Message = "閉じる前に、残っている入力を保存できませんでした")]
     private static partial void LogSaveBeforeCloseFailed(ILogger logger, Exception exception);

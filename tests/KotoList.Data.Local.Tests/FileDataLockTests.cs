@@ -33,6 +33,18 @@ public sealed class FileDataLockTests : IDisposable
     }
 
     [Fact]
+    public async Task 待つ時間を短くでき_0_でも_1_回は試し_決まった時間より長くはしない()
+    {
+        using (await Create(TimeSpan.FromSeconds(10)).AcquireAsync(Ct, TimeSpan.Zero))
+        {
+            await Should.ThrowAsync<DataLockTimeoutException>(
+                () => Create(TimeSpan.FromMinutes(1)).AcquireAsync(Ct, TimeSpan.Zero).WaitAsync(TimeSpan.FromSeconds(10), Ct));
+            await Should.ThrowAsync<DataLockTimeoutException>(
+                () => Create(TimeSpan.FromMilliseconds(100)).AcquireAsync(Ct, TimeSpan.FromMinutes(1)).WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        }
+    }
+
+    [Fact]
     public async Task フォルダーが無いなど_待っても変わらない失敗は_すぐに伝える()
     {
         var missing = new FileDataLock(Path.Combine(directory, "none", "x.lock"), TimeSpan.FromSeconds(10));

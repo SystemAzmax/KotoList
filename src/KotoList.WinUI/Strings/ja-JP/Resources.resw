@@ -916,6 +916,15 @@
   <data name="Restart_UnsavedInput" xml:space="preserve">
     <value>保存できなかった変更があるため、再起動しませんでした。</value>
   </data>
+  <data name="SavingMessage.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>保存しています… ほかの処理がデータを使い終わるのを待っています。</value>
+  </data>
+  <data name="SavingTitle.Text" xml:space="preserve">
+    <value>保存しています…</value>
+  </data>
+  <data name="SavingNote.Text" xml:space="preserve">
+    <value>ほかの処理がデータを使い終わるのを待っています。</value>
+  </data>
   <data name="CloseUnsaved_Title" xml:space="preserve">
     <value>入力した内容を保存できませんでした</value>
   </data>

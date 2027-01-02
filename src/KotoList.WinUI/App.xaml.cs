@@ -177,7 +177,8 @@ public partial class App : Application
                 await app.ready.Task;
                 if (!app.windowClosed)
                 {
-                    app.window!.BringToFront();
+                    app.window!.KeepOpen();
+                    app.window.BringToFront();
                 }
             });
         }
@@ -236,6 +237,7 @@ public partial class App : Application
 
             if (result.ShowWindow)
             {
+                window.KeepOpen();
                 window.Activate();
                 if (result.TaskId is { } taskId)
                 {

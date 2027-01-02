@@ -19,8 +19,9 @@ public sealed class FileDataLock(string path, TimeSpan timeout) : IDataLock
 
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(25);
 
-    public async Task<IDisposable> AcquireAsync(CancellationToken ct = default)
+    public async Task<IDisposable> AcquireAsync(CancellationToken ct = default, TimeSpan? maxWait = null)
     {
+        var limit = maxWait < timeout ? maxWait.Value : timeout;
         var started = Stopwatch.GetTimestamp();
         while (true)
         {
@@ -31,9 +32,9 @@ public sealed class FileDataLock(string path, TimeSpan timeout) : IDataLock
             }
             catch (IOException ex) when (ex.HResult is SharingViolation or LockViolation)
             {
-                if (Stopwatch.GetElapsedTime(started) >= timeout)
+                if (Stopwatch.GetElapsedTime(started) >= limit)
                 {
-                    throw new DataLockTimeoutException(timeout, ex);
+                    throw new DataLockTimeoutException(limit, ex);
                 }
             }
 
