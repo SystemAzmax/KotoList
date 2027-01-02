@@ -2,6 +2,17 @@
 
 English | [日本語](ReleaseNotes_ja.md)
 
+## 1.4.1
+
+```text
+Fixes
+
+- Fixed an issue where a task you had just added might not be saved if you closed the window right away.
+- Fixed an issue where, while a task was taking time to be added, it could be added twice or the text you typed next could disappear.
+- Fixed an issue where, if you had a task with a multi-line note open, changes made to that task on another device or by an AI app could be lost.
+- Fixed an issue where the order of tasks might not be saved correctly if you rearranged them right after adding one.
+```
+
 ## 1.4.0
 
 ```text
