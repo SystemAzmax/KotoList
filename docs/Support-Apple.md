@@ -9,6 +9,7 @@
 - 対応している端末: iPhone（iOS 18.0 以降）、iPad（iPadOS 18.0 以降）、Mac（macOS 15.0 以降）、Apple Watch（watchOS 11.0 以降。iPhone とペアリングして使います）、Apple TV（tvOS 18.0 以降。iPhone・iPad・Mac の本アプリといっしょに使います）
 - 対応している言語: 日本語、英語
 - プライバシーポリシー: [PrivacyPolicy-Apple.md](PrivacyPolicy-Apple.md)
+- リリースノート: [ReleaseNotes-Apple_ja.md](ReleaseNotes-Apple_ja.md)
 - Windows 版の使い方: [UserGuide_ja.md](UserGuide_ja.md)
 
 ### 基本の使い方
@@ -40,6 +41,7 @@
 - Apple TV で本アプリを開いたあと、iPhone・iPad・Mac で本アプリを開くと、リストと未完了のタスクが Apple TV に届きます
 - リストを開き、タスクを選んで Siri Remote のタッチ面（クリックパッド）を押すと完了になります。上の「タスクを追加」で、音声入力、画面のキーボード、iPhone のキーボードでタスクを追加できます。タスクの編集と削除は、iPhone・iPad・Mac で行います
 - Apple TV で完了・追加したタスクは、iPhone・iPad・Mac の本アプリを通して、ほかの端末にも届きます。Mac は、本アプリを開いている間だけ伝えます
+- iPhone・iPad・Mac の 2 台以上で本アプリを使っているときは、同期をオンにしてください。同期していないと、Apple TV には最後に更新した端末のリストが出るので、表示が入れ替わることがあります。また、Apple TV で追加したタスクは、先に受け取った 1 台にだけ入ります
 
 ### 同期と購入
 
@@ -91,6 +93,19 @@ Apple TV の変更は、iPhone・iPad・Mac の本アプリが iCloud から読�
 **端末を買い替えるとき**
 同期を使っている場合は、新しい端末で同じ同期先を選べば、同じリストとタスクになります（同期の設定とサインインの情報はバックアップに含まれないので、もう一度選んでください）。同期を使っていない場合は、iCloud バックアップなどの端末のバックアップか、「設定」→「バックアップ」で移せます。
 
+### アプリの情報
+
+iPhone・iPad・Mac の「設定」のいちばん下の「アプリの情報」から、次のものを開けます。
+
+| 項目 | 内容 |
+| --- | --- |
+| バージョン | 使っているアプリのバージョンです |
+| プライバシーポリシー | 情報の取り扱いを表示します |
+| ライセンス情報 | 使っているライブラリについて表示します |
+| リリースノート | これまでのバージョンの変更点を Web ブラウザーで表示します |
+| ほかのアプリ | このアプリの開発者が作ったほかのアプリを表示します |
+| アプリを評価する | App Store のレビューを書く画面を開きます |
+
 ### お問い合わせ
 
 不具合の報告やご質問は、[GitHub の Issues](https://github.com/SystemAzmax/KotoList/issues) でお受けします。
@@ -106,6 +121,7 @@ KotoList is a to-do app for managing your tasks in lists. It's available for iPh
 - Requirements: iPhone with iOS 18.0 or later, iPad with iPadOS 18.0 or later, Mac with macOS 15.0 or later, Apple Watch with watchOS 11.0 or later (paired with an iPhone), Apple TV with tvOS 18.0 or later (used together with the app on your iPhone, iPad, or Mac)
 - Languages: English, Japanese
 - Privacy policy: [PrivacyPolicy-Apple.md](PrivacyPolicy-Apple.md#english)
+- Release notes: [ReleaseNotes-Apple.md](ReleaseNotes-Apple.md)
 - How to use the Windows app: [UserGuide.md](UserGuide.md)
 
 ### Basics
@@ -137,6 +153,7 @@ KotoList is a to-do app for managing your tasks in lists. It's available for iPh
 - After you open KotoList on Apple TV, open it on your iPhone, iPad, or Mac, and your lists and the tasks that aren't completed appear on Apple TV.
 - Open a list, select a task, and press the touch surface (clickpad) of the Siri Remote to complete it. Use Add a Task at the top to add a task with dictation, the onscreen keyboard, or the keyboard on your iPhone. Edit and delete tasks on your iPhone, iPad, or Mac.
 - Tasks you complete or add on Apple TV reach your other devices through KotoList on your iPhone, iPad, or Mac. A Mac passes them on only while KotoList is open.
+- If you use KotoList on two or more of your iPhone, iPad, and Mac, turn sync on. Without sync, Apple TV shows the lists from whichever device updated last, so what you see may switch between them, and a task you add on Apple TV is saved only on the device that receives it first.
 
 ### Sync and Purchase
 
@@ -187,6 +204,19 @@ Settings > Backup > Export creates a file in the same format as the Windows app'
 
 **I'm getting a new device**
 If you use sync, choose the same sync destination on your new device to get the same lists and tasks (sync settings and sign-in information aren't included in backups, so choose it again). If you don't use sync, move your data with a device backup such as iCloud Backup, or with Settings > Backup.
+
+### App Information
+
+At the bottom of Settings on iPhone, iPad, and Mac, App Information has the following.
+
+| Item | What it does |
+| --- | --- |
+| Version | The version of the app you're using. |
+| Privacy Policy | Shows how your information is handled. |
+| License Information | Shows information about the libraries the app uses. |
+| Release Notes | Shows what changed in each version in your web browser. |
+| More Apps | Shows other apps by this app's developer. |
+| Rate This App | Opens the page for writing a review in the App Store. |
 
 ### Contact
 

@@ -6,7 +6,7 @@ Windows 版のプライバシーポリシーは [PrivacyPolicy.md](PrivacyPolicy
 
 ## 日本語
 
-制定日: 2026 年 12 月 25 日
+制定日: 2027 年 1 月 2 日
 
 SystemAzmax（以下「開発者」）は、iPhone・iPad・Mac・Apple Watch・Apple TV 用アプリ「ことリスト」（英語名: KotoList、以下「本アプリ」）における利用者の情報の取り扱いについて、次のとおり定めます。
 
@@ -22,8 +22,8 @@ SystemAzmax（以下「開発者」）は、iPhone・iPad・Mac・Apple Watch・
 
 - 利用者が作ったリスト、タスク、ステップ、メモ、期限、リマインダー、繰り返しの設定
 - 設定（外観、表示の言語、起動時に表示するリスト、効果音、完了したタスクを移すタイミング）
-- 同期に使う、本アプリが作ったこの端末のランダムな ID と、同期の設定と状態（ID には、端末の名前やハードウェアの情報は含みません）
-- OneDrive にサインインしている間は、Microsoft が発行したサインインの情報と、Microsoft アカウントの名前とユーザー名（端末のキーチェーンに保存します）
+- 同期に使う、本アプリが作ったこの端末のランダムな ID と、同期の設定と状態（ID には、端末の名前やハードウェアの情報は含みません。状態には、同期先のアカウントが替わったことを見分けるため、OneDrive か iCloud のアカウントの情報から計算した値を含みますが、アカウントの名前や ID そのものは含みません）
+- OneDrive にサインインしている間は、Microsoft が発行したサインインの情報と、Microsoft アカウントの名前、ユーザー名、ID（端末のキーチェーンに保存します）
 
 iPhone・iPad では、これらの情報は iCloud バックアップなどの端末のバックアップに含まれ、本アプリを削除すると端末から削除されます。Mac では、本アプリ用のフォルダーに保存され、Time Machine などの Mac のバックアップに含まれます。ただし、ID、同期の設定と状態、サインインの情報は、バックアップに含みません。サインインの情報は、同期をオフにしたときと、同期先を iCloud Drive に替えたときに削除します。iPhone・iPad で、そうせずに本アプリを削除した場合は、次に本アプリを入れて開いたときに削除します。
 
@@ -77,6 +77,16 @@ Apple TV で本アプリを使う場合、iPhone・iPad・Mac は、Apple TV に
 
 設定の「バックアップ」で「書き出す」を選んだときのバックアップのファイル（JSON）は、端末の中のフォルダーや iCloud Drive など、利用者が選んだ場所にだけ保存されます。開発者に送信されることはありません。このファイルは、本アプリを削除しても削除されません。
 
+### ボタンで開くページ
+
+設定の「アプリの情報」にある次のボタンを押すと、Web ブラウザーや App Store でページを開きます。ボタンを押さないかぎり、本アプリがこれらのページを開くことはありません。
+
+- 「リリースノート」: GitHub のページ
+- 「ほかのアプリ」: 開発者の Web サイト（systemazmax.com）。アプリの表示が日本語以外のときは、App Store の開発者のページ
+- 「アプリを評価する」: App Store のレビューを書く画面
+
+本アプリが、リストやタスクなどの利用者の情報をこれらのページに渡すことはありません。開いたページでの情報の取り扱いは、それぞれのサイトやサービスの方針に従います。開発者の Web サイトでは、Google アナリティクスなどのアクセス解析を使っています。
+
 ### Microsoft の製品が扱う情報
 
 Microsoft アカウントのサインイン、Microsoft Graph、OneDrive など、Microsoft の製品やサービスが扱う情報は、Microsoft のプライバシーに関する声明に従って取り扱われます。
@@ -97,11 +107,11 @@ iCloud バックアップ、iCloud Drive、Apple TV のために使う iCloud �
 
 ## English
 
-Effective date: December 25, 2026
+Effective date: January 2, 2027
 
 SystemAzmax ("the developer") handles your information in KotoList (Japanese name: ことリスト; "the app"), an app for iPhone, iPad, Mac, Apple Watch, and Apple TV, as follows.
 
-This page has the same content as Settings › App Info › Privacy Policy in the app.
+This page has the same content as Settings › App Information › Privacy Policy in the app.
 
 ### Information We Collect
 
@@ -113,8 +123,8 @@ The app stores the following information on your iPhone, iPad, or Mac so that it
 
 - The lists, tasks, steps, notes, due dates, reminders, and repeat settings you create
 - Settings (appearance, display language, list to show at startup, sound effects, and when completed tasks move)
-- A randomly generated ID for this device and the sync settings and status, used for sync (the ID doesn't include your device's name or hardware information)
-- While you're signed in to OneDrive, the sign-in information issued by Microsoft and your Microsoft account's name and username (kept in the device's Keychain)
+- A randomly generated ID for this device and the sync settings and status, used for sync (the ID doesn't include your device's name or hardware information; the status includes a value calculated from your OneDrive or iCloud account information to detect when the account changes, but not the account's name or ID itself)
+- While you're signed in to OneDrive, the sign-in information issued by Microsoft and your Microsoft account's name, username, and ID (kept in the device's Keychain)
 
 On iPhone and iPad, this information is included in device backups, such as iCloud Backup, and is removed from the device when you delete the app. On Mac, it's stored in the app's own folder and is included in backups of your Mac, such as Time Machine. However, the ID, the sync settings and status, and the sign-in information aren't included in backups. The sign-in information is removed when you turn off sync or switch to iCloud Drive. On iPhone and iPad, if you delete the app without doing so, it's removed the next time you install and open the app.
 
@@ -167,6 +177,16 @@ You can try sync free for 14 days, and after that, use it by purchasing the app.
 ### Files You Export
 
 When you choose Export under Backup in Settings, the backup file (JSON) is saved only to the place you choose, such as a folder on your device or iCloud Drive. It isn't sent to the developer. The file isn't deleted when you delete the app.
+
+### Pages Opened from the App
+
+The following buttons under App Information in Settings open a page in your web browser or the App Store. The app never opens these pages unless you choose one of the buttons.
+
+- Release Notes: a page on GitHub
+- More Apps: the developer's page in the App Store, or the developer's website (systemazmax.com) if the app is shown in Japanese
+- Rate This App: the page for writing a review in the App Store
+
+The app doesn't pass your information, such as your lists or tasks, to these pages. Information on the pages you open is handled under the policies of each site or service. The developer's website uses analytics services such as Google Analytics.
 
 ### Information Handled by Microsoft
 
