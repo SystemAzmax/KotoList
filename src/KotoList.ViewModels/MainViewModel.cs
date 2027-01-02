@@ -517,28 +517,19 @@ public sealed partial class MainViewModel(
         var today = clock.Today;
 
         IReadOnlyList<TaskItem> loaded;
-        if (SearchKeyword is { } keyword)
+        int changes;
+        do
         {
-            loaded = await items.SearchAsync(keyword);
-        }
-        else if (SelectedNavItem?.SmartList is { } kind)
-        {
-            loaded = await items.GetSmartListAsync(kind, today);
-        }
-        else if (SelectedNavItem?.ListId is { } listId)
-        {
-            loaded = await items.GetByListAsync(listId);
-        }
-        else
-        {
-            loaded = [];
-        }
+            changes = taskService.ChangeVersion;
+            loaded = await LoadShownTasksAsync(today);
 
-        // 読み込み中に別のリストが選ばれたら、古い結果は捨てる
-        if (version != loadVersion)
-        {
-            return;
+            // 読み込み中に別のリストが選ばれたら、古い結果は捨てる
+            if (version != loadVersion)
+            {
+                return;
+            }
         }
+        while (changes != taskService.ChangeVersion); // 読んでいる間に変更が終わった。読んだのは変える前の内容かもしれないので、読み直す
 
         loadedToday = today;
 
@@ -570,6 +561,22 @@ public sealed partial class MainViewModel(
         SelectedTask = selectedId is null
             ? null
             : ActiveTasks.Concat(CompletedTasks).FirstOrDefault(t => t.Id == selectedId);
+    }
+
+    /// <summary>表示中の一覧のタスクを読む。</summary>
+    private async Task<IReadOnlyList<TaskItem>> LoadShownTasksAsync(DateOnly today)
+    {
+        if (SearchKeyword is { } keyword)
+        {
+            return await items.SearchAsync(keyword);
+        }
+
+        if (SelectedNavItem?.SmartList is { } kind)
+        {
+            return await items.GetSmartListAsync(kind, today);
+        }
+
+        return SelectedNavItem?.ListId is { } listId ? await items.GetByListAsync(listId) : [];
     }
 
     /// <summary>タスクを追加したとき（画面で、追加したタスクまでスクロールするため）。</summary>

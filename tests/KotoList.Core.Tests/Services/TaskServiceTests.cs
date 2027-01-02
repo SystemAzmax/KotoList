@@ -191,6 +191,25 @@ public class TaskServiceTests
     }
 
     [Fact]
+    public async Task ChangeVersion_変更が終わるたびに増え_失敗しても増え_始めただけでは増えない()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var before = service.ChangeVersion;
+        var deleting = new TaskCompletionSource();
+        steps.SoftDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(deleting.Task);
+        var change = service.DeleteStepAsync(Guid.NewGuid(), ct);
+        service.ChangeVersion.ShouldBe(before);
+
+        deleting.SetResult();
+        await change;
+        service.ChangeVersion.ShouldBe(before + 1);
+
+        items.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((TaskItem?)null);
+        await Should.ThrowAsync<KeyNotFoundException>(() => service.SetImportantAsync(Guid.NewGuid(), true, ct));
+        service.ChangeVersion.ShouldBe(before + 2);
+    }
+
+    [Fact]
     public async Task WhenChangesFinished_順番を待つものも含めて_失敗しても_すべて終わるまで待つ()
     {
         var item = new TaskItem { Title = "牛乳" };

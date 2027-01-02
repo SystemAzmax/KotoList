@@ -1598,6 +1598,62 @@ public sealed class UnsavedInputTests : IDisposable
         saver.IsStayRequested.ShouldBeFalse();
     }
 
+    // ---- 一覧の読み込みと、変更が重なる ----
+
+    [Fact]
+    public async Task 一覧を読んでいる間に保存が終わっても_一覧と_開き直した詳細に古い内容を出さない()
+    {
+        await OpenListAsync(0);
+        viewModel.SelectedTask = viewModel.ActiveTasks[0];
+        var reading = new TaskCompletionSource();
+        nextListRead = reading.Task;
+        var reloading = viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        viewModel.Detail!.Title = "A2";
+        viewModel.Detail.Note = "新しいメモ";
+        await viewModel.Detail.SaveChangesCommand.ExecuteAsync(null);
+        reading.SetResult();
+        await reloading;
+
+        viewModel.ActiveTasks[0].Title.ShouldBe("A2");
+        viewModel.SelectedTask = null;
+        viewModel.SelectedTask = viewModel.ActiveTasks[0];
+        (viewModel.Detail!.Title, viewModel.Detail.Note).ShouldBe(("A2", "新しいメモ"));
+    }
+
+    [Fact]
+    public async Task 一覧を読んでいる間に追加が終わっても_追加したタスクが一覧に残る()
+    {
+        await OpenListAsync(0);
+        var reading = new TaskCompletionSource();
+        nextListRead = reading.Task;
+        var reloading = viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        viewModel.NewTaskTitle = "牛乳";
+        await viewModel.AddTaskCommand.ExecuteAsync(null);
+        reading.SetResult();
+        await reloading;
+
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["A", "B", "牛乳"]);
+    }
+
+    [Fact]
+    public async Task 一覧を読み直している間に別のリストに移ったら_前のリストの結果は捨てる()
+    {
+        await OpenListAsync(0);
+        var reading = new TaskCompletionSource();
+        nextListRead = reading.Task;
+        var reloading = viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.NewTaskTitle = "牛乳";
+        await viewModel.AddTaskCommand.ExecuteAsync(null);
+        await OpenListAsync(1);
+
+        reading.SetResult();
+        await reloading;
+
+        viewModel.ActiveTasks.ShouldBeEmpty();
+    }
+
     /// <summary>1 つ目のタスクを重要にし始める。</summary>
     private TaskCompletionSource StartMarkingImportant(out Task marking)
     {

@@ -29,6 +29,7 @@ public sealed class TaskService(
 
     private readonly Lock pendingLock = new();
     private int pendingChanges;
+    private int finishedChanges;
 
     /// <summary>待つ時間の上限（<see cref="LimitWaiting"/>）。</summary>
     private readonly List<WaitingLimit> waitingLimits = [];
@@ -50,6 +51,21 @@ public sealed class TaskService(
             lock (pendingLock)
             {
                 return pendingChanges > 0;
+            }
+        }
+    }
+
+    /// <summary>
+    /// リスト・タスク・ステップを変える操作が終わるたびに増える番号（失敗したものも含み、同期の保存は含まない）。
+    /// 読み込みの前と後で比べて、読んでいる間に変わったかを見分ける。
+    /// </summary>
+    public int ChangeVersion
+    {
+        get
+        {
+            lock (pendingLock)
+            {
+                return finishedChanges;
             }
         }
     }
@@ -610,6 +626,7 @@ public sealed class TaskService(
         {
             lock (pendingLock)
             {
+                finishedChanges++;
                 if (--pendingChanges == 0)
                 {
                     changesFinished.SetResult();
