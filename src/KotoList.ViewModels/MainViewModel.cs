@@ -37,11 +37,14 @@ public sealed partial class MainViewModel(
     /// <summary>追加している途中のタスク（Enter を押した順）。</summary>
     private readonly List<NewTask> addingTasks = [];
 
-    /// <summary>追加に失敗して、まだ追加欄に戻していないタスク（古い順）。</summary>
+    /// <summary>追加に失敗して、まだ追加欄に戻していないタスク（Enter を押した順）。</summary>
     private readonly List<NewTask> failedTasks = [];
 
     /// <summary>追加に失敗して、追加欄に戻したタスク（文字は、そのあと直されていることがある）。無ければ null。</summary>
     private NewTask? failedTaskInBox;
+
+    /// <summary>次に Enter を押したタスクの番号。</summary>
+    private int nextTaskOrder;
 
     /// <summary>追加の途中のタスクが無くなると終わる。</summary>
     private TaskCompletionSource? tasksAdded;
@@ -226,8 +229,7 @@ public sealed partial class MainViewModel(
     public IReadOnlyList<string> UnaddedTaskTitles =>
     [
         .. HasFailedTaskInBox ? [NewTaskTitle.Trim()] : Array.Empty<string>(),
-        .. failedTasks.Select(t => t.Title),
-        .. addingTasks.Select(t => t.Title),
+        .. failedTasks.Concat(addingTasks).OrderBy(t => t.Order).Select(t => t.Title),
     ];
 
     /// <summary>
@@ -590,18 +592,18 @@ public sealed partial class MainViewModel(
         }
 
         // 先に空にする。終わるのを待つ間に、同じものを 2 回追加したり、次の入力を消したりしないため
-        var isRetry = failedTaskInBox is not null;
+        var order = failedTaskInBox?.Order ?? nextTaskOrder++;
         NewTaskTitle = "";
 
         // スマートリストで追加したタスクは既定のリストに入れ、そのスマートリストに出るようにする
         var item = await AddTaskAsync(
             new NewTask(
+                order,
                 nav.ListId,
                 title,
                 AddToMyDay: nav.SmartList == SmartListKind.MyDay,
                 IsImportant: nav.SmartList == SmartListKind.Important,
-                DueDate: nav.SmartList == SmartListKind.Planned ? clock.Today : null),
-            isRetry);
+                DueDate: nav.SmartList == SmartListKind.Planned ? clock.Today : null));
 
         if (!ReferenceEquals(SelectedNavItem, nav) || (nav.ListId is { } listId && item.ListId != listId))
         {
@@ -636,9 +638,7 @@ public sealed partial class MainViewModel(
     }
 
     /// <summary>タスクを追加する。終わるまでは「追加の途中」とし、失敗したら、もう一度試せるように残す。</summary>
-    /// <param name="task">追加するタスク。</param>
-    /// <param name="isRetry">前に失敗したものか（順序が変わらないように、失敗したら先頭に戻す）。</param>
-    private async Task<TaskItem> AddTaskAsync(NewTask task, bool isRetry)
+    private async Task<TaskItem> AddTaskAsync(NewTask task)
     {
         if (addingTasks.Count == 0)
         {
@@ -654,7 +654,10 @@ public sealed partial class MainViewModel(
         catch (Exception ex)
         {
             OperationError.MarkAsInput(ex);
-            failedTasks.Insert(isRetry ? 0 : failedTasks.Count, task);
+
+            // 続けて失敗すると、届く順が前後することがあるので、Enter を押した順に並べる
+            failedTasks.Add(task);
+            failedTasks.Sort((x, y) => x.Order.CompareTo(y.Order));
             throw;
         }
         finally
@@ -702,7 +705,7 @@ public sealed partial class MainViewModel(
                     failedTasks.RemoveAt(0);
                 }
 
-                await AddTaskAsync(task, isRetry: true);
+                await AddTaskAsync(task);
                 added = true;
             }
         }
@@ -978,6 +981,7 @@ public sealed partial class MainViewModel(
     }
 
     /// <summary>追加欄で Enter を押したタスク。</summary>
+    /// <param name="Order">Enter を押した順の番号（失敗して、もう一度追加するときも変えない）。</param>
     /// <param name="ListId">追加先のリスト。スマートリストで追加したときは null（既定のリストに入れる）。</param>
-    private sealed record NewTask(Guid? ListId, string Title, bool AddToMyDay, bool IsImportant, DateOnly? DueDate);
+    private sealed record NewTask(int Order, Guid? ListId, string Title, bool AddToMyDay, bool IsImportant, DateOnly? DueDate);
 }

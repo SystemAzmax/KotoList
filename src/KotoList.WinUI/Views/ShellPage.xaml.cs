@@ -58,8 +58,8 @@ public sealed partial class ShellPage : Page
 
     private readonly ILogger<ShellPage> logger = App.Services.GetRequiredService<ILogger<ShellPage>>();
 
-    /// <summary>操作に失敗したことを知らせている途中か（続けて失敗しても、知らせるのは 1 回にする）。</summary>
-    private bool showingOperationError;
+    /// <summary>操作の失敗の知らせ（ダイアログを開いている間の失敗は、閉じたあとに知らせる）。</summary>
+    private readonly OperationErrorNotifier operationErrors;
 
     /// <summary>MCP サーバーがデータを変えたという知らせ。アプリが終わるまで待ち続ける。</summary>
     private EventWaitHandle? externalChange;
@@ -69,6 +69,7 @@ public sealed partial class ShellPage : Page
     public ShellPage()
     {
         ViewModel = App.Services.GetRequiredService<MainViewModel>();
+        operationErrors = new OperationErrorNotifier(ShowOperationErrorDialogAsync);
         InitializeComponent();
 
         ViewModel.Lists.CollectionChanged += (_, _) => RebuildNavItems();
@@ -104,14 +105,10 @@ public sealed partial class ShellPage : Page
     /// <summary>
     /// 操作に失敗したことを知らせる。画面が実際のデータと合わなくなっていることがあるので、先に一覧を読み直す。
     /// </summary>
-    public async Task ShowOperationErrorAsync(OperationErrorKind kind)
-    {
-        if (showingOperationError)
-        {
-            return;
-        }
+    public Task ShowOperationErrorAsync(OperationErrorKind kind) => operationErrors.NotifyAsync(kind);
 
-        showingOperationError = true;
+    private async Task ShowOperationErrorDialogAsync(OperationErrorKind kind)
+    {
         try
         {
             try
@@ -143,10 +140,6 @@ public sealed partial class ShellPage : Page
         {
             // ダイアログを出せないときは、記録だけにする
             LogReloadFailed(logger, ex);
-        }
-        finally
-        {
-            showingOperationError = false;
         }
     }
 

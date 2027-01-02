@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using KotoList.Core.Abstractions;
 using KotoList.Core.Models;
@@ -16,6 +17,7 @@ public sealed class UnsavedInputTests : IDisposable
     private readonly List<TaskItem> stored;
     private readonly List<TaskStep> storedSteps = [];
     private readonly MainViewModel viewModel;
+    private readonly TaskService taskService;
     private readonly SaveBeforeExit saver;
     private readonly TestLock dataLock = new();
 
@@ -105,7 +107,7 @@ public sealed class UnsavedInputTests : IDisposable
             await (afterStepWritten ?? Task.CompletedTask);
         });
 
-        var taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock, dataLock);
+        taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock, dataLock);
         viewModel = new MainViewModel(
             lists, items, steps, taskService, Substitute.For<IAppSettings>(), Substitute.For<ISoundEffects>(), clock);
         saver = new SaveBeforeExit(viewModel, taskService, Settle);
@@ -1416,30 +1418,142 @@ public sealed class UnsavedInputTests : IDisposable
     }
 
     [Fact]
-    public async Task 終わる前に待つ時間は_続けて追加した数によらず_全部合わせて上限まで()
+    public Task 終わる前に待つ時間は_続けて追加した数によらず_全部合わせて上限まで() => OnScreenThreadAsync(async _ =>
     {
         await OpenListAsync(0);
         dataLock.IsBusy = true;
-        var adding = Enumerable.Range(1, 4).Select(i =>
-        {
-            viewModel.NewTaskTitle = $"{i}";
-            return viewModel.AddTaskCommand.ExecuteAsync(null);
-        }).ToList();
+        var adding = AddAtOnce("1", "2", "3", "4");
 
         var started = Stopwatch.GetTimestamp();
         await Should.ThrowAsync<DataLockTimeoutException>(() => saver.SaveAsync(TestLock.Timeout));
 
         // 1 つずつ上限まで待つと、5 回分かかる
         Stopwatch.GetElapsedTime(started).ShouldBeLessThan(TestLock.Timeout * 3);
-        foreach (var task in adding)
-        {
-            await Should.ThrowAsync<DataLockTimeoutException>(task);
-        }
+        await ShouldAllTimeOutAsync(adding);
 
         viewModel.TitlesToSaveBeforeExit.ShouldBe(["1", "2", "3", "4"]);
         dataLock.IsBusy = false;
         await saver.SaveAsync();
         AddedTitles().ShouldBe(["1", "2", "3", "4"]);
+    });
+
+    [Fact]
+    public Task 続けて追加したタスクの失敗が逆の順に届いても_Enter_を押した順に残す() => OnScreenThreadAsync(async screen =>
+    {
+        await OpenListAsync(0);
+        dataLock.IsBusy = true;
+        using (taskService.LimitWaiting(TimeSpan.FromMilliseconds(50)))
+        {
+            screen.ReverseNext(4);
+            var adding = AddAtOnce("1", "2", "3", "4");
+            viewModel.UnaddedTaskTitles.ShouldBe(["1", "2", "3", "4"]);
+            await ShouldAllTimeOutAsync(adding);
+        }
+
+        viewModel.NewTaskTitle.ShouldBe("1");
+        viewModel.UnaddedTaskTitles.ShouldBe(["1", "2", "3", "4"]);
+
+        // 追加欄から、もう一度追加している間も、順序は変わらない
+        dataLock.IsBusy = false;
+        var saving = new TaskCompletionSource();
+        nextSaves.Enqueue(saving.Task);
+        var retrying = viewModel.AddTaskCommand.ExecuteAsync(null);
+        viewModel.UnaddedTaskTitles.ShouldBe(["1", "2", "3", "4"]);
+        saving.SetException(new IOException());
+        await Should.ThrowAsync<IOException>(retrying);
+        viewModel.UnaddedTaskTitles.ShouldBe(["1", "2", "3", "4"]);
+
+        await saver.SaveAsync();
+        AddedTitles().ShouldBe(["1", "2", "3", "4"]);
+    });
+
+    [Fact]
+    public Task 続けて追加したステップの失敗が逆の順に届いても_Enter_を押した順に残す() => OnScreenThreadAsync(async screen =>
+    {
+        var detail = await OpenFirstAsync();
+        dataLock.IsBusy = true;
+        using (taskService.LimitWaiting(TimeSpan.FromMilliseconds(50)))
+        {
+            screen.ReverseNext(4);
+            await ShouldAllTimeOutAsync([.. new[] { "1", "2", "3", "4" }.Select(title =>
+            {
+                detail.NewStepTitle = title;
+                return detail.AddStepCommand.ExecuteAsync(null);
+            })]);
+        }
+
+        detail.NewStepTitle.ShouldBe("1");
+        dataLock.IsBusy = false;
+        await saver.SaveAsync();
+        storedSteps.Select(s => s.Title).ShouldBe(["1", "2", "3", "4"]);
+    });
+
+    [Fact]
+    public async Task 保存していない文字だけが残っていても_終わる前の保存が要る()
+    {
+        await OpenListAsync(0);
+        viewModel.SelectedTask = viewModel.ActiveTasks[1];
+        saver.IsNeeded.ShouldBeFalse();
+
+        viewModel.Detail!.Note = "新しいメモ";
+        saver.IsNeeded.ShouldBeTrue();
+
+        await saver.SaveAsync();
+        saver.IsNeeded.ShouldBeFalse();
+        stored[1].Note.ShouldBe("新しいメモ");
+    }
+
+    [Fact]
+    public async Task 終わる前に_待つ間に入力した文字も保存する()
+    {
+        await OpenListAsync(0);
+        viewModel.SelectedTask = viewModel.ActiveTasks[1];
+        var saving = StartMarkingImportant(out var marking);
+        var exiting = saver.SaveAsync();
+        await Settle();
+
+        viewModel.Detail!.Note = "待つ間のメモ";
+        saving.SetResult();
+        await exiting;
+        await marking;
+
+        stored[1].Note.ShouldBe("待つ間のメモ");
+    }
+
+    [Fact]
+    public async Task 終わる前に_最後に始めた操作も_終わるまで待つ()
+    {
+        await OpenListAsync(0);
+        TaskCompletionSource? saving = null;
+        var marking = Task.CompletedTask;
+        var exiting = new SaveBeforeExit(viewModel, taskService, () =>
+        {
+            // 進行中の変更が終わったあとの、例外が届くのを待つ間に始める
+            saving ??= StartMarkingImportant(out marking);
+            return Task.CompletedTask;
+        }).SaveAsync();
+        await Settle();
+        exiting.IsCompleted.ShouldBeFalse();
+
+        saving!.SetResult();
+        await exiting.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await marking;
+        stored[0].IsImportant.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void 失敗を預かるのが重なっても_預かったものは消えず_すべて終わるまで預かる()
+    {
+        saver.BeginHolding();
+        saver.TryHold(new IOException(), OperationErrorKind.Storage).ShouldBeTrue();
+
+        saver.BeginHolding();
+        saver.FailedOperation.ShouldBe(OperationErrorKind.Storage);
+        saver.EndHolding();
+        saver.TryHold(new IOException(), OperationErrorKind.Storage).ShouldBeTrue();
+
+        saver.EndHolding();
+        saver.TryHold(new IOException(), OperationErrorKind.Storage).ShouldBeFalse();
     }
 
     [Fact]
@@ -1550,6 +1664,28 @@ public sealed class UnsavedInputTests : IDisposable
         return adding;
     }
 
+    /// <summary>終わるのを待たずに、続けて追加する。</summary>
+    private List<Task> AddAtOnce(params string[] titles) =>
+        [.. titles.Select(title =>
+        {
+            viewModel.NewTaskTitle = title;
+            return viewModel.AddTaskCommand.ExecuteAsync(null);
+        })];
+
+    private static async Task ShouldAllTimeOutAsync(List<Task> operations)
+    {
+        foreach (var operation in operations)
+        {
+            await Should.ThrowAsync<DataLockTimeoutException>(operation);
+        }
+    }
+
+    /// <summary>画面と同じように、続きを 1 本のスレッドで順に行う（ほぼ同時に終わる操作を試すとき）。終わらなければ失敗にする。</summary>
+    private static Task OnScreenThreadAsync(Func<ScreenContext, Task> test) =>
+        Task.Factory.StartNew(() => new ScreenContext().Run(test), TaskCreationOptions.LongRunning)
+            .Unwrap()
+            .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
     /// <summary>1 つずつ順に失敗させる（まとめて失敗させると、続きが別々のスレッドで同時に動き、順序が決まらない）。</summary>
     private async Task FailInOrderAsync(List<(TaskCompletionSource Saving, Task Adding)> all)
     {
@@ -1614,11 +1750,62 @@ public sealed class UnsavedInputTests : IDisposable
             if (IsBusy)
             {
                 var limit = maxWait < Timeout ? maxWait.Value : Timeout;
-                await Task.Delay(limit, ct);
+                await Task.Delay(limit, ct).ConfigureAwait(false);
                 throw new DataLockTimeoutException(limit);
             }
 
             return Substitute.For<IDisposable>();
+        }
+    }
+
+    /// <summary>送られた処理を、<see cref="Run"/> を呼んだスレッドで順に行う。</summary>
+    private sealed class ScreenContext : SynchronizationContext
+    {
+        private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> posts = [];
+        private readonly Stack<(SendOrPostCallback, object?)> reversed = [];
+        private int reverseCount;
+
+        /// <summary>次に送られる <paramref name="count"/> 個を、そろうまで待って、逆の順に行う。</summary>
+        public void ReverseNext(int count)
+        {
+            lock (reversed)
+            {
+                reverseCount = count;
+            }
+        }
+
+        public Task Run(Func<ScreenContext, Task> test)
+        {
+            SetSynchronizationContext(this);
+            var running = test(this);
+            _ = running.ContinueWith(_ => posts.CompleteAdding(), TaskScheduler.Default);
+            foreach (var (callback, state) in posts.GetConsumingEnumerable())
+            {
+                callback(state);
+            }
+
+            return running;
+        }
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            lock (reversed)
+            {
+                if (reverseCount == 0)
+                {
+                    posts.Add((d, state));
+                    return;
+                }
+
+                reversed.Push((d, state));
+                if (--reverseCount == 0)
+                {
+                    while (reversed.TryPop(out var post))
+                    {
+                        posts.Add(post);
+                    }
+                }
+            }
         }
     }
 

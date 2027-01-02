@@ -23,11 +23,14 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     private readonly SavedText savedTitle;
     private readonly SavedText savedNote;
 
-    /// <summary>追加に失敗したステップのうち、追加欄にまだ戻していないもの（<see cref="ShowNextFailedStep"/> で、順に戻す）。</summary>
-    private readonly List<string> failedSteps = [];
+    /// <summary>追加に失敗したステップのうち、追加欄にまだ戻していないもの（<see cref="ShowNextFailedStep"/> で、Enter を押した順に戻す）。</summary>
+    private readonly List<NewStep> failedSteps = [];
 
-    /// <summary>追加欄にあるのは、追加に失敗して戻した入力か。</summary>
-    private bool showsFailedStep;
+    /// <summary>追加に失敗して、追加欄に戻したステップ（文字は、そのあと直されていることがある）。無ければ null。</summary>
+    private NewStep? failedStepInBox;
+
+    /// <summary>次に Enter を押したステップの番号。</summary>
+    private int nextStepOrder;
 
     /// <summary>追加しているステップの数。</summary>
     private int addingSteps;
@@ -126,7 +129,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
 
     private bool HasFailedStep => failedSteps.Count > 0 || HasFailedStepInBox;
 
-    private bool HasFailedStepInBox => showsFailedStep && !string.IsNullOrWhiteSpace(NewStepTitle);
+    private bool HasFailedStepInBox => failedStepInBox is not null && !string.IsNullOrWhiteSpace(NewStepTitle);
 
     /// <summary>
     /// 一覧を読み込み直して、同じタスクの項目が新しくなったときに呼ぶ。
@@ -377,9 +380,9 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             else
             {
                 // 追加欄には、まだ追加していない次の入力がある
-                var title = failedSteps[0];
+                var step = failedSteps[0];
                 failedSteps.RemoveAt(0);
-                await AddStepAsync(title, isRetry: true);
+                await AddStepAsync(step);
             }
         }
 
@@ -449,17 +452,17 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             return;
         }
 
-        var isRetry = showsFailedStep;
+        var order = failedStepInBox?.Order ?? nextStepOrder++;
         NewStepTitle = "";
-        await AddStepAsync(title, isRetry);
+        await AddStepAsync(new NewStep(order, title));
     }
 
-    private Task AddStepAsync(string title, bool isRetry) => TrackSavingAsync(async () =>
+    private Task AddStepAsync(NewStep newStep) => TrackSavingAsync(async () =>
     {
         addingSteps++;
         try
         {
-            var step = await taskService.AddStepAsync(TaskId, title);
+            var step = await taskService.AddStepAsync(TaskId, newStep.Title);
 
             // 終わるのを待つ間に、読み込み直して、もう出ていることがある
             if (IndexOfStep(step.Id) < 0)
@@ -471,8 +474,9 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         {
             OperationError.MarkAsInput(ex);
 
-            // もう一度試したものは、順序が変わらないように、先頭に戻す
-            failedSteps.Insert(isRetry ? 0 : failedSteps.Count, title);
+            // 続けて失敗すると、届く順が前後することがあるので、Enter を押した順に並べる
+            failedSteps.Add(newStep);
+            failedSteps.Sort((x, y) => x.Order.CompareTo(y.Order));
             throw;
         }
         finally
@@ -487,9 +491,10 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     {
         if (addingSteps == 0 && failedSteps.Count > 0 && string.IsNullOrWhiteSpace(NewStepTitle))
         {
-            NewStepTitle = failedSteps[0];
+            var step = failedSteps[0];
             failedSteps.RemoveAt(0);
-            showsFailedStep = true;
+            NewStepTitle = step.Title;
+            failedStepInBox = step;
         }
     }
 
@@ -498,7 +503,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(value))
         {
             // 戻した入力を消した。このあとの入力は、まだ追加していない新しいもの
-            showsFailedStep = false;
+            failedStepInBox = null;
         }
     }
 
@@ -605,4 +610,8 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         ReminderAt = model.ReminderAt;
         Recurrence = model.Recurrence;
     }
+
+    /// <summary>追加欄で Enter を押したステップ。</summary>
+    /// <param name="Order">Enter を押した順の番号（失敗して、もう一度追加するときも変えない）。</param>
+    private sealed record NewStep(int Order, string Title);
 }
