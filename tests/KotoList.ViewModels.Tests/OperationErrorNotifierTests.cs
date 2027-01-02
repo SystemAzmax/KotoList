@@ -17,7 +17,9 @@ public sealed class OperationErrorNotifierTests
     [Fact]
     public async Task 知らせている間の失敗は_閉じたあとに_種類ごとに_1_回ずつ知らせる()
     {
+        notifier.IsShowing.ShouldBeFalse();
         var notifying = notifier.NotifyAsync(OperationErrorKind.Busy);
+        notifier.IsShowing.ShouldBeTrue();
         await notifier.NotifyAsync(OperationErrorKind.Busy);
         await notifier.NotifyAsync(OperationErrorKind.Storage);
         await notifier.NotifyAsync(OperationErrorKind.Busy);
@@ -31,6 +33,7 @@ public sealed class OperationErrorNotifierTests
 
         await notifying.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         shown.Count.ShouldBe(3);
+        notifier.IsShowing.ShouldBeFalse();
     }
 
     [Fact]
@@ -40,7 +43,7 @@ public sealed class OperationErrorNotifierTests
         OperationErrorNotifier? saving = null;
         saving = new OperationErrorNotifier(async _ =>
         {
-            // ダイアログを開くと、入力欄からカーソルが外れて、もう一度保存する
+            // 知らせる前に始めていた保存が、知らせている間に失敗する
             if (++count < 10)
             {
                 await saving!.NotifyAsync(OperationErrorKind.Storage, keepsInput: true);

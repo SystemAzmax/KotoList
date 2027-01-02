@@ -841,7 +841,7 @@ public sealed partial class ShellPage : Page
 
     private async void DetailTitleBox_LostFocus(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.Detail is { } detail)
+        if (!operationErrors.IsShowing && ViewModel.Detail is { } detail)
         {
             await detail.SaveTitleCommand.ExecuteAsync(null);
         }
@@ -849,7 +849,7 @@ public sealed partial class ShellPage : Page
 
     private async void NoteBox_LostFocus(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.Detail is { } detail)
+        if (!operationErrors.IsShowing && ViewModel.Detail is { } detail)
         {
             await detail.SaveNoteCommand.ExecuteAsync(null);
         }
@@ -886,7 +886,13 @@ public sealed partial class ShellPage : Page
         }
     }
 
-    private async void StepTitleBox_LostFocus(object sender, RoutedEventArgs e) => await SaveStepTitleAsync(sender);
+    private async void StepTitleBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (!operationErrors.IsShowing)
+        {
+            await SaveStepTitleAsync(sender);
+        }
+    }
 
     private async Task SaveStepTitleAsync(object sender)
     {
