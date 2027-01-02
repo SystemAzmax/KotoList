@@ -803,6 +803,50 @@ public class TaskServiceTests
         other.SortKey.ShouldBe("C");
     }
 
+    [Theory]
+    [InlineData("B,C,A", "B,C,A,T")] // いちばん下へ。画面では、追加したタスクはその下に出る
+    [InlineData("C,A,B", "C,A,B,T")]
+    [InlineData("B,A,C", "B,A,C,T")]
+    [InlineData("A,T,B", "A,C,T,B")] // 画面に無い C は、後ろにあった T の前のまま
+    [InlineData("C,T,A", "B,C,T,A")]
+    public async Task ReorderTasks_画面にまだ無いタスクがあっても_キーが重ならず_その位置も変わらない(string shown, string expected)
+    {
+        var listId = Guid.NewGuid();
+        List<TaskItem> all =
+        [
+            new() { ListId = listId, Title = "A", SortKey = "V" },
+            new() { ListId = listId, Title = "B", SortKey = "W" },
+            new() { ListId = listId, Title = "C", SortKey = "X" },
+            new() { ListId = listId, Title = "T", SortKey = "Y" },
+        ];
+        var completed = new TaskItem { ListId = listId, Title = "完了", SortKey = "Y", IsCompleted = true };
+        items.GetAsync(all[0].Id, Arg.Any<CancellationToken>()).Returns(all[0]);
+        items.GetAsync(all[1].Id, Arg.Any<CancellationToken>()).Returns(all[1]);
+        items.GetByListAsync(listId, Arg.Any<CancellationToken>()).Returns([.. all, completed]);
+        var moved = expected == "A,C,T,B" ? all[1] : all[0];
+
+        await service.ReorderTasksAsync(
+            moved.Id, [.. shown.Split(',').Select(title => all.Single(t => t.Title == title).Id)], TestContext.Current.CancellationToken);
+
+        string.Join(",", all.OrderBy(t => t.SortKey, StringComparer.Ordinal).Select(t => t.Title)).ShouldBe(expected);
+        all.Select(t => t.SortKey).ShouldBeUnique();
+        completed.SortKey.ShouldBe("Y"); // 完了済みの側にあるものは変えない
+    }
+
+    [Fact]
+    public async Task ReorderLists_画面にまだ無いリストとキーが重ならない()
+    {
+        var a = new TaskList { Name = "A", SortKey = "V" };
+        var b = new TaskList { Name = "B", SortKey = "W" };
+        var added = new TaskList { Name = "追加", SortKey = "X" };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([a, b, added]);
+
+        await service.ReorderListsAsync(a.Id, [b.Id, a.Id], TestContext.Current.CancellationToken);
+
+        new[] { a, b, added }.OrderBy(l => l.SortKey, StringComparer.Ordinal).ShouldBe([b, a, added]);
+        a.SortKey.ShouldNotBe(added.SortKey);
+    }
+
     [Fact]
     public async Task MoveTaskToList_移動先のリストの末尾に入れる()
     {

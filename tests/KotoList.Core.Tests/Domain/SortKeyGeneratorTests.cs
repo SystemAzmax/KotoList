@@ -192,6 +192,22 @@ public class SortKeyGeneratorTests
     }
 
     [Theory]
+    [InlineData("X,W,V", 2)] // 末尾に動かすと、W の次の X が、前にあるものと重なる
+    [InlineData("X,W,V,Y", 2)] // W と Y の間の X が重なる
+    [InlineData("WV,X,W,V", 3)] // 1 回避けても、まだ重なる
+    public void Reorder_画面の並びが古くても_ほかのキーと重ならない(string shown, int movedIndex)
+    {
+        string[] keys = shown.Split(',');
+
+        var result = SortKeyGenerator.Reorder(keys, movedIndex);
+
+        result.ShouldBeUnique();
+        IsOrdered(keys[movedIndex - 1], result[movedIndex]).ShouldBeTrue();
+        SortKeyGenerator.IsValid(result[movedIndex]).ShouldBeTrue();
+        result.Where((_, i) => i != movedIndex).ShouldBe(keys.Where((_, i) => i != movedIndex)); // ほかは変えない
+    }
+
+    [Theory]
     [InlineData(-1)]
     [InlineData(2)]
     public void Reorder_位置が範囲外なら例外(int movedIndex)

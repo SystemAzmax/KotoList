@@ -183,8 +183,8 @@ public sealed class TaskService(
         RunExclusiveAsync(async () =>
         {
             ArgumentNullException.ThrowIfNull(orderedListIds);
-            var byId = (await lists.GetAllAsync(ct).ConfigureAwait(false)).ToDictionary(l => l.Id);
-            var ordered = orderedListIds.Select(id => byId.GetValueOrDefault(id)).OfType<TaskList>().ToList();
+            var all = await lists.GetAllAsync(ct).ConfigureAwait(false);
+            var ordered = ArrangeAll(all, orderedListIds, movedListId);
             return await ReorderAsync(
                 ordered,
                 ordered.FindIndex(l => l.Id == movedListId),
@@ -503,8 +503,12 @@ public sealed class TaskService(
         {
             ArgumentNullException.ThrowIfNull(orderedTaskIds);
             var moved = await GetTaskOrThrowAsync(movedTaskId, ct).ConfigureAwait(false);
-            var byId = (await items.GetByListAsync(moved.ListId, ct).ConfigureAwait(false)).ToDictionary(t => t.Id);
-            var ordered = orderedTaskIds.Select(id => byId.GetValueOrDefault(id)).OfType<TaskItem>().ToList();
+            var all = await items.GetByListAsync(moved.ListId, ct).ConfigureAwait(false);
+
+            // 完了済みの側に出るものは、未完了のものと並ばないので加えない
+            var shownIds = orderedTaskIds.ToHashSet();
+            var ordered = ArrangeAll(
+                all.Where(t => !t.IsCompleted || t.StaysInPlace || shownIds.Contains(t.Id)).ToList(), orderedTaskIds, movedTaskId);
             return await ReorderAsync(
                 ordered,
                 ordered.FindIndex(t => t.Id == movedTaskId),
@@ -760,6 +764,35 @@ public sealed class TaskService(
         !item.IsCompleted && !item.IsDeleted && item.ReminderAt > clock.UtcNow
             ? reminders.ScheduleAsync(item)
             : reminders.CancelAsync(item.Id);
+
+    /// <summary>
+    /// 画面で並べ替えた順に、画面にまだ出ていないもの（追加したばかりのものや、ほかのプロセスが足したもの）を加える。
+    /// 加えないと、動かしたもののキーが、それらのキーと重なることがある。加える位置は、今の並びで次にあるものの前（無ければ末尾）。
+    /// </summary>
+    /// <param name="all">今の並び。</param>
+    /// <param name="orderedIds">画面で並べ替えた順。</param>
+    /// <param name="movedId">動かしたもの（今の並びでの位置は、もう使わない）。</param>
+    private static List<T> ArrangeAll<T>(IReadOnlyList<T> all, IReadOnlyList<Guid> orderedIds, Guid movedId)
+        where T : SyncEntity
+    {
+        var byId = all.ToDictionary(e => e.Id);
+        var ordered = orderedIds.Select(id => byId.GetValueOrDefault(id)).OfType<T>().ToList();
+        var shown = ordered.Select(e => e.Id).ToHashSet();
+
+        // 後ろから見ると、次にあるものは、いつも先に入っている
+        T? next = null;
+        foreach (var entity in all.Reverse().Where(e => e.Id != movedId))
+        {
+            if (!shown.Contains(entity.Id))
+            {
+                ordered.Insert(next is null ? ordered.Count : ordered.IndexOf(next), entity);
+            }
+
+            next = entity;
+        }
+
+        return ordered;
+    }
 
     /// <summary>並べ替えたあとのキーを決めて、キーが変わったものだけを保存する。</summary>
     private static async Task<IReadOnlyList<T>> ReorderAsync<T>(

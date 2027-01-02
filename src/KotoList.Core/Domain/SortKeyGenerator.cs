@@ -116,7 +116,15 @@ public static class SortKeyGenerator
         if (canInsert)
         {
             var keys = orderedKeys.Select(k => k ?? "").ToArray();
-            keys[movedIndex] = Between(before, after);
+            var key = Between(before, after);
+
+            // 画面の並びが今のキーの順より古いと、離れた所にあるものと重なることがある。重なったら、その手前にする
+            while (orderedKeys.Where((_, i) => i != movedIndex).Contains(key))
+            {
+                key = Between(before, key);
+            }
+
+            keys[movedIndex] = key;
             return keys;
         }
 

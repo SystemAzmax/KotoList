@@ -141,6 +141,25 @@ public sealed class PendingChangeTests
     });
 
     [Fact]
+    public Task タスクの追加が終わる前に並べ替えても_画面と保存した順がそろう() => ScreenContext.RunAsync(async _ =>
+    {
+        await OpenAsync();
+        var release = dataLock.Hold();
+        viewModel.NewTaskTitle = "追加";
+        var adding = viewModel.AddTaskCommand.ExecuteAsync(null);
+        viewModel.ActiveTasks.Move(0, 2);
+        var moving = viewModel.SaveTaskOrderAsync(viewModel.ActiveTasks[2]);
+        release.SetResult();
+        await Task.WhenAll(adding, moving);
+        await Settle();
+
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["B", "C", "A", "追加"]);
+        var saved = stored.Where(t => t.ListId == storedLists[0].Id).ToList();
+        saved.OrderBy(t => t.SortKey, StringComparer.Ordinal).Select(t => t.Title).ShouldBe(["B", "C", "A", "追加"]);
+        saved.Select(t => t.SortKey).ShouldBeUnique();
+    });
+
+    [Fact]
     public Task 終わった変更が表示と同じなら_一覧を作り直さない() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
