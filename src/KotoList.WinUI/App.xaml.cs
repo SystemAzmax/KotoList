@@ -53,6 +53,7 @@ public partial class App : Application
     private MainWindow? window;
     private DispatcherQueue? dispatcherQueue;
     private bool notificationReceived;
+    private bool windowClosed;
 
     public App()
     {
@@ -121,7 +122,13 @@ public partial class App : Application
 
         // 画面を出すかどうかは起動の理由で決めるので、ここではまだ出さない
         window = new MainWindow();
-        window.Closed += (_, _) => AppNotificationManager.Default.Unregister();
+        window.Closed += (_, _) =>
+        {
+            // このあとすぐにまた起動されたら、終わる途中のこのプロセスに知らせず、新しく画面を出してもらう
+            windowClosed = true;
+            SingleInstance.Release();
+            AppNotificationManager.Default.Unregister();
+        };
         ready.SetResult();
 
         if (activated.Kind == ExtendedActivationKind.AppNotification
@@ -168,7 +175,10 @@ public partial class App : Application
             app.dispatcherQueue?.TryEnqueue(async () =>
             {
                 await app.ready.Task;
-                app.window!.BringToFront();
+                if (!app.windowClosed)
+                {
+                    app.window!.BringToFront();
+                }
             });
         }
     }
@@ -180,7 +190,7 @@ public partial class App : Application
     /// <returns>知らせたか。false なら想定していない例外。</returns>
     internal static bool TryHandleOperationError(Exception exception)
     {
-        if (instance is not { window: { Visible: true } window } app || OperationError.Classify(exception) is not { } kind)
+        if (instance is not { IsWindowShown: true, window: { } window } app || OperationError.Classify(exception) is not { } kind)
         {
             return false;
         }
@@ -189,6 +199,11 @@ public partial class App : Application
         _ = window.ShowOperationErrorAsync(kind);
         return true;
     }
+
+    /// <summary>
+    /// 画面を出しているか（最小化しているときも含む。<see cref="Window.Visible"/> は、最小化すると false になる）。
+    /// </summary>
+    private bool IsWindowShown => !windowClosed && window is { AppWindow.IsVisible: true };
 
     /// <summary>画面を出さずに終わる。</summary>
     private void ExitWithoutWindow()
@@ -227,7 +242,7 @@ public partial class App : Application
                     await window.ShowTaskAsync(taskId);
                 }
             }
-            else if (window.Visible)
+            else if (IsWindowShown)
             {
                 await window.ReloadTasksAsync();
             }
@@ -243,7 +258,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             LogNotificationFailed(logger, ex);
-            if (!window.Visible)
+            if (!IsWindowShown)
             {
                 if (activatedAgain)
                 {

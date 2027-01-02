@@ -899,6 +899,9 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
   <data name="OperationError_Storage" xml:space="preserve">
     <value>Couldn't read or write the data. Check your free disk space, then try again.</value>
   </data>
+  <data name="OperationError_UnsavedInput" xml:space="preserve">
+    <value>Your text isn't saved yet, but it's still here. Open the task again to check it. It will be lost if you close the app.</value>
+  </data>
   <data name="Backup_ExportInvalid" xml:space="preserve">
     <value>The export was canceled because some data isn't linked correctly and the backup couldn't be imported.</value>
   </data>

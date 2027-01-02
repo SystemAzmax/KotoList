@@ -291,4 +291,24 @@ public sealed class SyncRepositoryTests : IAsyncLifetime
         (await steps.GetByTaskAsync(received.Id, Ct)).Select(s => s.Id).ShouldBe([added.Id]);
         (await steps.GetByTaskAsync(other.Id, Ct)).Single().Title.ShouldBe("もとのステップ");
     }
+
+    [Fact]
+    public async Task 受け取るタスクとステップの件数が_SQLのパラメーターの上限を超えても取り込める()
+    {
+        // SQLite の上限は 32,766
+        const int count = 33_000;
+        var list = new TaskList { Name = "リスト", SortKey = "V" };
+        var received = new SyncTaskRecord(
+            new TaskItem { ListId = list.Id, Title = "ステップの多いタスク", SortKey = "V" },
+            Enumerable.Range(0, count).Select(i => new TaskStep { Id = Guid.NewGuid(), Title = $"ステップ {i}", SortKey = "V" }).ToList());
+
+        await sync.ApplyAsync([list], [received], Ct);
+        (await steps.GetByTaskAsync(received.Task.Id, Ct)).Count.ShouldBe(count);
+
+        // タスクの ID の一覧が長いときも同じ
+        var deleted = new TaskItem { ListId = list.Id, Title = "削除したタスク", SortKey = "W", IsDeleted = true };
+        await sync.ApplyAsync([], [new SyncTaskRecord(deleted, [])], Ct);
+        await sync.PurgeAsync([], [deleted.Id, .. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())], Ct);
+        (await sync.ReadAllAsync(Ct)).Tasks.Select(r => r.Task.Id).ShouldBe([received.Task.Id]);
+    }
 }

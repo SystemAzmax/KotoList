@@ -127,12 +127,18 @@ public sealed partial class ShellPage : Page
                 LogReloadFailed(logger, ex);
             }
 
+            var message = Strings.GetString($"OperationError_{kind}");
+            if (ViewModel.HasUnsavedInputInClosedDetails)
+            {
+                message += "\n\n" + Strings.GetString("OperationError_UnsavedInput");
+            }
+
             await DialogQueue.ShowAsync(new ContentDialog
             {
                 XamlRoot = XamlRoot,
                 RequestedTheme = MainWindow.DialogTheme(XamlRoot),
                 Title = Strings.GetString("OperationError_Title"),
-                Content = new TextBlock { Text = Strings.GetString($"OperationError_{kind}"), TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
                 CloseButtonText = Strings.GetString("Dialog_OK"),
                 DefaultButton = ContentDialogButton.Close,
             });

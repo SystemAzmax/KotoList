@@ -38,6 +38,10 @@ public sealed class KotoListDbContext(DbContextOptions<KotoListDbContext> option
         // 親（リスト・タスク）にも子にも同じ論理削除のフィルターを掛けているので、この警告は出さない
         optionsBuilder.ConfigureWarnings(w =>
             w.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
+
+        // ID の一覧で絞り込むとき（ids.Contains(x.Id)）は、一覧を 1 つのパラメーター（JSON）で渡す。
+        // EF Core の既定では ID ごとに 1 つ使うので、同期や取り込みの件数が多いと、SQLite の上限（32,766）を超えて失敗する
+        optionsBuilder.UseSqlite(o => o.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter));
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

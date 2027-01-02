@@ -899,6 +899,9 @@
   <data name="OperationError_Storage" xml:space="preserve">
     <value>データを読み書きできませんでした。ディスクの空き容量を確かめてから、もう一度試してください。</value>
   </data>
+  <data name="OperationError_UnsavedInput" xml:space="preserve">
+    <value>入力した内容は、まだ保存できていませんが、残っています。そのタスクをもう一度開いて確かめてください。アプリを閉じると消えます。</value>
+  </data>
   <data name="Backup_ExportInvalid" xml:space="preserve">
     <value>データのつながりに問題があり、読み込めないバックアップになるため、書き出しをやめました。</value>
   </data>

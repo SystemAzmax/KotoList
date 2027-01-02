@@ -99,6 +99,9 @@ public sealed partial class SyncViewModel : ObservableObject
 
     /// <summary>起動したときに同期の設定を読めなかったか（前面に戻ったときに、もう一度試す）。</summary>
     private bool launchFailed;
+
+    /// <summary>「失敗」の表示が、同期の設定を読めなかったためのものか（読めたら表示を戻す）。</summary>
+    private bool settingsUnreadable;
     private Task? loop;
     private int suspended;
     private bool requestedWhileRunning;
@@ -198,17 +201,24 @@ public sealed partial class SyncViewModel : ObservableObject
         launchFailed = false;
         try
         {
-            await LoadSettingsAsync();
+            await ReadSettingsAsync();
         }
         catch (Exception ex)
         {
             // 同期の状態を読めなくても、端末の中のデータでそのまま使える
             LogFailed(log, ex);
             Status = SyncStatus.Failed;
+            settingsUnreadable = true;
             launchFailed = true;
             return;
         }
 
+        await StartAsync();
+    }
+
+    /// <summary>同期の設定を読めたあとに、同期を始める。</summary>
+    private async Task StartAsync()
+    {
         launched = true;
 
         // 返金などでライセンスが無くなっていたら、同期を止める。確かめられないときは止めない（設計書 10.2）
@@ -221,8 +231,30 @@ public sealed partial class SyncViewModel : ObservableObject
         await SyncAsync(isUserRequest: false, asksAboutPending: true);
     }
 
-    /// <summary>同期の設定を読み直す（設定画面を開いたとき）。</summary>
+    /// <summary>
+    /// 同期の設定を読み直す（設定画面を開いたとき）。起動したときに読めていなければ、読めたあとに同期も始める（終わるのは待たない）。
+    /// </summary>
     public async Task LoadSettingsAsync()
+    {
+        var starts = launchFailed;
+        launchFailed = false;
+        try
+        {
+            await ReadSettingsAsync();
+        }
+        catch when (starts)
+        {
+            launchFailed = true;
+            throw;
+        }
+
+        if (starts)
+        {
+            _ = StartAsync();
+        }
+    }
+
+    private async Task ReadSettingsAsync()
     {
         var version = targetVersion;
         var settings = await sync.GetSettingsAsync();
@@ -236,8 +268,9 @@ public sealed partial class SyncViewModel : ObservableObject
 
         FolderPath = settings.FolderPath;
         LastSyncedAt = settings.LastSyncedAt;
-        if (Status is SyncStatus.Off or SyncStatus.Ready)
+        if (settingsUnreadable || Status is SyncStatus.Off or SyncStatus.Ready)
         {
+            settingsUnreadable = false;
             Status = settings.IsEnabled ? SyncStatus.Ready : SyncStatus.Off;
         }
     }
@@ -450,6 +483,13 @@ public sealed partial class SyncViewModel : ObservableObject
             FolderPath = settings.FolderPath;
             LastSyncedAt = settings.LastSyncedAt;
             Status = SyncStatus.Ready;
+            settingsUnreadable = false;
+            if (launchFailed)
+            {
+                // 起動したときは読めなかったが、ここで読めた
+                launchFailed = false;
+                launched = true;
+            }
         }
         catch (Exception ex)
         {

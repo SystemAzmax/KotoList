@@ -24,6 +24,12 @@ public sealed partial class MainViewModel(
     private Guid defaultListId;
     private int loadVersion;
 
+    /// <summary>
+    /// 閉じた詳細ペインのうち、入力した文字をまだ保存できていないもの（タスクの ID ごと）。
+    /// 保存に失敗しても入力が消えないよう、そのタスクをもう一度開いたときに、ここから戻す。
+    /// </summary>
+    private readonly Dictionary<Guid, TaskDetailViewModel> unsavedDetails = [];
+
     /// <summary>表示中の一覧を読み込んだときの「今日」。まだ読み込んでいなければ null。</summary>
     private DateOnly? loadedToday;
 
@@ -106,6 +112,16 @@ public sealed partial class MainViewModel(
         }
     }
 
+    /// <summary>閉じた詳細ペインに、保存できていない入力が残っているか（そのタスクを開き直すと出る）。</summary>
+    public bool HasUnsavedInputInClosedDetails
+    {
+        get
+        {
+            ForgetSavedDetails();
+            return unsavedDetails.Count > 0;
+        }
+    }
+
     /// <summary>
     /// 起動時と、データを置き換えた（インポートした）あとに呼ぶ。
     /// 既定のリストを用意し、リストを読み込んで、設定の「起動時に表示するリスト」を表示する。
@@ -160,14 +176,17 @@ public sealed partial class MainViewModel(
         return SelectedTask is not null;
     }
 
-    /// <summary>詳細ペインを閉じる。保存していないタイトルとメモは、保存し終わるまで待つ。</summary>
+    /// <summary>
+    /// 詳細ペインを閉じる。保存していないタイトルとメモは、保存し終わるまで待つ
+    /// （前に保存に失敗して残っているものも、もう一度保存する。アプリを起動し直すと消えるため）。
+    /// </summary>
     public async Task CloseDetailAsync()
     {
-        var detail = Detail;
         SelectedTask = null;
-        if (detail?.SaveChangesCommand.ExecutionTask is { } saving)
+        ForgetSavedDetails();
+        foreach (var unsaved in unsavedDetails.Values.ToList())
         {
-            await saving;
+            await unsaved.SaveRemainingInputAsync();
         }
     }
 
@@ -321,7 +340,21 @@ public sealed partial class MainViewModel(
             return;
         }
 
-        Detail = value is null ? null : new TaskDetailViewModel(value, taskService, steps, clock);
+        ForgetSavedDetails();
+        if (previous is { HasUnsavedInput: true })
+        {
+            unsavedDetails[previous.TaskId] = previous;
+        }
+
+        // 前に保存できなかった入力が残っているタスクなら、その詳細ペインをもう一度出す
+        TaskDetailViewModel? unsaved = null;
+        if (value is not null && unsavedDetails.Remove(value.Id, out unsaved))
+        {
+            unsaved.Attach(value);
+            unsaved.AcceptReceivedText();
+        }
+
+        Detail = value is null ? null : unsaved ?? new TaskDetailViewModel(value, taskService, steps, clock);
 
         // 前のタスクの、保存していないタイトルとメモを保存する
         if (previous is { HasUnsavedChanges: true })
@@ -329,7 +362,23 @@ public sealed partial class MainViewModel(
             previous.SaveChangesCommand.Execute(null);
         }
 
-        Detail?.LoadStepsCommand.Execute(null);
+        if (unsaved is null)
+        {
+            Detail?.LoadStepsCommand.Execute(null);
+        }
+        else
+        {
+            unsaved.ReloadStepsKeepingInputCommand.Execute(null);
+        }
+    }
+
+    /// <summary>あとから保存できた（または、タスクが無くなった）詳細ペインを忘れる。</summary>
+    private void ForgetSavedDetails()
+    {
+        foreach (var saved in unsavedDetails.Where(d => !d.Value.HasUnsavedInput).Select(d => d.Key).ToList())
+        {
+            unsavedDetails.Remove(saved);
+        }
     }
 
     /// <summary>表示中の一覧（リスト、スマートリスト、検索結果）を読み込み直す。</summary>

@@ -779,4 +779,63 @@ public class SyncViewModelTests
         await sync.Received(1).SyncAsync(Arg.Any<SyncRequest>(), Arg.Any<CancellationToken>());
         viewModel.OnDeactivated();
     }
+
+    [Theory]
+    [InlineData(SyncTarget.Off, SyncStatus.Off, 0)]
+    [InlineData(SyncTarget.OneDrive, SyncStatus.Synced, 1)]
+    public async Task 起動したときに同期の設定を読めなくても_設定画面を開いて読めたら_表示を戻して同期を始める(
+        SyncTarget target, SyncStatus expected, int syncs)
+    {
+        var fails = true;
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(_ => fails
+            ? throw new IOException()
+            : new SyncSettings(target, "C:\\sync", null));
+        await viewModel.OnLaunchedAsync();
+
+        // まだ読めない間は、失敗のまま
+        await Should.ThrowAsync<IOException>(viewModel.LoadSettingsAsync);
+        viewModel.Status.ShouldBe(SyncStatus.Failed);
+
+        fails = false;
+        await viewModel.LoadSettingsAsync();
+        await WaitUntilAsync(() => viewModel.Status == expected);
+        requests.Count.ShouldBe(syncs);
+
+        if (target != SyncTarget.Off)
+        {
+            await viewModel.SyncNowCommand.ExecuteAsync(null);
+            requests.Count.ShouldBe(syncs + 1);
+        }
+    }
+
+    [Fact]
+    public async Task 起動したときに読めず_前面に戻って読めたら_同期がオフでも失敗の表示を戻す()
+    {
+        var fails = true;
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(_ => fails
+            ? throw new IOException()
+            : new SyncSettings(SyncTarget.Off, null, null));
+        await viewModel.OnLaunchedAsync();
+
+        fails = false;
+        viewModel.OnActivated();
+
+        await WaitUntilAsync(() => viewModel.Status == SyncStatus.Off);
+        viewModel.OnDeactivated();
+    }
+
+    [Fact]
+    public async Task 起動したときに同期の設定を読めなくても_同期先を選んだら同期する()
+    {
+        var fails = true;
+        sync.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(_ => fails
+            ? throw new IOException()
+            : new SyncSettings(SyncTarget.OneDrive, "C:\\sync", null));
+        await viewModel.OnLaunchedAsync();
+
+        fails = false;
+        viewModel.Target = SyncTarget.OneDrive;
+
+        await WaitUntilAsync(() => requests.Count == 1 && viewModel.Status == SyncStatus.Synced);
+    }
 }

@@ -22,6 +22,9 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     private string savedTitle;
     private string savedNote;
 
+    /// <summary>タイトル、メモ、ステップのタイトルを保存している途中の数。</summary>
+    private int savingCount;
+
     public TaskDetailViewModel(TaskItemViewModel item, TaskService taskService, ITaskStepRepository steps, IClock clock)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -80,6 +83,12 @@ public sealed partial class TaskDetailViewModel : ObservableObject
 
     /// <summary>タイトルかメモに、保存していない変更があるか。</summary>
     public bool HasUnsavedChanges => Title.Trim() != savedTitle || Note != savedNote;
+
+    /// <summary>
+    /// 入力した文字（ステップのタイトルも）が、まだ保存されていないか。保存している途中も含む（失敗するかもしれないため）。
+    /// </summary>
+    internal bool HasUnsavedInput =>
+        savingCount > 0 || HasUnsavedChanges || Steps.Any(s => s.Title.Trim() != s.SavedTitle);
 
     /// <summary>
     /// 一覧を読み込み直して、同じタスクの項目が新しくなったときに呼ぶ。
@@ -187,6 +196,10 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         }
     }
 
+    /// <summary>ステップを読み込み直す。編集中のステップのタイトルは残す（保存できなかった入力を、もう一度出すとき）。</summary>
+    [RelayCommand]
+    private Task ReloadStepsKeepingInputAsync() => ReloadStepsAfterSyncAsync();
+
     private int IndexOfStep(Guid stepId)
     {
         for (var i = 0; i < Steps.Count; i++)
@@ -250,6 +263,27 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     {
         await SaveTitleAsync();
         await SaveNoteAsync();
+    }
+
+    /// <summary>
+    /// 閉じたあとに残っている入力（ステップのタイトルも）を保存する。保存している途中なら、終わるのを待ち、失敗していたらもう一度保存する。
+    /// </summary>
+    internal async Task SaveRemainingInputAsync()
+    {
+        foreach (var command in new[] { SaveChangesCommand, SaveTitleCommand, SaveNoteCommand })
+        {
+            if (command.ExecutionTask is { IsCompleted: false } saving)
+            {
+                // 失敗は、下でもう一度保存して確かめる
+                await saving.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            }
+        }
+
+        await SaveChangesAsync();
+        foreach (var step in Steps.ToList())
+        {
+            await SaveStepTitleAsync(step);
+        }
     }
 
     /// <summary>期限を変える。null なら期限を外す（繰り返しも外れる）。</summary>
@@ -336,6 +370,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
 
         var previous = step.SavedTitle;
         step.SavedTitle = title;
+        savingCount++;
         try
         {
             await taskService.RenameStepAsync(step.Id, title);
@@ -344,6 +379,10 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         {
             step.SavedTitle = previous;
             throw;
+        }
+        finally
+        {
+            savingCount--;
         }
     }
 
@@ -364,6 +403,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     {
         var previous = savedTitle;
         savedTitle = title;
+        savingCount++;
         try
         {
             await ApplyAsync(id => taskService.RenameTaskAsync(id, title));
@@ -373,6 +413,10 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             savedTitle = previous;
             throw;
         }
+        finally
+        {
+            savingCount--;
+        }
     }
 
     /// <summary>メモを保存する。失敗したときは <see cref="ApplyTitleAsync"/> と同じ。</summary>
@@ -380,6 +424,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     {
         var previous = savedNote;
         savedNote = note;
+        savingCount++;
         try
         {
             await ApplyAsync(id => taskService.SetNoteAsync(id, note));
@@ -388,6 +433,10 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         {
             savedNote = previous;
             throw;
+        }
+        finally
+        {
+            savingCount--;
         }
     }
 
