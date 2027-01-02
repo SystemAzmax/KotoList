@@ -522,20 +522,7 @@ public sealed class UnsavedInputTests : IDisposable
     public async Task 続けて足したステップがどれも失敗したら_すべて残り_順に追加欄へ戻る()
     {
         var detail = await OpenFirstAsync();
-        var saving = new TaskCompletionSource();
-        saveResult = saving.Task;
-        var adding = new List<Task>();
-        foreach (var title in new[] { "一", "二", "三" })
-        {
-            detail.NewStepTitle = title;
-            adding.Add(detail.AddStepCommand.ExecuteAsync(null));
-        }
-
-        saving.SetException(new IOException());
-        foreach (var task in adding)
-        {
-            await Should.ThrowAsync<IOException>(task);
-        }
+        await FailToAddAsync(detail, "一", "二", "三");
 
         detail.NewStepTitle.ShouldBe("一");
         saveResult = null;
@@ -696,21 +683,9 @@ public sealed class UnsavedInputTests : IDisposable
     public async Task 追加欄で次を入力しているときに_CloseDetailがもう一度失敗しても_順序は変わらない()
     {
         var detail = await OpenFirstAsync();
-        var saving = new TaskCompletionSource();
-        saveResult = saving.Task;
-        var adding = new List<Task>();
-        foreach (var title in new[] { "一", "二" })
-        {
-            detail.NewStepTitle = title;
-            adding.Add(detail.AddStepCommand.ExecuteAsync(null));
-        }
-
+        var adding = StartAdding(detail, "一", "二");
         detail.NewStepTitle = "三の途中";
-        saving.SetException(new IOException());
-        foreach (var task in adding)
-        {
-            await Should.ThrowAsync<IOException>(task);
-        }
+        await FailInOrderAsync(adding);
 
         await Should.ThrowAsync<IOException>(viewModel.CloseDetailAsync);
 
@@ -926,21 +901,59 @@ public sealed class UnsavedInputTests : IDisposable
         viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
     }
 
-    private async Task FailToAddAsync(TaskDetailViewModel detail, params string[] titles)
+    [Fact]
+    public async Task 終わる前の保存は_追加に失敗したステップも_順に追加する()
     {
-        var saving = new TaskCompletionSource();
-        saveResult = saving.Task;
-        var adding = new List<Task>();
+        var detail = await OpenFirstAsync();
+        await FailToAddAsync(detail, "一", "二");
+        saveResult = null;
+
+        await viewModel.SaveInputBeforeExitAsync();
+
+        storedSteps.Select(s => s.Title).ShouldBe(["一", "二"]);
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task 終わる前の保存は_削除されたタスクに_追加に失敗したステップが残っていても失敗しない()
+    {
+        var detail = await OpenFirstAsync();
+        await FailToAddAsync(detail, "一", "二");
+        saveResult = null;
+        stored.RemoveAt(0);
+
+        await viewModel.SaveInputBeforeExitAsync();
+
+        storedSteps.ShouldBeEmpty();
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+    }
+
+    /// <summary>続けて足したステップを、どれも失敗させる。このあとの保存も失敗する。</summary>
+    private async Task FailToAddAsync(TaskDetailViewModel detail, params string[] titles) =>
+        await FailInOrderAsync(StartAdding(detail, titles));
+
+    private List<(TaskCompletionSource Saving, Task Adding)> StartAdding(TaskDetailViewModel detail, params string[] titles)
+    {
+        var adding = new List<(TaskCompletionSource, Task)>();
         foreach (var title in titles)
         {
+            var saving = new TaskCompletionSource();
+            nextSaves.Enqueue(saving.Task);
             detail.NewStepTitle = title;
-            adding.Add(detail.AddStepCommand.ExecuteAsync(null));
+            adding.Add((saving, detail.AddStepCommand.ExecuteAsync(null)));
         }
 
-        saving.SetException(new IOException());
-        foreach (var task in adding)
+        return adding;
+    }
+
+    /// <summary>1 つずつ順に失敗させる（まとめて失敗させると、続きが別々のスレッドで同時に動き、順序が決まらない）。</summary>
+    private async Task FailInOrderAsync(List<(TaskCompletionSource Saving, Task Adding)> all)
+    {
+        saveResult = Task.FromException(new IOException());
+        foreach (var (saving, adding) in all)
         {
-            await Should.ThrowAsync<IOException>(task);
+            saving.SetException(new IOException());
+            await Should.ThrowAsync<IOException>(adding);
         }
     }
 

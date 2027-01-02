@@ -19,6 +19,9 @@ public sealed partial class MainWindow : Window
     /// <summary>開いている間に、日付が変わったかを確かめる間隔。</summary>
     private static readonly TimeSpan DayCheckInterval = TimeSpan.FromMinutes(1);
 
+    /// <summary>「保存せずに閉じる」が選ばれたあと、もう一度だけ保存を試す時間の上限。</summary>
+    private static readonly TimeSpan LastSaveTimeout = TimeSpan.FromSeconds(2);
+
     /// <summary>タイトル バーで、検索ボックスのほかに使う幅（アイコン、余白、最小化・最大化・閉じるボタン）。</summary>
     private const double TitleBarReservedWidth = 280;
 
@@ -235,7 +238,14 @@ public sealed partial class MainWindow : Window
 
             // 最小化したまま、タスクバーから閉じたときも、ダイアログが見えるようにする
             BringToFront();
-            return await Shell.ConfirmCloseWithoutSavingAsync(OperationError.Classify(ex));
+            if (!await Shell.ConfirmCloseWithoutSavingAsync(OperationError.Classify(ex)))
+            {
+                return false;
+            }
+
+            // ダイアログを出している間に、保存できるようになっていることがある。閉じると決めているので、長くは待たない
+            await Task.WhenAny(Shell.ViewModel.SaveInputBeforeExitAsync(), Task.Delay(LastSaveTimeout));
+            return true;
         }
     }
 
