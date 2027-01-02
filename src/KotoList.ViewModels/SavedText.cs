@@ -93,7 +93,7 @@ internal sealed class SavedText(string value)
     }
 
     /// <summary>データベースの今の値を受け取る（同期のあと、開き直したとき）。入力していなければ、表示もその値にする。</summary>
-    /// <param name="text">表示している値。</param>
+    /// <param name="text">表示している値（前後の空白を除いて保存するものは、除いた値）。</param>
     /// <param name="received">データベースの今の値。</param>
     /// <param name="allowsEmpty">空にして保存できるか。できないものは、空のまま編集を終えると、保存した値に戻る。</param>
     /// <returns>表示を変えるときは、その値。変えないときは null。</returns>
@@ -109,7 +109,9 @@ internal sealed class SavedText(string value)
         if (isUntouched || text == received || (!allowsEmpty && text.Length == 0))
         {
             Settle(received);
-            return isUntouched ? received : null;
+
+            // 表示には、保存のときに除く前後の空白を打っている途中かもしれないので、変わっていなければそのままにする
+            return isUntouched && text != received ? received : null;
         }
 
         if (failed)

@@ -156,9 +156,6 @@ public sealed partial class MainViewModel(
         defaultListId = defaultList.Id;
 
         var all = await lists.GetAllAsync();
-
-        // 読み込み中の古いリストの一覧は捨てる
-        listLoadVersion++;
         Lists.Clear();
         foreach (var list in all)
         {
@@ -574,11 +571,17 @@ public sealed partial class MainViewModel(
         }
         while (changes != taskService.ChangeVersion); // 読んでいる間に変更が終わった。読んだのは変える前の内容かもしれないので、読み直す
 
+        ShowTasks(loaded, today, onlyIfChanged);
         if (hasPendingChanges)
         {
+            // 一覧に入れたあとに始める（先に始めると、すぐ終わったときに、新しい内容を上の古い内容で上書きする）
             ReloadAfterPendingChanges(version);
         }
+    }
 
+    /// <summary>読んだタスクを、表示中の一覧に入れる。</summary>
+    private void ShowTasks(IReadOnlyList<TaskItem> loaded, DateOnly today, bool onlyIfChanged)
+    {
         // その場に残しているタスク（同期でほかの端末から受け取ったものも）は、未完了のタスクと並べて出す。
         // スマートリストの「完了済み」では、すべて完了済みの側に出す
         var keepInPlace = SelectedNavItem?.SmartList != SmartListKind.Completed || SearchKeyword is not null;
@@ -634,9 +637,11 @@ public sealed partial class MainViewModel(
     private static bool IsShown(IReadOnlyList<TaskItemViewModel> shown, IEnumerable<TaskItem> loaded) =>
         shown.Select(t => ContentOf(t.Model)).SequenceEqual(loaded.Select(ContentOf));
 
-    /// <summary>画面に出す内容（同じかを比べるため）。</summary>
+    /// <summary>
+    /// 画面に出す内容（同じかを比べるため）。更新日時は含めない（データベースに入れると細かい桁が切り捨てられ、同じ内容でも違う値になる）。
+    /// </summary>
     private static object ContentOf(TaskItem t) =>
-        (t.Id, t.ListId, t.UpdatedAt, t.Title, t.Note, t.SortKey,
+        (t.Id, t.ListId, t.Title, t.Note, t.SortKey,
             (t.IsCompleted, t.StaysInPlace, t.IsImportant, t.MyDayDate, t.DueDate, t.ReminderAt, t.Recurrence));
 
     /// <summary>表示中の一覧のタスクを読む。</summary>

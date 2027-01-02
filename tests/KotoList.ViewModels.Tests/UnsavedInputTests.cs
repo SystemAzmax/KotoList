@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using KotoList.Core.Abstractions;
 using KotoList.Core.Models;
@@ -1418,7 +1417,7 @@ public sealed class UnsavedInputTests : IDisposable
     }
 
     [Fact]
-    public Task 終わる前に待つ時間は_続けて追加した数によらず_全部合わせて上限まで() => OnScreenThreadAsync(async _ =>
+    public Task 終わる前に待つ時間は_続けて追加した数によらず_全部合わせて上限まで() => ScreenContext.RunAsync(async _ =>
     {
         await OpenListAsync(0);
         dataLock.IsBusy = true;
@@ -1438,7 +1437,7 @@ public sealed class UnsavedInputTests : IDisposable
     });
 
     [Fact]
-    public Task 続けて追加したタスクの失敗が逆の順に届いても_Enter_を押した順に残す() => OnScreenThreadAsync(async screen =>
+    public Task 続けて追加したタスクの失敗が逆の順に届いても_Enter_を押した順に残す() => ScreenContext.RunAsync(async screen =>
     {
         await OpenListAsync(0);
         var busy = dataLock.FailWhenReleased();
@@ -1466,7 +1465,7 @@ public sealed class UnsavedInputTests : IDisposable
     });
 
     [Fact]
-    public Task 続けて追加したステップの失敗が逆の順に届いても_Enter_を押した順に残す() => OnScreenThreadAsync(async screen =>
+    public Task 続けて追加したステップの失敗が逆の順に届いても_Enter_を押した順に残す() => ScreenContext.RunAsync(async screen =>
     {
         var detail = await OpenFirstAsync();
         var busy = dataLock.FailWhenReleased();
@@ -1733,12 +1732,6 @@ public sealed class UnsavedInputTests : IDisposable
         }
     }
 
-    /// <summary>画面と同じように、続きを 1 本のスレッドで順に行う（ほぼ同時に終わる操作を試すとき）。終わらなければ失敗にする。</summary>
-    private static Task OnScreenThreadAsync(Func<ScreenContext, Task> test) =>
-        Task.Factory.StartNew(() => new ScreenContext().Run(test), TaskCreationOptions.LongRunning)
-            .Unwrap()
-            .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-
     /// <summary>1 つずつ順に失敗させる（まとめて失敗させると、続きが別々のスレッドで同時に動き、順序が決まらない）。</summary>
     private async Task FailInOrderAsync(List<(TaskCompletionSource Saving, Task Adding)> all)
     {
@@ -1817,57 +1810,6 @@ public sealed class UnsavedInputTests : IDisposable
             }
 
             return Substitute.For<IDisposable>();
-        }
-    }
-
-    /// <summary>送られた処理を、<see cref="Run"/> を呼んだスレッドで順に行う。</summary>
-    private sealed class ScreenContext : SynchronizationContext
-    {
-        private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> posts = [];
-        private readonly Stack<(SendOrPostCallback, object?)> reversed = [];
-        private int reverseCount;
-
-        /// <summary>次に送られる <paramref name="count"/> 個を、そろうまで待って、逆の順に行う。</summary>
-        public void ReverseNext(int count)
-        {
-            lock (reversed)
-            {
-                reverseCount = count;
-            }
-        }
-
-        public Task Run(Func<ScreenContext, Task> test)
-        {
-            SetSynchronizationContext(this);
-            var running = test(this);
-            _ = running.ContinueWith(_ => posts.CompleteAdding(), TaskScheduler.Default);
-            foreach (var (callback, state) in posts.GetConsumingEnumerable())
-            {
-                callback(state);
-            }
-
-            return running;
-        }
-
-        public override void Post(SendOrPostCallback d, object? state)
-        {
-            lock (reversed)
-            {
-                if (reverseCount == 0)
-                {
-                    posts.Add((d, state));
-                    return;
-                }
-
-                reversed.Push((d, state));
-                if (--reverseCount == 0)
-                {
-                    while (reversed.TryPop(out var post))
-                    {
-                        posts.Add(post);
-                    }
-                }
-            }
         }
     }
 

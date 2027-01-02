@@ -26,6 +26,7 @@ public sealed class PendingChangeTests
     public PendingChangeTests()
     {
         var clock = Substitute.For<IClock>();
+        var savedAt = new DateTimeOffset(2027, 1, 2, 3, 0, 0, TimeSpan.Zero);
         clock.Today.Returns(Today);
         clock.UtcNow.Returns(new DateTimeOffset(2027, 1, 2, 3, 0, 0, TimeSpan.Zero));
         storedLists =
@@ -60,7 +61,15 @@ public sealed class PendingChangeTests
             [.. stored.Where(t => t.ListId == c.Arg<Guid>()).OrderBy(t => t.SortKey, StringComparer.Ordinal).Select(Copy)], taskReads));
         items.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(c => stored.Where(t => t.Id == c.Arg<Guid>()).Select(Copy).SingleOrDefault());
-        items.UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>()).Returns(c => Store(stored, Copy(c.Arg<TaskItem>())));
+        items.UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>()).Returns(c =>
+        {
+            // 本物と同じように、更新日時は、データベースには細かい桁を切り捨てて入る
+            var item = c.Arg<TaskItem>();
+            item.UpdatedAt = savedAt.AddTicks(1);
+            var copy = Copy(item);
+            copy.UpdatedAt = savedAt;
+            return Store(stored, copy);
+        });
 
         var steps = Substitute.For<ITaskStepRepository>();
         steps.GetByTaskAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(c => ReadAsync<IReadOnlyList<TaskStep>>(
@@ -77,7 +86,7 @@ public sealed class PendingChangeTests
     // ---- 終わっていない変更 ----
 
     [Fact]
-    public async Task 期限の保存を待つ間に一覧を読み直しても_終わったら新しい期限が出る()
+    public Task 期限の保存を待つ間に一覧を読み直しても_終わったら新しい期限が出る() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         var release = dataLock.Hold();
@@ -95,10 +104,10 @@ public sealed class PendingChangeTests
         viewModel.ActiveTasks[0].DueDate.ShouldBe(Due);
         viewModel.SelectedTask = viewModel.ActiveTasks[0];
         viewModel.Detail!.DueDate.ShouldBe(Due);
-    }
+    });
 
     [Fact]
-    public async Task 保存を待つ間に別のタスクを選んで戻っても_終わったら新しい内容が出る()
+    public Task 保存を待つ間に別のタスクを選んで戻っても_終わったら新しい内容が出る() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         var release = dataLock.Hold();
@@ -114,10 +123,10 @@ public sealed class PendingChangeTests
         await Settle();
         (viewModel.Detail.DueDate, viewModel.Detail.Steps.ShouldHaveSingleItem().IsCompleted, viewModel.Detail.Note)
             .ShouldBe((Due, true, "入力中"));
-    }
+    });
 
     [Fact]
-    public async Task タスクの並べ替えの保存を待つ間に読み直しても_終わったら並べ替えた順になる()
+    public Task タスクの並べ替えの保存を待つ間に読み直しても_終わったら並べ替えた順になる() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         var release = dataLock.Hold();
@@ -129,10 +138,10 @@ public sealed class PendingChangeTests
         await saving;
         await Settle();
         viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["B", "C", "A"]);
-    }
+    });
 
     [Fact]
-    public async Task 終わった変更が表示と同じなら_一覧を作り直さない()
+    public Task 終わった変更が表示と同じなら_一覧を作り直さない() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         var release = dataLock.Hold();
@@ -144,10 +153,54 @@ public sealed class PendingChangeTests
         await saving;
         await Settle();
         viewModel.ActiveTasks.ShouldBe(shown);
+    });
+
+    [Fact]
+    public Task 自分で変えたタスクがあっても_表示と同じなら_一覧を作り直さない() => ScreenContext.RunAsync(async _ =>
+    {
+        await OpenAsync();
+        var first = dataLock.Hold();
+        var saving = viewModel.Detail!.SetDueDateCommand.ExecuteAsync(Due);
+        var other = taskService.SetDueDateAsync(stored[3].Id, Due, TestContext.Current.CancellationToken);
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+
+        // 詳細ペインの変更は画面に出て、ほかのリストの変更がまだ残っている
+        var second = dataLock.Hold();
+        first.SetResult();
+        await saving;
+        viewModel.ActiveTasks[0].DueDate.ShouldBe(Due);
+        var shown = viewModel.ActiveTasks.ToList();
+
+        second.SetResult();
+        await other;
+        await Settle();
+        viewModel.ActiveTasks.ShouldBe(shown);
+    });
+
+    // 読み直しが割り込めるように、これだけは画面のスレッドの代わりを使わない
+    [Fact]
+    public async Task 読んだ内容を一覧に入れている間に変更が終わっても_古い内容で上書きしない()
+    {
+        await OpenAsync();
+        var release = dataLock.Hold();
+        var saving = taskService.SetDueDateAsync(stored[1].Id, Due, TestContext.Current.CancellationToken);
+        viewModel.ActiveTasks.CollectionChanged += (_, _) =>
+        {
+            if (release.TrySetResult())
+            {
+                // 変更が終わり、読み直しが始まっていれば終わるまで待つ
+                Thread.Sleep(200);
+            }
+        };
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        await saving;
+        await Settle();
+
+        viewModel.ActiveTasks.Select(t => (t.Title, t.DueDate)).ShouldBe([("A", null), ("B", Due), ("C", null)]);
     }
 
     [Fact]
-    public async Task 待つ間に別のリストへ移ったら_移った先の一覧のままにする()
+    public Task 待つ間に別のリストへ移ったら_移った先の一覧のままにする() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         var release = dataLock.Hold();
@@ -159,12 +212,12 @@ public sealed class PendingChangeTests
         await saving;
         await Settle();
         viewModel.ActiveTasks.ShouldHaveSingleItem().Title.ShouldBe("D");
-    }
+    });
 
     // ---- 読んでいる間に終わった変更 ----
 
     [Fact]
-    public async Task 二回目の読み込みの間にも変更が終わったら_もう一度読む()
+    public Task 二回目の読み込みの間にも変更が終わったら_もう一度読む() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         var (first, second) = (Hold(taskReads), Hold(taskReads));
@@ -177,10 +230,10 @@ public sealed class PendingChangeTests
         await reloading;
 
         viewModel.ActiveTasks.Select(t => t.DueDate).ShouldBe([Due, Due, null]);
-    }
+    });
 
     [Fact]
-    public async Task 読み直している間に別のリストへ移ったら_古い一覧を出さない()
+    public Task 読み直している間に別のリストへ移ったら_古い一覧を出さない() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         var (first, second) = (Hold(taskReads), Hold(taskReads));
@@ -194,10 +247,10 @@ public sealed class PendingChangeTests
         await Settle();
 
         viewModel.ActiveTasks.ShouldHaveSingleItem().Title.ShouldBe("D");
-    }
+    });
 
     [Fact]
-    public async Task ステップを読んでいる間に完了にしたら_完了が出る()
+    public Task ステップを読んでいる間に完了にしたら_完了が出る() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         viewModel.SelectedTask = viewModel.ActiveTasks[1];
@@ -208,12 +261,71 @@ public sealed class PendingChangeTests
         await Settle();
 
         viewModel.Detail!.Steps.ShouldHaveSingleItem().IsCompleted.ShouldBeTrue();
-    }
+    });
+
+    [Fact]
+    public Task 詳細ペインを読み直している間に変更が終わったら_もう一度読む() => ScreenContext.RunAsync(async _ =>
+    {
+        await OpenAsync();
+        var reading = Hold(stepReads);
+        var reloading = viewModel.ReloadAfterExternalChangeAsync();
+        await taskService.SetDueDateAsync(stored[0].Id, Due, TestContext.Current.CancellationToken);
+        reading.SetResult();
+        await reloading;
+
+        viewModel.Detail!.DueDate.ShouldBe(Due);
+    });
 
     // ---- 同期 ----
 
+    [Theory]
+    [InlineData(" ")]
+    [InlineData("\u3000")]
+    public Task 読み直しても_入力中の末尾の空白は消えない(string space) => ScreenContext.RunAsync(async _ =>
+    {
+        await OpenAsync();
+        var detail = viewModel.Detail!;
+        detail.Title += space;
+        detail.Steps[0].Title += space;
+        await viewModel.ReloadAfterSyncAsync();
+        (detail.Title, detail.Steps[0].Title).ShouldBe(("A" + space, "ステップ" + space));
+
+        // 同期の前に保存したあとも残る
+        detail.Title += "B" + space;
+        await viewModel.SaveDetailChangesAsync();
+        await viewModel.ReloadAfterSyncAsync();
+        detail.Title.ShouldBe("A" + space + "B" + space);
+    });
+
     [Fact]
-    public async Task 同期で受け取ったあと_先に一覧を読み直していても_詳細ペインに出る()
+    public Task 変更を待つ間に開いて打った末尾の空白は_終わっても消えない() => ScreenContext.RunAsync(async _ =>
+    {
+        await OpenAsync();
+        viewModel.SelectedTask = viewModel.ActiveTasks[1];
+        var release = dataLock.Hold();
+        var saving = taskService.SetDueDateAsync(stored[0].Id, Due, TestContext.Current.CancellationToken);
+        viewModel.SelectedTask = viewModel.ActiveTasks[0];
+        viewModel.Detail!.Title += " ";
+
+        release.SetResult();
+        await saving;
+        await Settle();
+        (viewModel.Detail.Title, viewModel.Detail.DueDate).ShouldBe(("A ", Due));
+    });
+
+    [Fact]
+    public Task 空白だけを足したタイトルは_ほかの端末で変わったら_新しい内容にする() => ScreenContext.RunAsync(async _ =>
+    {
+        await OpenAsync();
+        viewModel.Detail!.Title += " ";
+        stored[0].Title = "A2";
+        await viewModel.ReloadAfterSyncAsync();
+
+        viewModel.Detail.Title.ShouldBe("A2");
+    });
+
+    [Fact]
+    public Task 同期で受け取ったあと_先に一覧を読み直していても_詳細ペインに出る() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
 
@@ -226,12 +338,12 @@ public sealed class PendingChangeTests
         await viewModel.ReloadAfterSyncAsync();
 
         (viewModel.Detail!.Title, viewModel.Detail.Note, viewModel.Detail.DueDate).ShouldBe(("A2", "ほかの端末のメモ", Due));
-    }
+    });
 
     // ---- 左側のリスト ----
 
     [Fact]
-    public async Task リストを読んでいる間に作ったリストは_消えない()
+    public Task リストを読んでいる間に作ったリストは_消えない() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         var reading = Hold(listReads);
@@ -242,10 +354,10 @@ public sealed class PendingChangeTests
 
         viewModel.Lists.Select(l => l.Name).ShouldBe(["タスク", "仕事", "新しい"]);
         viewModel.SelectedNavItem!.Name.ShouldBe("新しい");
-    }
+    });
 
     [Fact]
-    public async Task 作ったリストを先に読み直していても_二重にならない()
+    public Task 作ったリストを先に読み直していても_二重にならない() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         var reloading = Task.CompletedTask;
@@ -255,10 +367,24 @@ public sealed class PendingChangeTests
 
         viewModel.Lists.Select(l => l.Name).ShouldBe(["タスク", "仕事", "新しい"]);
         viewModel.SelectedNavItem.ShouldBeSameAs(viewModel.Lists[2]);
-    }
+    });
 
     [Fact]
-    public async Task リストを読んでいる間に削除したリストは_戻らない()
+    public Task リストを続けて読み直したとき_先に読んだ古い一覧で上書きしない() => ScreenContext.RunAsync(async _ =>
+    {
+        await OpenAsync();
+        var reading = Hold(listReads);
+        var older = viewModel.ReloadAfterExternalChangeAsync();
+        storedLists.RemoveAt(1); // 別のプロセスか同期が削除した
+        await viewModel.ReloadAfterExternalChangeAsync();
+        reading.SetResult();
+        await older;
+
+        viewModel.Lists.ShouldHaveSingleItem().Name.ShouldBe("タスク");
+    });
+
+    [Fact]
+    public Task リストを読んでいる間に削除したリストは_戻らない() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         viewModel.SelectedNavItem = viewModel.Lists[1];
@@ -269,10 +395,10 @@ public sealed class PendingChangeTests
         await reloading;
 
         viewModel.Lists.ShouldHaveSingleItem().Name.ShouldBe("タスク");
-    }
+    });
 
     [Fact]
-    public async Task リストの削除を待つ間に別のリストを選んでも_選んだリストは消えない()
+    public Task リストの削除を待つ間に別のリストを選んでも_選んだリストは消えない() => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         viewModel.SelectedNavItem = viewModel.Lists[1];
@@ -284,12 +410,12 @@ public sealed class PendingChangeTests
 
         viewModel.Lists.ShouldHaveSingleItem().Name.ShouldBe("タスク");
         viewModel.SelectedNavItem!.Name.ShouldBe("タスク");
-    }
+    });
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task リストの並べ替えの保存を待つ間に読み直しても_終わったら並べ替えた順になる(bool startsReadingFirst)
+    public Task リストの並べ替えの保存を待つ間に読み直しても_終わったら並べ替えた順になる(bool startsReadingFirst) => ScreenContext.RunAsync(async _ =>
     {
         await OpenAsync();
         var reading = Hold(listReads);
@@ -304,7 +430,7 @@ public sealed class PendingChangeTests
 
         viewModel.Lists.Select(l => l.Name).ShouldBe(["仕事", "タスク"]);
         viewModel.Lists.Select(l => l.List!.SortKey).ShouldBeInOrder(SortDirection.Ascending, StringComparer.Ordinal);
-    }
+    });
 
     private static TaskCompletionSource Hold(Queue<Task> reads)
     {
