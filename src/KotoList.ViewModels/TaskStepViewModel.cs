@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using KotoList.Core.Domain;
 using KotoList.Core.Models;
 
 namespace KotoList.ViewModels;
@@ -10,8 +11,8 @@ public sealed partial class TaskStepViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(model);
         Id = model.Id;
-        Title = model.Title;
-        SavedTitle = new SavedText(model.Title);
+        SavedTitle = new SavedText(model.Title, InputText.SingleLine);
+        Title = SavedTitle.Saved;
         IsCompleted = model.IsCompleted;
     }
 
@@ -31,5 +32,5 @@ public sealed partial class TaskStepViewModel : ObservableObject
     internal SavedText SavedTitle { get; }
 
     /// <summary>入力したタイトルが、まだ保存されていないか。</summary>
-    internal bool HasUnsavedInput => SavedTitle.HasInput(Title.Trim());
+    internal bool HasUnsavedInput => SavedTitle.HasInput(Title);
 }

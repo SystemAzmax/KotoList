@@ -155,6 +155,8 @@ public sealed partial class MainViewModel(
         var defaultList = await taskService.EnsureDefaultListAsync(defaultListName);
         defaultListId = defaultList.Id;
 
+        // 置き換える前のリストを読んでいる途中なら、その結果は捨てる
+        listLoadVersion++;
         var all = await lists.GetAllAsync();
         Lists.Clear();
         foreach (var list in all)

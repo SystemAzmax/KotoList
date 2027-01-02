@@ -707,7 +707,7 @@ public sealed class TaskService(
         };
     }
 
-    private static string? NormalizeNote(string? note) => string.IsNullOrWhiteSpace(note) ? null : note;
+    private static string? NormalizeNote(string? note) => InputText.Note(note) is { Length: > 0 } text ? text : null;
 
     /// <summary>期限を変える。期限を外すと、繰り返しも外す。</summary>
     private static void ApplyDueDate(TaskItem item, DateOnly? dueDate)
@@ -830,10 +830,8 @@ public sealed class TaskService(
 
     private static string RequireText(string? text, string paramName)
     {
-        var trimmed = text?.Trim();
-        return string.IsNullOrEmpty(trimmed)
-            ? throw new ArgumentException("空にはできません。", paramName)
-            : trimmed;
+        var line = InputText.SingleLine(text);
+        return line.Length == 0 ? throw new ArgumentException("空にはできません。", paramName) : line;
     }
 
     private sealed class WaitingLimit(TaskService owner, TimeSpan limit) : IDisposable

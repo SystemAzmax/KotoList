@@ -1,3 +1,5 @@
+using KotoList.Core.Domain;
+
 namespace KotoList.ViewModels;
 
 /// <summary>
@@ -7,14 +9,19 @@ namespace KotoList.ViewModels;
 public sealed class UnsavedInputConflictException() : Exception("保存できなかった入力と同じ所が、ほかで変わっています。");
 
 /// <summary>詳細ペインの入力欄 1 つの、保存の状態（入力中の文字は、持ち主の ViewModel が持つ）。</summary>
+/// <remarks>
+/// 受け取る文字は、どれも <paramref name="normalize"/> で保存するときの形にそろえてから比べる。呼ぶ側は、表示している文字をそのまま渡す
+/// （前後の空白や改行の種類など、表示と保存で違ってよいものを、変更とみなさないため）。返す文字も、そろえた形になる。
+/// </remarks>
 /// <param name="value">データベースにある値。</param>
-internal sealed class SavedText(string value)
+/// <param name="normalize">保存するときの形にそろえる（<see cref="InputText"/>）。</param>
+internal sealed class SavedText(string? value, Func<string?, string> normalize)
 {
     /// <summary>データベースにあると分かっている値。</summary>
-    private string stored = value;
+    private string stored = normalize(value);
 
     /// <summary><see cref="stored"/> になった入力（保存するときに整えられて、<see cref="stored"/> と違うことがある）。</summary>
-    private string settled = value;
+    private string settled = normalize(value);
 
     private int saving;
 
@@ -25,13 +32,16 @@ internal sealed class SavedText(string value)
     private bool failed;
 
     /// <summary>保存した値。保存している途中は、保存しようとしている値（同じものを 2 回保存しないため）。</summary>
-    public string Saved { get; private set; } = value;
+    public string Saved { get; private set; } = normalize(value);
 
     /// <summary>入力を保存できない間に、ほかで変わった値。利用者が選ぶまで、入力は保存しない。無ければ null。</summary>
     public string? Conflict { get; private set; }
 
     /// <summary>まだ保存されていない入力があるか。保存している途中も含む（失敗するかもしれないため）。</summary>
-    public bool HasInput(string text) => saving > 0 || Conflict is not null || text != Saved;
+    public bool HasInput(string text) => saving > 0 || Conflict is not null || Differs(text);
+
+    /// <summary>表示している文字が、保存した値（保存している途中なら、その値）と違うか。</summary>
+    public bool Differs(string text) => normalize(text) != Saved;
 
     /// <summary>保存する。失敗したら、まだ保存していないことにする（次に保存するときに、もう一度試す）。</summary>
     /// <param name="text">保存する値。</param>
@@ -40,6 +50,7 @@ internal sealed class SavedText(string value)
     /// <exception cref="UnsavedInputConflictException">前に失敗したあと、ほかで変わっていた。</exception>
     public async Task SaveAsync(string text, Func<Task<string?>> read, Func<Task<string>> write)
     {
+        text = normalize(text);
         if (Conflict is not null || text == Saved)
         {
             return;
@@ -59,13 +70,13 @@ internal sealed class SavedText(string value)
                 throw new UnsavedInputConflictException();
             }
 
-            if (failed && await read() is { } current && current != stored && current != text)
+            if (failed && await read() is { } value && normalize(value) is var current && current != stored && current != text)
             {
                 Conflict = current;
                 throw new UnsavedInputConflictException();
             }
 
-            stored = await write();
+            stored = normalize(await write());
             settled = text;
             failed = false;
         }
@@ -93,12 +104,14 @@ internal sealed class SavedText(string value)
     }
 
     /// <summary>データベースの今の値を受け取る（同期のあと、開き直したとき）。入力していなければ、表示もその値にする。</summary>
-    /// <param name="text">表示している値（前後の空白を除いて保存するものは、除いた値）。</param>
+    /// <param name="text">表示している値。</param>
     /// <param name="received">データベースの今の値。</param>
     /// <param name="allowsEmpty">空にして保存できるか。できないものは、空のまま編集を終えると、保存した値に戻る。</param>
     /// <returns>表示を変えるときは、その値。変えないときは null。</returns>
-    public string? Receive(string text, string received, bool allowsEmpty)
+    public string? Receive(string text, string? received, bool allowsEmpty)
     {
+        text = normalize(text);
+        var current = normalize(received);
         if (saving > 0)
         {
             // 受け取った値は、保存する前のものかもしれない
@@ -106,22 +119,22 @@ internal sealed class SavedText(string value)
         }
 
         var isUntouched = Conflict is null && text == Saved;
-        if (isUntouched || text == received || (!allowsEmpty && text.Length == 0))
+        if (isUntouched || text == current || (!allowsEmpty && text.Length == 0))
         {
-            Settle(received);
+            Settle(current);
 
-            // 表示には、保存のときに除く前後の空白を打っている途中かもしれないので、変わっていなければそのままにする
-            return isUntouched && text != received ? received : null;
+            // 同じ内容なら、表示は変えない（前後の空白や改行を打っている途中かもしれないため）
+            return isUntouched && text != current ? current : null;
         }
 
         if (failed)
         {
-            Conflict = received == stored ? null : received;
+            Conflict = current == stored ? null : current;
         }
         else
         {
             // 編集している途中。編集しているほうを残す（同期の形式 3.10）。元の文字に戻しても、受け取った値とは違うので保存する
-            Saved = settled = stored = received;
+            Saved = settled = stored = current;
         }
 
         return null;

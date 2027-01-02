@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KotoList.Core.Abstractions;
+using KotoList.Core.Domain;
 using KotoList.Core.Models;
 using KotoList.Core.Services;
 
@@ -56,10 +57,10 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         this.steps = steps;
         this.clock = clock;
         Item = item;
-        Title = item.Model.Title;
-        Note = item.Model.Note ?? "";
-        savedTitle = new SavedText(Title);
-        savedNote = new SavedText(Note);
+        savedTitle = new SavedText(item.Model.Title, InputText.SingleLine);
+        savedNote = new SavedText(item.Model.Note, InputText.Note);
+        Title = savedTitle.Saved;
+        Note = savedNote.Saved;
         Refresh(item.Model);
     }
 
@@ -114,14 +115,14 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     public bool HasConflict => ConflictText is not null;
 
     /// <summary>タイトルかメモに、保存していない変更があるか。</summary>
-    public bool HasUnsavedChanges => Title.Trim() != savedTitle.Saved || Note != savedNote.Saved;
+    public bool HasUnsavedChanges => savedTitle.Differs(Title) || savedNote.Differs(Note);
 
     /// <summary>
     /// 入力した文字（ステップのタイトルと、追加に失敗したステップも）が、まだ保存されていないか。
     /// 保存している途中も含む（失敗するかもしれないため）。
     /// </summary>
     internal bool HasUnsavedInput =>
-        savedTitle.HasInput(Title.Trim())
+        savedTitle.HasInput(Title)
         || savedNote.HasInput(Note)
         || Steps.Any(s => s.HasUnsavedInput)
         || addingSteps > 0
@@ -195,7 +196,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             }
 
             var shown = Steps[index];
-            shown.Title = shown.SavedTitle.Receive(shown.Title.Trim(), step.Title, allowsEmpty: false) ?? shown.Title;
+            shown.Title = shown.SavedTitle.Receive(shown.Title, step.Title, allowsEmpty: false) ?? shown.Title;
             shown.IsCompleted = step.IsCompleted;
             if (index != i)
             {
@@ -288,11 +289,11 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         catch
         {
             // まだ試していないものも、次に保存する前に、ほかで変わっていないかを確かめる
-            savedTitle.MarkFailed(Title.Trim());
+            savedTitle.MarkFailed(Title);
             savedNote.MarkFailed(Note);
             foreach (var step in Steps)
             {
-                step.SavedTitle.MarkFailed(step.Title.Trim());
+                step.SavedTitle.MarkFailed(step.Title);
             }
 
             throw;
@@ -357,8 +358,8 @@ public sealed partial class TaskDetailViewModel : ObservableObject
                 continue;
             }
 
-            Title = savedTitle.Receive(Title.Trim(), model.Title, allowsEmpty: false) ?? Title;
-            Note = savedNote.Receive(Note, model.Note ?? "", allowsEmpty: true) ?? Note;
+            Title = savedTitle.Receive(Title, model.Title, allowsEmpty: false) ?? Title;
+            Note = savedNote.Receive(Note, model.Note, allowsEmpty: true) ?? Note;
             AcceptSteps(loaded);
             Item.Update(model, clock.Today);
             Refresh(model);
