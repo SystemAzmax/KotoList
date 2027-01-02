@@ -104,6 +104,8 @@
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
                         <Setter Target="DetailSplitView.DisplayMode" Value="Overlay" />
+                        <!-- 一覧に重なるので、後ろが透けない色にする -->
+                        <Setter Target="DetailSplitView.PaneBackground" Value="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
