@@ -906,6 +906,10 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
     <value>Your text in the tasks below isn't saved yet, but it's still here. Open the task to check it. It will be lost if you close the app.
 {0}</value>
   </data>
+  <data name="OperationError_UnaddedTasksFormat" xml:space="preserve">
+    <value>The tasks below haven't been added yet. They go back to the "Add a task" box one at a time. Press Enter there to add them again. They will be lost if you close the app.
+{0}</value>
+  </data>
   <data name="Restart_UnsavedInput" xml:space="preserve">
     <value>KotoList didn't restart because your text couldn't be saved.</value>
   </data>
@@ -913,7 +917,7 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
     <value>Your text couldn't be saved</value>
   </data>
   <data name="CloseUnsaved_MessageFormat" xml:space="preserve">
-    <value>If you close the app now, your text in the tasks below will be lost.
+    <value>If you close the app now, anything that isn't saved yet in the tasks below will be lost.
 {0}</value>
   </data>
   <data name="CloseUnsaved_Close" xml:space="preserve">

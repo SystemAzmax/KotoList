@@ -2,6 +2,15 @@
 
 English | [日本語](ReleaseNotes_ja.md)
 
+## 1.4.1
+
+```text
+Fixes
+
+- Fixed an issue where a task you had just added might not be saved if you closed the window right away.
+- Fixed an issue where, while a task was taking time to be added, it could be added twice or the text you typed next could disappear.
+```
+
 ## 1.4.0
 
 ```text

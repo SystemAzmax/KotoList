@@ -906,6 +906,10 @@
     <value>次のタスクに入力した内容は、まだ保存できていませんが、残っています。タスクを開いて確かめてください。アプリを閉じると消えます。
 {0}</value>
   </data>
+  <data name="OperationError_UnaddedTasksFormat" xml:space="preserve">
+    <value>次のタスクは、まだ追加できていません。「タスクを追加」の欄に 1 つずつ戻るので、Enter を押して、もう一度追加してください。アプリを閉じると消えます。
+{0}</value>
+  </data>
   <data name="Restart_UnsavedInput" xml:space="preserve">
     <value>入力した内容を保存できなかったため、再起動しませんでした。</value>
   </data>
@@ -913,7 +917,7 @@
     <value>入力した内容を保存できませんでした</value>
   </data>
   <data name="CloseUnsaved_MessageFormat" xml:space="preserve">
-    <value>このまま閉じると、次のタスクに入力した内容は消えます。
+    <value>このまま閉じると、次のタスクの、保存できていない内容は消えます。
 {0}</value>
   </data>
   <data name="CloseUnsaved_Close" xml:space="preserve">

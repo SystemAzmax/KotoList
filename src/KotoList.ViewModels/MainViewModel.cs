@@ -34,6 +34,18 @@ public sealed partial class MainViewModel(
     /// </summary>
     private readonly Dictionary<Guid, TaskDetailViewModel> unsavedDetails = [];
 
+    /// <summary>追加している途中のタスク（Enter を押した順）。</summary>
+    private readonly List<NewTask> addingTasks = [];
+
+    /// <summary>追加に失敗して、まだ追加欄に戻していないタスク（古い順）。</summary>
+    private readonly List<NewTask> failedTasks = [];
+
+    /// <summary>追加に失敗して、追加欄に戻したタスク（文字は、そのあと直されていることがある）。無ければ null。</summary>
+    private NewTask? failedTaskInBox;
+
+    /// <summary>追加の途中のタスクが無くなると終わる。</summary>
+    private TaskCompletionSource? tasksAdded;
+
     /// <summary>表示中の一覧を読み込んだときの「今日」。まだ読み込んでいなければ null。</summary>
     private DateOnly? loadedToday;
 
@@ -184,7 +196,7 @@ public sealed partial class MainViewModel(
     }
 
     /// <summary>
-    /// 詳細ペインを閉じる。保存していないタイトルとメモは、保存し終わるまで待つ
+    /// 詳細ペインを閉じる。保存していないタイトルとメモと、追加の途中のタスクは、保存し終わるまで待つ
     /// （前に保存に失敗して残っているものも、もう一度保存する。アプリを起動し直すと消えるため）。
     /// </summary>
     /// <exception cref="UnsavedInputConflictException">残っている入力と同じ所がほかで変わっていて、利用者が選ぶまで保存できない。</exception>
@@ -201,16 +213,38 @@ public sealed partial class MainViewModel(
             }
         }
 
+        await AddRemainingTasksAsync();
+
         // 入力が残っているのに、成功したことにしない（このあと再起動すると消えるため）
-        if (HasUnsavedInputInClosedDetails)
+        if (HasUnsavedInputInClosedDetails || HasUnaddedTask)
         {
             throw new InvalidOperationException("保存していない入力が残っています。");
         }
     }
 
-    /// <summary>保存できていない入力があるタスクのタイトル（表示中の詳細ペインも含む。アプリを終わると消えるもの）。</summary>
+    /// <summary>追加に失敗して、残っているタスクのタイトル（利用者に知らせるため）。</summary>
+    public IReadOnlyList<string> FailedTaskTitles =>
+    [
+        .. HasFailedTaskInBox ? [NewTaskTitle.Trim()] : Array.Empty<string>(),
+        .. failedTasks.Select(t => t.Title),
+    ];
+
+    /// <summary>
+    /// 保存できていない入力があるタスクのタイトル（表示中の詳細ペインと、追加できていないタスクも含む。アプリを終わると消えるもの）。
+    /// </summary>
     public IReadOnlyList<string> TitlesToSaveBeforeExit =>
-        DetailsWithUnsavedInput().Select(d => d.Item.Model.Title).ToList();
+    [
+        .. DetailsWithUnsavedInput().Select(d => d.Item.Model.Title),
+        .. addingTasks.Select(t => t.Title),
+        .. FailedTaskTitles,
+    ];
+
+    /// <summary>Enter を押したのに、まだ追加できていないタスクがあるか（追加の途中も含む。失敗するかもしれないため）。</summary>
+    private bool HasUnaddedTask => addingTasks.Count > 0 || HasFailedTask;
+
+    private bool HasFailedTask => failedTasks.Count > 0 || HasFailedTaskInBox;
+
+    private bool HasFailedTaskInBox => failedTaskInBox is not null && !string.IsNullOrWhiteSpace(NewTaskTitle);
 
     /// <summary>
     /// アプリを終わる前に、残っている入力をすべて保存する。保存できないものがあっても、ほかのものは保存する。
@@ -245,7 +279,16 @@ public sealed partial class MainViewModel(
                 }
             }
 
-            if (DetailsWithUnsavedInput().Count == 0)
+            try
+            {
+                await AddRemainingTasksAsync();
+            }
+            catch (Exception ex)
+            {
+                error ??= ExceptionDispatchInfo.Capture(ex);
+            }
+
+            if (DetailsWithUnsavedInput().Count == 0 && !HasUnaddedTask)
             {
                 return;
             }
@@ -535,20 +578,38 @@ public sealed partial class MainViewModel(
     {
         var nav = SelectedNavItem;
         var title = NewTaskTitle.Trim();
-        if (nav is null || title.Length == 0)
+        if (title.Length == 0)
+        {
+            ShowNextFailedTask();
+            return;
+        }
+
+        if (nav is null)
         {
             return;
         }
 
-        // スマートリストで追加したタスクは既定のリストに入れ、そのスマートリストに出るようにする
-        var item = await taskService.AddTaskAsync(
-            nav.ListId ?? defaultListId,
-            title,
-            addToMyDay: nav.SmartList == SmartListKind.MyDay,
-            isImportant: nav.SmartList == SmartListKind.Important,
-            dueDate: nav.SmartList == SmartListKind.Planned ? clock.Today : null);
-
+        // 先に空にする。終わるのを待つ間に、同じものを 2 回追加したり、次の入力を消したりしないため
+        var isRetry = failedTaskInBox is not null;
         NewTaskTitle = "";
+
+        // スマートリストで追加したタスクは既定のリストに入れ、そのスマートリストに出るようにする
+        var item = await AddTaskAsync(
+            new NewTask(
+                nav.ListId,
+                title,
+                AddToMyDay: nav.SmartList == SmartListKind.MyDay,
+                IsImportant: nav.SmartList == SmartListKind.Important,
+                DueDate: nav.SmartList == SmartListKind.Planned ? clock.Today : null),
+            isRetry);
+
+        if (!ReferenceEquals(SelectedNavItem, nav))
+        {
+            // 待つ間に別の一覧に変わった。そこにも出るタスクかもしれないので読み込み直す（見ている所は動かさない）
+            await ReloadTasksAsync();
+            return;
+        }
+
         // 入力欄が一覧の下にあるので、末尾に足す（TaskService も末尾のキーにしている）
         // スマートリストは期限やリストをまたいだ順に並べるので、読み込み直して本来の位置に出す
         if (nav.SmartList is not null)
@@ -562,9 +623,120 @@ public sealed partial class MainViewModel(
             return;
         }
 
-        var added = new TaskItemViewModel(item, clock.Today);
-        ActiveTasks.Add(added);
+        // 終わるのを待つ間に、読み込み直して、もう出ていることがある
+        var added = ActiveTasks.FirstOrDefault(t => t.Id == item.Id);
+        if (added is null)
+        {
+            added = new TaskItemViewModel(item, clock.Today);
+            ActiveTasks.Add(added);
+        }
+
         TaskAdded?.Invoke(this, added);
+    }
+
+    /// <summary>タスクを追加する。終わるまでは「追加の途中」とし、失敗したら、もう一度試せるように残す。</summary>
+    /// <param name="task">追加するタスク。</param>
+    /// <param name="isRetry">前に失敗したものか（順序が変わらないように、失敗したら先頭に戻す）。</param>
+    private async Task<TaskItem> AddTaskAsync(NewTask task, bool isRetry)
+    {
+        if (addingTasks.Count == 0)
+        {
+            tasksAdded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        addingTasks.Add(task);
+        try
+        {
+            return await taskService.AddTaskAsync(
+                task.ListId ?? defaultListId, task.Title, task.AddToMyDay, task.IsImportant, task.DueDate);
+        }
+        catch
+        {
+            failedTasks.Insert(isRetry ? 0 : failedTasks.Count, task);
+            throw;
+        }
+        finally
+        {
+            addingTasks.Remove(task);
+            ShowNextFailedTask();
+            if (addingTasks.Count == 0)
+            {
+                tasksAdded!.SetResult();
+            }
+        }
+    }
+
+    /// <summary>
+    /// 追加の途中のタスクが終わるのを待ち、失敗して残っているものを、Enter を押したときの追加先にもう一度追加する。
+    /// Enter を押していない文字は追加しない。
+    /// </summary>
+    private async Task AddRemainingTasksAsync()
+    {
+        while (addingTasks.Count > 0)
+        {
+            await tasksAdded!.Task;
+        }
+
+        if (!HasFailedTask)
+        {
+            return;
+        }
+
+        // 削除されたリストに追加すると、どこにも出なくなるので、既定のリストに入れる
+        var all = await lists.GetAllAsync();
+        var defaultId = all.FirstOrDefault(l => l.IsDefault)?.Id ?? defaultListId;
+        var added = false;
+        try
+        {
+            while (HasFailedTask)
+            {
+                NewTask task;
+                if (HasFailedTaskInBox)
+                {
+                    task = failedTaskInBox! with { Title = NewTaskTitle.Trim() };
+                    NewTaskTitle = "";
+                }
+                else
+                {
+                    // 追加欄には、まだ Enter を押していない次の入力がある
+                    task = failedTasks[0];
+                    failedTasks.RemoveAt(0);
+                }
+
+                var listId = all.Any(l => l.Id == task.ListId) ? task.ListId : defaultId;
+                await AddTaskAsync(task with { ListId = listId }, isRetry: true);
+                added = true;
+            }
+        }
+        finally
+        {
+            // 途中で失敗しても、追加できたものは一覧に出す
+            if (added)
+            {
+                await ReloadTasksAsync();
+            }
+        }
+    }
+
+    /// <summary>追加欄が空いていて、追加の途中でもなければ、追加できなかったタスクを 1 つ戻す（次を入力していたら、そちらを残す）。</summary>
+    private void ShowNextFailedTask()
+    {
+        if (addingTasks.Count == 0 && failedTasks.Count > 0 && string.IsNullOrWhiteSpace(NewTaskTitle))
+        {
+            var task = failedTasks[0];
+            failedTasks.RemoveAt(0);
+            NewTaskTitle = task.Title;
+            failedTaskInBox = task;
+        }
+    }
+
+    partial void OnNewTaskTitleChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            // 戻したタスクを消した。このあとの入力は、まだ追加していない新しいもの
+            failedTaskInBox = null;
+        }
     }
 
     private bool CanExecuteAddTask() => CanAddTask && !string.IsNullOrWhiteSpace(NewTaskTitle);
@@ -806,4 +978,8 @@ public sealed partial class MainViewModel(
         SelectedTask = null;
         await ReloadTasksAsync();
     }
+
+    /// <summary>追加欄で Enter を押したタスク。</summary>
+    /// <param name="ListId">追加先のリスト。スマートリストで追加したときは null（既定のリストに入れる）。</param>
+    private sealed record NewTask(Guid? ListId, string Title, bool AddToMyDay, bool IsImportant, DateOnly? DueDate);
 }

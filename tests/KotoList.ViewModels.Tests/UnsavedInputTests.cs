@@ -5,12 +5,13 @@ using NSubstitute;
 
 namespace KotoList.ViewModels.Tests;
 
-/// <summary>詳細ペインを閉じたあとに保存に失敗しても、入力した文字が消えず、ほかの変更も上書きしないこと。</summary>
+/// <summary>詳細ペインを閉じたあとの保存や、タスクの追加に失敗しても、入力した文字が消えず、ほかの変更も上書きしないこと。</summary>
 public sealed class UnsavedInputTests : IDisposable
 {
     private readonly ITaskStepRepository steps = Substitute.For<ITaskStepRepository>();
     private readonly SynchronizationContext? originalContext = SynchronizationContext.Current;
     private readonly PostedExceptions posted = new();
+    private readonly List<TaskList> storedLists;
     private readonly List<TaskItem> stored;
     private readonly List<TaskStep> storedSteps = [];
     private readonly MainViewModel viewModel;
@@ -36,6 +37,7 @@ public sealed class UnsavedInputTests : IDisposable
         clock.Today.Returns(new DateOnly(2027, 1, 2));
         clock.UtcNow.Returns(new DateTimeOffset(2027, 1, 2, 3, 0, 0, TimeSpan.Zero));
         var list = new TaskList { Name = "タスク", IsDefault = true, SortKey = "V" };
+        storedLists = [list, new TaskList { Name = "仕事", SortKey = "W" }];
         stored =
         [
             new TaskItem { ListId = list.Id, Title = "A", Note = "元のメモ", SortKey = "V" },
@@ -43,10 +45,11 @@ public sealed class UnsavedInputTests : IDisposable
         ];
 
         var lists = Substitute.For<ITaskListRepository>();
-        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([list]);
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns(_ => storedLists.ToList());
         var items = Substitute.For<ITaskItemRepository>();
         items.GetSmartListAsync(Arg.Any<SmartListKind>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
-        items.GetByListAsync(list.Id, Arg.Any<CancellationToken>()).Returns(_ => stored.Select(Copy).ToList());
+        items.GetByListAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(c => stored.Where(t => t.ListId == c.Arg<Guid>()).Select(Copy).ToList());
         items.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(async c =>
         {
             var item = stored.Where(t => t.Id == c.Arg<Guid>()).Select(Copy).SingleOrDefault();
@@ -59,7 +62,15 @@ public sealed class UnsavedInputTests : IDisposable
         {
             var item = Copy(c.Arg<TaskItem>());
             await NextSave();
-            stored[stored.FindIndex(t => t.Id == item.Id)] = item;
+            var index = stored.FindIndex(t => t.Id == item.Id);
+            if (index < 0)
+            {
+                stored.Add(item);
+            }
+            else
+            {
+                stored[index] = item;
+            }
         });
         steps.GetByTaskAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(c => storedSteps.Where(s => s.TaskId == c.Arg<Guid>()).Select(Copy).ToList());
@@ -928,6 +939,243 @@ public sealed class UnsavedInputTests : IDisposable
         viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 終わる前の保存は_途中のタスクの追加が終わるのを待ち_失敗したらもう一度追加する(bool fails)
+    {
+        await OpenListAsync(0);
+        var (saving, adding) = StartAddingTasks("牛乳").Single();
+        viewModel.TitlesToSaveBeforeExit.ShouldBe(["牛乳"]);
+
+        var exiting = viewModel.SaveInputBeforeExitAsync();
+        await Settle();
+        exiting.IsCompleted.ShouldBeFalse();
+        if (fails)
+        {
+            saving.SetException(new IOException());
+            await Should.ThrowAsync<IOException>(adding);
+        }
+        else
+        {
+            saving.SetResult();
+            await adding;
+        }
+
+        await exiting;
+        AddedTitles().ShouldBe(["牛乳"]);
+        viewModel.NewTaskTitle.ShouldBeEmpty();
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+        viewModel.ActiveTasks.Count(t => t.Title == "牛乳").ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task 終わる前の保存で_タスクの追加にもう一度失敗したら_知らせて_追加欄に残す()
+    {
+        await OpenListAsync(0);
+        await FailInOrderAsync(StartAddingTasks("一", "二"));
+        viewModel.NewTaskTitle.ShouldBe("一");
+
+        await Should.ThrowAsync<IOException>(viewModel.SaveInputBeforeExitAsync);
+        viewModel.TitlesToSaveBeforeExit.ShouldBe(["一", "二"]);
+        viewModel.FailedTaskTitles.ShouldBe(["一", "二"]);
+        viewModel.NewTaskTitle.ShouldBe("一");
+
+        saveResult = null;
+        await viewModel.SaveInputBeforeExitAsync();
+        AddedTitles().ShouldBe(["一", "二"]);
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task 終わる前の保存で_一部のタスクだけ追加できたら_一覧に出し_残りを追加欄に残す()
+    {
+        await OpenListAsync(0);
+        await FailInOrderAsync(StartAddingTasks("一", "二"));
+        nextSaves.Enqueue(Task.CompletedTask);
+
+        await Should.ThrowAsync<IOException>(viewModel.SaveInputBeforeExitAsync);
+
+        viewModel.ActiveTasks.Select(t => t.Title).ShouldBe(["A", "B", "一"]);
+        viewModel.TitlesToSaveBeforeExit.ShouldBe(["二"]);
+    }
+
+    [Fact]
+    public async Task 終わる前の保存は_Enter_を押していないタスクの文字を追加しない()
+    {
+        await OpenListAsync(0);
+        viewModel.NewTaskTitle = "入力の途中";
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+        viewModel.NewTaskTitle = "";
+
+        var adding = StartAddingTasks("牛乳");
+        viewModel.NewTaskTitle = "入力の途中";
+        await FailInOrderAsync(adding);
+        viewModel.NewTaskTitle.ShouldBe("入力の途中");
+        viewModel.TitlesToSaveBeforeExit.ShouldBe(["牛乳"]);
+
+        saveResult = null;
+        await viewModel.SaveInputBeforeExitAsync();
+        AddedTitles().ShouldBe(["牛乳"]);
+        viewModel.NewTaskTitle.ShouldBe("入力の途中");
+    }
+
+    [Fact]
+    public async Task 追加欄に戻ったタスクを消して_別の文字を入れただけなら_終わる前に追加しない()
+    {
+        await OpenListAsync(0);
+        await FailInOrderAsync(StartAddingTasks("牛乳"));
+        viewModel.NewTaskTitle = "";
+        viewModel.NewTaskTitle = "入力の途中";
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+
+        saveResult = null;
+        await viewModel.SaveInputBeforeExitAsync();
+        AddedTitles().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task 追加欄に戻ったタスクを消して空のまま_Enter_を押すと_次が戻る()
+    {
+        await OpenListAsync(0);
+        await FailInOrderAsync(StartAddingTasks("一", "二"));
+        viewModel.NewTaskTitle = "";
+
+        await viewModel.AddTaskCommand.ExecuteAsync(null);
+
+        viewModel.NewTaskTitle.ShouldBe("二");
+    }
+
+    [Theory]
+    [InlineData(SmartListKind.MyDay)]
+    [InlineData(SmartListKind.Important)]
+    [InlineData(SmartListKind.Planned)]
+    public async Task 終わる前の保存は_別の一覧に移っていても_Enter_を押したときの追加先に入れる(SmartListKind kind)
+    {
+        await viewModel.InitializeAsync("タスク");
+        viewModel.SelectedNavItem = viewModel.SmartLists.Single(s => s.SmartList == kind);
+        await FailInOrderAsync(StartAddingTasks("牛乳"));
+        await OpenListAsync(1);
+        viewModel.NewTaskTitle = "牛乳を買う";
+
+        saveResult = null;
+        await viewModel.SaveInputBeforeExitAsync();
+
+        var today = new DateOnly(2027, 1, 2);
+        var added = stored.Single(t => t.Title == "牛乳を買う");
+        added.ListId.ShouldBe(storedLists[0].Id);
+        (added.MyDayDate == today, added.IsImportant, added.DueDate == today)
+            .ShouldBe((kind == SmartListKind.MyDay, kind == SmartListKind.Important, kind == SmartListKind.Planned));
+        viewModel.ActiveTasks.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public async Task 終わる前の保存は_追加先のリストが無くなっていたら_既定のリストに入れる(bool deleted, int expectedList)
+    {
+        await OpenListAsync(1);
+        await FailInOrderAsync(StartAddingTasks("牛乳"));
+        await OpenListAsync(0);
+        var expected = storedLists[expectedList].Id;
+        if (deleted)
+        {
+            storedLists.RemoveAt(1);
+        }
+
+        saveResult = null;
+        await viewModel.SaveInputBeforeExitAsync();
+
+        stored.Single(t => t.Title == "牛乳").ListId.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task 追加に失敗したタスクは_もう一度_Enter_を押すと_表示しているリストに入る()
+    {
+        await OpenListAsync(0);
+        await FailInOrderAsync(StartAddingTasks("牛乳"));
+        await OpenListAsync(1);
+
+        saveResult = null;
+        await viewModel.AddTaskCommand.ExecuteAsync(null);
+
+        stored.Single(t => t.Title == "牛乳").ListId.ShouldBe(storedLists[1].Id);
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task タスクの追加を待つ間に_もう一度_Enter_を押しても_2_回追加せず_次の入力も消えない()
+    {
+        await OpenListAsync(0);
+        var (saving, adding) = StartAddingTasks("牛乳").Single();
+        await viewModel.AddTaskCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        viewModel.NewTaskTitle = "次のタスク";
+
+        saving.SetResult();
+        await adding;
+
+        AddedTitles().ShouldBe(["牛乳"]);
+        viewModel.NewTaskTitle.ShouldBe("次のタスク");
+    }
+
+    [Fact]
+    public async Task タスクの追加を待つ間に別のリストに移ったら_そのリストには出さず_スクロールもしない()
+    {
+        await OpenListAsync(0);
+        var scrolled = false;
+        viewModel.TaskAdded += (_, _) => scrolled = true;
+        var (saving, adding) = StartAddingTasks("牛乳").Single();
+        await OpenListAsync(1);
+
+        saving.SetResult();
+        await adding;
+
+        viewModel.ActiveTasks.ShouldBeEmpty();
+        scrolled.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task CloseDetailは_追加に失敗したタスクをもう一度追加し_できなければ失敗する()
+    {
+        await OpenListAsync(0);
+        await FailInOrderAsync(StartAddingTasks("牛乳"));
+        await Should.ThrowAsync<IOException>(viewModel.CloseDetailAsync);
+        viewModel.FailedTaskTitles.ShouldBe(["牛乳"]);
+
+        saveResult = null;
+        await viewModel.CloseDetailAsync();
+
+        AddedTitles().ShouldBe(["牛乳"]);
+    }
+
+    /// <summary>リストを表示する（初めてなら、初期化もする）。</summary>
+    private async Task OpenListAsync(int index)
+    {
+        if (viewModel.Lists.Count == 0)
+        {
+            await viewModel.InitializeAsync("タスク");
+        }
+
+        viewModel.SelectedNavItem = viewModel.Lists[index];
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+    }
+
+    private IEnumerable<string> AddedTitles() => stored.Skip(2).Select(t => t.Title);
+
+    private List<(TaskCompletionSource Saving, Task Adding)> StartAddingTasks(params string[] titles)
+    {
+        var adding = new List<(TaskCompletionSource, Task)>();
+        foreach (var title in titles)
+        {
+            var saving = new TaskCompletionSource();
+            nextSaves.Enqueue(saving.Task);
+            viewModel.NewTaskTitle = title;
+            adding.Add((saving, viewModel.AddTaskCommand.ExecuteAsync(null)));
+        }
+
+        return adding;
+    }
+
     /// <summary>続けて足したステップを、どれも失敗させる。このあとの保存も失敗する。</summary>
     private async Task FailToAddAsync(TaskDetailViewModel detail, params string[] titles) =>
         await FailInOrderAsync(StartAdding(detail, titles));
@@ -980,7 +1228,18 @@ public sealed class UnsavedInputTests : IDisposable
         viewModel.SelectedTask = viewModel.ActiveTasks.Single(t => t.Id == stored[index].Id);
 
     private static TaskItem Copy(TaskItem t) =>
-        new() { Id = t.Id, ListId = t.ListId, Title = t.Title, Note = t.Note, SortKey = t.SortKey, UpdatedAt = t.UpdatedAt };
+        new()
+        {
+            Id = t.Id,
+            ListId = t.ListId,
+            Title = t.Title,
+            Note = t.Note,
+            IsImportant = t.IsImportant,
+            DueDate = t.DueDate,
+            MyDayDate = t.MyDayDate,
+            SortKey = t.SortKey,
+            UpdatedAt = t.UpdatedAt,
+        };
 
     private static TaskStep Copy(TaskStep s) => new() { Id = s.Id, TaskId = s.TaskId, Title = s.Title, SortKey = s.SortKey };
 

@@ -150,13 +150,16 @@ public sealed partial class ShellPage : Page
         }
     }
 
-    /// <summary>閉じたタスクに、保存できていない入力が残っていることを知らせる文（前の文に続けて出す）。無ければ空。</summary>
+    /// <summary>
+    /// 閉じたタスクに保存できていない入力が残っていることと、追加できていないタスクがあることを知らせる文（前の文に続けて出す）。無ければ空。
+    /// </summary>
     public string DescribeUnsavedInput()
     {
-        var titles = ViewModel.UnsavedInputTitles;
-        return titles.Count == 0
-            ? ""
-            : "\n\n" + Format("OperationError_UnsavedInputFormat", string.Join("\n", titles));
+        return Describe("OperationError_UnsavedInputFormat", ViewModel.UnsavedInputTitles)
+            + Describe("OperationError_UnaddedTasksFormat", ViewModel.FailedTaskTitles);
+
+        static string Describe(string key, IReadOnlyList<string> titles) =>
+            titles.Count == 0 ? "" : "\n\n" + Format(key, string.Join("\n", titles));
     }
 
     /// <summary>入力を保存できなかったことを知らせ、保存せずに閉じるかを選んでもらう。</summary>
