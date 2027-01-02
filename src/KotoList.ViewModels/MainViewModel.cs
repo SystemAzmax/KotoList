@@ -222,11 +222,12 @@ public sealed partial class MainViewModel(
         }
     }
 
-    /// <summary>追加に失敗して、残っているタスクのタイトル（利用者に知らせるため）。</summary>
-    public IReadOnlyList<string> FailedTaskTitles =>
+    /// <summary>Enter を押したのに、まだ追加できていないタスクのタイトル（追加の途中も含む。利用者に知らせるため）。</summary>
+    public IReadOnlyList<string> UnaddedTaskTitles =>
     [
         .. HasFailedTaskInBox ? [NewTaskTitle.Trim()] : Array.Empty<string>(),
         .. failedTasks.Select(t => t.Title),
+        .. addingTasks.Select(t => t.Title),
     ];
 
     /// <summary>
@@ -235,8 +236,7 @@ public sealed partial class MainViewModel(
     public IReadOnlyList<string> TitlesToSaveBeforeExit =>
     [
         .. DetailsWithUnsavedInput().Select(d => d.Item.Model.Title),
-        .. addingTasks.Select(t => t.Title),
-        .. FailedTaskTitles,
+        .. UnaddedTaskTitles,
     ];
 
     /// <summary>Enter を押したのに、まだ追加できていないタスクがあるか（追加の途中も含む。失敗するかもしれないため）。</summary>
@@ -603,9 +603,10 @@ public sealed partial class MainViewModel(
                 DueDate: nav.SmartList == SmartListKind.Planned ? clock.Today : null),
             isRetry);
 
-        if (!ReferenceEquals(SelectedNavItem, nav))
+        if (!ReferenceEquals(SelectedNavItem, nav) || (nav.ListId is { } listId && item.ListId != listId))
         {
-            // 待つ間に別の一覧に変わった。そこにも出るタスクかもしれないので読み込み直す（見ている所は動かさない）
+            // 待つ間に別の一覧に変わったか、リストが削除されて既定のリストに入った。
+            // 今の一覧にも出るタスクかもしれないので読み込み直す（見ている所は動かさない）
             await ReloadTasksAsync();
             return;
         }
@@ -682,9 +683,6 @@ public sealed partial class MainViewModel(
             return;
         }
 
-        // 削除されたリストに追加すると、どこにも出なくなるので、既定のリストに入れる
-        var all = await lists.GetAllAsync();
-        var defaultId = all.FirstOrDefault(l => l.IsDefault)?.Id ?? defaultListId;
         var added = false;
         try
         {
@@ -703,8 +701,7 @@ public sealed partial class MainViewModel(
                     failedTasks.RemoveAt(0);
                 }
 
-                var listId = all.Any(l => l.Id == task.ListId) ? task.ListId : defaultId;
-                await AddTaskAsync(task with { ListId = listId }, isRetry: true);
+                await AddTaskAsync(task, isRetry: true);
                 added = true;
             }
         }

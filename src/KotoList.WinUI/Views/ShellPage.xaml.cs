@@ -156,7 +156,7 @@ public sealed partial class ShellPage : Page
     public string DescribeUnsavedInput()
     {
         return Describe("OperationError_UnsavedInputFormat", ViewModel.UnsavedInputTitles)
-            + Describe("OperationError_UnaddedTasksFormat", ViewModel.FailedTaskTitles);
+            + Describe("OperationError_UnaddedTasksFormat", ViewModel.UnaddedTaskTitles);
 
         static string Describe(string key, IReadOnlyList<string> titles) =>
             titles.Count == 0 ? "" : "\n\n" + Format(key, string.Join("\n", titles));

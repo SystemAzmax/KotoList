@@ -122,7 +122,11 @@ public sealed class TaskService(
 
     // ---- タスク ----
 
-    /// <summary>タスクをリストの末尾に追加する。</summary>
+    /// <summary>
+    /// タスクをリストの末尾に追加する。順番を待つ間などにリストが削除されていたら、既定のリストに入れる
+    /// （削除されたリストに入れると、どこにも出なくなるため）。
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">リストも既定のリストも無い。</exception>
     public Task<TaskItem> AddTaskAsync(
         Guid listId,
         string title,
@@ -132,10 +136,18 @@ public sealed class TaskService(
         CancellationToken ct = default) =>
         RunExclusiveAsync(async () =>
         {
+            title = RequireText(title, nameof(title));
+            var all = await lists.GetAllAsync(ct).ConfigureAwait(false);
+            if (all.All(l => l.Id != listId))
+            {
+                listId = all.FirstOrDefault(l => l.IsDefault)?.Id
+                    ?? throw new KeyNotFoundException("既定のリストがありません。");
+            }
+
             var item = new TaskItem
             {
                 ListId = listId,
-                Title = RequireText(title, nameof(title)),
+                Title = title,
                 IsImportant = isImportant,
                 DueDate = dueDate,
                 MyDayDate = addToMyDay ? clock.Today : null,

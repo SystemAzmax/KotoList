@@ -40,6 +40,9 @@ public sealed partial class MainWindow : Window
     /// <summary>閉じる前の保存をしている途中か。</summary>
     private bool savingBeforeClose;
 
+    /// <summary>閉じる前の保存をしている間に、操作に失敗したか（画面が実際のデータと合わなくなっていることがある）。</summary>
+    private bool failedBeforeClose;
+
     /// <summary>残っている入力の確認が済んで、閉じてよいか。</summary>
     private bool canClose;
 
@@ -109,7 +112,18 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>操作に失敗したことを知らせ、一覧を読み直す。</summary>
-    public Task ShowOperationErrorAsync(OperationErrorKind kind) => Shell.ShowOperationErrorAsync(kind);
+    public Task ShowOperationErrorAsync(OperationErrorKind kind)
+    {
+        if (savingBeforeClose)
+        {
+            // もう一度保存しているところなので、まだ知らせない（知らせたあとに保存できて、閉じることがあるため）。
+            // 保存できなければ、閉じるかを確かめるダイアログで知らせる
+            failedBeforeClose = true;
+            return Task.CompletedTask;
+        }
+
+        return Shell.ShowOperationErrorAsync(kind);
+    }
 
     /// <summary>タスクを開く（通知から開いたとき）。</summary>
     public Task ShowTaskAsync(Guid taskId) => Shell.ShowTaskAsync(taskId);
@@ -203,6 +217,7 @@ public sealed partial class MainWindow : Window
         }
 
         savingBeforeClose = true;
+        failedBeforeClose = false;
         try
         {
             canClose = await SaveBeforeCloseAsync();
@@ -222,7 +237,27 @@ public sealed partial class MainWindow : Window
         {
             Close();
         }
+        else if (failedBeforeClose)
+        {
+            await ReloadAfterFailureAsync();
+        }
     }
+
+    /// <summary>閉じる前の保存の間に失敗した操作があれば、閉じないことになったあとで、画面を実際のデータに合わせる。</summary>
+    private async Task ReloadAfterFailureAsync()
+    {
+        try
+        {
+            await Shell.ViewModel.ReloadAfterExternalChangeAsync();
+        }
+        catch (Exception ex)
+        {
+            LogReloadAfterFailureFailed(logger, ex);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "閉じるのをやめたあとの読み直しに失敗しました")]
+    private static partial void LogReloadAfterFailureFailed(ILogger logger, Exception exception);
 
     /// <returns>閉じてよいか。</returns>
     private async Task<bool> SaveBeforeCloseAsync()

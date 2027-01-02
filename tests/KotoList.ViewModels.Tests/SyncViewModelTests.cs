@@ -24,8 +24,10 @@ public class SyncViewModelTests
     public SyncViewModelTests()
     {
         items.GetByListAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
+        var lists = Substitute.For<ITaskListRepository>();
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([new TaskList { Name = "タスク", IsDefault = true }]);
         taskService = new TaskService(
-            Substitute.For<ITaskListRepository>(),
+            lists,
             items,
             Substitute.For<ITaskStepRepository>(),
             Substitute.For<IReminderScheduler>(),

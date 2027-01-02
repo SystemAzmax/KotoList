@@ -907,7 +907,7 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
 {0}</value>
   </data>
   <data name="OperationError_UnaddedTasksFormat" xml:space="preserve">
-    <value>The tasks below haven't been added yet. They go back to the "Add a task" box one at a time. Press Enter there to add them again. They will be lost if you close the app.
+    <value>The tasks below haven't been added yet. Any that can't be added go back to the "Add a task" box one at a time. Press Enter there to add them again. They will be lost if you close the app.
 {0}</value>
   </data>
   <data name="Restart_UnsavedInput" xml:space="preserve">

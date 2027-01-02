@@ -907,7 +907,7 @@
 {0}</value>
   </data>
   <data name="OperationError_UnaddedTasksFormat" xml:space="preserve">
-    <value>次のタスクは、まだ追加できていません。「タスクを追加」の欄に 1 つずつ戻るので、Enter を押して、もう一度追加してください。アプリを閉じると消えます。
+    <value>次のタスクは、まだ追加できていません。追加できなかったものは「タスクを追加」の欄に 1 つずつ戻るので、Enter を押して、もう一度追加してください。アプリを閉じると消えます。
 {0}</value>
   </data>
   <data name="Restart_UnsavedInput" xml:space="preserve">

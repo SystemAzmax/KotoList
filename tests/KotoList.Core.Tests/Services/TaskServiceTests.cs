@@ -137,11 +137,13 @@ public class TaskServiceTests
     {
         var item = new TaskItem { Title = "牛乳" };
         items.GetAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
+        var list = new TaskList { Name = "タスク", IsDefault = true };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([list]);
         var count = 0;
         service.DataChanged += (_, _) => count++;
 
         await service.SetImportantAsync(item.Id, true, TestContext.Current.CancellationToken);
-        await service.AddTaskAsync(Guid.NewGuid(), "卵", ct: TestContext.Current.CancellationToken);
+        await service.AddTaskAsync(list.Id, "卵", ct: TestContext.Current.CancellationToken);
 
         count.ShouldBe(2);
     }
@@ -205,16 +207,38 @@ public class TaskServiceTests
     [Fact]
     public async Task AddTask_リストの末尾に追加し_今日の予定にも入れられる()
     {
-        var listId = Guid.NewGuid();
+        var list = new TaskList { Name = "仕事" };
+        var listId = list.Id;
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([new TaskList { Name = "タスク", IsDefault = true }, list]);
         items.GetByListAsync(listId, Arg.Any<CancellationToken>())
             .Returns([new TaskItem { ListId = listId, SortKey = "V" }, new TaskItem { ListId = listId, SortKey = "W" }]);
 
         var item = await service.AddTaskAsync(listId, "  牛乳を買う  ", addToMyDay: true, ct: TestContext.Current.CancellationToken);
 
+        item.ListId.ShouldBe(listId);
         item.Title.ShouldBe("牛乳を買う");
         item.MyDayDate.ShouldBe(clock.Today);
         string.CompareOrdinal(item.SortKey, "W").ShouldBeGreaterThan(0);
         await items.Received(1).UpsertAsync(item, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AddTask_リストが削除されていたら既定のリストの末尾に入れ_既定のリストも無ければ例外()
+    {
+        var defaultList = new TaskList { Name = "タスク", IsDefault = true };
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([new TaskList { Name = "仕事" }, defaultList]);
+        items.GetByListAsync(defaultList.Id, Arg.Any<CancellationToken>())
+            .Returns([new TaskItem { ListId = defaultList.Id, SortKey = "W" }]);
+
+        var item = await service.AddTaskAsync(Guid.NewGuid(), "牛乳", ct: TestContext.Current.CancellationToken);
+
+        item.ListId.ShouldBe(defaultList.Id);
+        string.CompareOrdinal(item.SortKey, "W").ShouldBeGreaterThan(0);
+
+        lists.GetAllAsync(Arg.Any<CancellationToken>()).Returns([]);
+        await Should.ThrowAsync<KeyNotFoundException>(
+            () => service.AddTaskAsync(Guid.NewGuid(), "牛乳", ct: TestContext.Current.CancellationToken));
+        await items.Received(1).UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

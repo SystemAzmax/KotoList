@@ -25,6 +25,12 @@ public sealed class UnsavedInputTests : IDisposable
     /// <summary>ステップを書き込んだあと、保存が終わるまでの待ち。</summary>
     private Task? afterStepWritten;
 
+    /// <summary>タスクを書き込んだあと、保存が終わる前に行うこと（1 回だけ）。</summary>
+    private Func<Task>? afterTaskWritten;
+
+    /// <summary>リストのタスクを読んでから、結果を返すまでの待ち（1 回だけ）。</summary>
+    private Task? nextListRead;
+
     /// <summary>タスクを読んでから、結果を返すまでの待ち（1 回だけ）。</summary>
     private Task? nextRead;
 
@@ -49,7 +55,14 @@ public sealed class UnsavedInputTests : IDisposable
         var items = Substitute.For<ITaskItemRepository>();
         items.GetSmartListAsync(Arg.Any<SmartListKind>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
         items.GetByListAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(c => stored.Where(t => t.ListId == c.Arg<Guid>()).Select(Copy).ToList());
+            .Returns(async c =>
+            {
+                IReadOnlyList<TaskItem> found = stored.Where(t => t.ListId == c.Arg<Guid>()).Select(Copy).ToList();
+                var wait = nextListRead;
+                nextListRead = null;
+                await (wait ?? Task.CompletedTask);
+                return found;
+            });
         items.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(async c =>
         {
             var item = stored.Where(t => t.Id == c.Arg<Guid>()).Select(Copy).SingleOrDefault();
@@ -71,6 +84,10 @@ public sealed class UnsavedInputTests : IDisposable
             {
                 stored[index] = item;
             }
+
+            var written = afterTaskWritten;
+            afterTaskWritten = null;
+            await (written?.Invoke() ?? Task.CompletedTask);
         });
         steps.GetByTaskAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(c => storedSteps.Where(s => s.TaskId == c.Arg<Guid>()).Select(Copy).ToList());
@@ -978,7 +995,7 @@ public sealed class UnsavedInputTests : IDisposable
 
         await Should.ThrowAsync<IOException>(viewModel.SaveInputBeforeExitAsync);
         viewModel.TitlesToSaveBeforeExit.ShouldBe(["一", "二"]);
-        viewModel.FailedTaskTitles.ShouldBe(["一", "二"]);
+        viewModel.UnaddedTaskTitles.ShouldBe(["一", "二"]);
         viewModel.NewTaskTitle.ShouldBe("一");
 
         saveResult = null;
@@ -1140,12 +1157,89 @@ public sealed class UnsavedInputTests : IDisposable
         await OpenListAsync(0);
         await FailInOrderAsync(StartAddingTasks("牛乳"));
         await Should.ThrowAsync<IOException>(viewModel.CloseDetailAsync);
-        viewModel.FailedTaskTitles.ShouldBe(["牛乳"]);
+        viewModel.UnaddedTaskTitles.ShouldBe(["牛乳"]);
 
         saveResult = null;
         await viewModel.CloseDetailAsync();
 
         AddedTitles().ShouldBe(["牛乳"]);
+    }
+
+    [Fact]
+    public async Task タスクの追加を待つ間に追加先のリストが削除されたら_既定のリストに入れる()
+    {
+        await OpenListAsync(1);
+        var adding = StartAddingTasks("一", "二");
+        storedLists.RemoveAt(1);
+        foreach (var (saving, task) in adding)
+        {
+            saving.SetResult();
+            await task;
+        }
+
+        stored.Single(t => t.Title == "二").ListId.ShouldBe(storedLists[0].Id);
+        viewModel.ActiveTasks.ShouldNotContain(t => t.Title == "二");
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task タスクを書き込んだあとに一覧を読み込み直しても_2_つ出さない()
+    {
+        await OpenListAsync(0);
+        var written = new TaskCompletionSource();
+        afterTaskWritten = () => written.Task;
+        viewModel.NewTaskTitle = "牛乳";
+        var adding = viewModel.AddTaskCommand.ExecuteAsync(null);
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        viewModel.ActiveTasks.Count(t => t.Title == "牛乳").ShouldBe(1);
+
+        written.SetResult();
+        await adding;
+
+        viewModel.ActiveTasks.Count(t => t.Title == "牛乳").ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task 続けて追加したタスクの一部が失敗したら_途中のものも知らせ_すべて終わってから追加欄に戻す()
+    {
+        await OpenListAsync(0);
+        var adding = StartAddingTasks("一", "二");
+
+        await FailInOrderAsync(adding[..1]);
+        viewModel.UnaddedTaskTitles.ShouldBe(["一", "二"]);
+        viewModel.NewTaskTitle.ShouldBeEmpty();
+
+        await FailInOrderAsync(adding[1..]);
+        viewModel.UnaddedTaskTitles.ShouldBe(["一", "二"]);
+        viewModel.NewTaskTitle.ShouldBe("一");
+    }
+
+    [Fact]
+    public async Task CloseDetailの終わりに別のタスクの追加が始まったら_成功したことにしない()
+    {
+        await OpenListAsync(0);
+        await FailInOrderAsync(StartAddingTasks("一"));
+        saveResult = null;
+
+        // 書き込んだあとの、一覧の読み込み直しを待たせる
+        var reading = new TaskCompletionSource();
+        afterTaskWritten = () =>
+        {
+            nextListRead = reading.Task;
+            return Task.CompletedTask;
+        };
+        var closing = viewModel.CloseDetailAsync();
+        await Settle();
+        AddedTitles().ShouldBe(["一"]);
+        closing.IsCompleted.ShouldBeFalse();
+
+        var (saving, adding) = StartAddingTasks("二").Single();
+        reading.SetResult();
+        await Should.ThrowAsync<InvalidOperationException>(closing);
+
+        saving.SetResult();
+        await adding;
+        AddedTitles().ShouldBe(["一", "二"]);
     }
 
     /// <summary>リストを表示する（初めてなら、初期化もする）。</summary>
