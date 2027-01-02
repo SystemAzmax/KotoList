@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.ExceptionServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KotoList.Core.Abstractions;
@@ -17,10 +18,14 @@ namespace KotoList.ViewModels;
 /// </remarks>
 public sealed partial class TaskDetailViewModel : ObservableObject
 {
+    /// <summary>打つのが止まってから、自動で保存するまで待つ時間。</summary>
+    public static readonly TimeSpan AutoSaveDelay = TimeSpan.FromSeconds(2);
+
     private readonly TaskService taskService;
     private readonly ITaskItemRepository items;
     private readonly ITaskStepRepository steps;
     private readonly IClock clock;
+    private readonly TimeProvider time;
     private readonly SavedText savedTitle;
     private readonly SavedText savedNote;
 
@@ -43,19 +48,25 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     /// <summary>保存が終わるたびに増える番号。読み込みの間に保存が終わったかを見分ける。</summary>
     private int savedVersion;
 
+    /// <summary>打つのが止まるのを待っている自動の保存（<see cref="RequestAutoSave"/>）。</summary>
+    private CancellationTokenSource? autoSave;
+
     public TaskDetailViewModel(
-        TaskItemViewModel item, TaskService taskService, ITaskItemRepository items, ITaskStepRepository steps, IClock clock)
+        TaskItemViewModel item, TaskService taskService, ITaskItemRepository items, ITaskStepRepository steps, IClock clock,
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(taskService);
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(steps);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(time);
 
         this.taskService = taskService;
         this.items = items;
         this.steps = steps;
         this.clock = clock;
+        this.time = time;
         Item = item;
         savedTitle = new SavedText(item.Model.Title, InputText.SingleLine);
         savedNote = new SavedText(item.Model.Note, InputText.Note);
@@ -173,6 +184,89 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         }
     }
 
+    partial void OnTitleChanged(string value) => RequestAutoSave();
+
+    partial void OnNoteChanged(string value) => RequestAutoSave();
+
+    private TaskStepViewModel CreateStep(TaskStep model)
+    {
+        var step = new TaskStepViewModel(model);
+        step.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TaskStepViewModel.Title))
+            {
+                RequestAutoSave();
+            }
+        };
+        return step;
+    }
+
+    /// <summary>
+    /// 打つのが止まったら保存するよう予約する。待っている間にまた打ったら、そこから待ち直す。
+    /// 入力欄にカーソルがあるまま Windows やアプリが終わると、編集を終えたときの保存が行われず、入力が消えるため。
+    /// </summary>
+    private void RequestAutoSave()
+    {
+        autoSave?.Cancel();
+        autoSave = new CancellationTokenSource();
+        AutoSaveAfterDelay(autoSave.Token);
+    }
+
+    /// <summary>自動の保存の予約をやめる（詳細ペインを閉じるとき。残っている入力は、閉じる側が保存する）。</summary>
+    internal void CancelAutoSave() => autoSave?.Cancel();
+
+    private async void AutoSaveAfterDelay(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(AutoSaveDelay, time, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await AutoSaveAsync();
+    }
+
+    /// <summary>
+    /// 編集中のタイトル、メモ、ステップのタイトルを保存する。入力の途中なので、表示している文字は変えず、空のタイトルは保存しない。
+    /// 失敗しても知らせない（入力は残り、編集を終えたときにもう一度保存する）。
+    /// </summary>
+    private async Task AutoSaveAsync()
+    {
+        ExceptionDispatchInfo? error = null;
+        async Task TrySaveAsync(Func<Task> save)
+        {
+            try
+            {
+                await save();
+            }
+            catch (Exception ex)
+            {
+                // 保存している間に編集を終えていたか、想定していない失敗。ほかの欄も保存してから知らせる
+                error ??= ExceptionDispatchInfo.Capture(ex);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(Title) && savedTitle.Differs(Title))
+        {
+            await TrySaveAsync(() => ApplyTitleAsync(Title, isQuiet: true));
+        }
+
+        if (savedNote.Differs(Note))
+        {
+            await TrySaveAsync(() => ApplyNoteAsync(Note, isQuiet: true));
+        }
+
+        foreach (var step in Steps.Where(s => !string.IsNullOrWhiteSpace(s.Title) && s.SavedTitle.Differs(s.Title)).ToList())
+        {
+            await TrySaveAsync(() => ApplyStepTitleAsync(step, step.Title, isQuiet: true));
+        }
+
+        error?.Throw();
+    }
+
     /// <summary>
     /// 読み込んだステップを反映する。項目は作り直さずに ID で合わせ、編集中のステップのタイトルは残す
     /// （作り直すと、入力中の欄が消えてフォーカスが外れるため。同期の形式 3.10）。
@@ -191,7 +285,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             var index = IndexOfStep(step.Id);
             if (index < 0)
             {
-                Steps.Insert(i, new TaskStepViewModel(step));
+                Steps.Insert(i, CreateStep(step));
                 continue;
             }
 
@@ -237,7 +331,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         Steps.Clear();
         foreach (var step in loaded)
         {
-            Steps.Add(new TaskStepViewModel(step));
+            Steps.Add(CreateStep(step));
         }
     }
 
@@ -479,7 +573,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             // 終わるのを待つ間に、読み込み直して、もう出ていることがある
             if (IndexOfStep(step.Id) < 0)
             {
-                Steps.Add(new TaskStepViewModel(step));
+                Steps.Add(CreateStep(step));
             }
         }
         catch (Exception ex)
@@ -559,11 +653,15 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         }
 
         step.Title = title;
-        await TrackSavingAsync(() => step.SavedTitle.SaveAsync(
+        await ApplyStepTitleAsync(step, title);
+    }
+
+    private Task ApplyStepTitleAsync(TaskStepViewModel step, string title, bool isQuiet = false) =>
+        TrackSavingAsync(() => step.SavedTitle.SaveAsync(
             title,
             async () => (await steps.GetAsync(step.Id))?.Title,
-            async () => (await taskService.RenameStepAsync(step.Id, title)).Title));
-    }
+            async () => (await taskService.RenameStepAsync(step.Id, title)).Title,
+            isQuiet));
 
     [RelayCommand]
     private async Task DeleteStepAsync(TaskStepViewModel? step)
@@ -580,18 +678,19 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         });
     }
 
-    private Task ApplyTitleAsync(string title) => ApplyTextAsync(
-        savedTitle, title, t => t.Title, id => taskService.RenameTaskAsync(id, title));
+    private Task ApplyTitleAsync(string title, bool isQuiet = false) => ApplyTextAsync(
+        savedTitle, title, t => t.Title, id => taskService.RenameTaskAsync(id, title), isQuiet);
 
-    private Task ApplyNoteAsync(string note) => ApplyTextAsync(
-        savedNote, note, t => t.Note ?? "", id => taskService.SetNoteAsync(id, note));
+    private Task ApplyNoteAsync(string note, bool isQuiet = false) => ApplyTextAsync(
+        savedNote, note, t => t.Note ?? "", id => taskService.SetNoteAsync(id, note), isQuiet);
 
     private Task ApplyTextAsync(
-        SavedText saved, string text, Func<TaskItem, string> getText, Func<Guid, Task<TaskItem>> update) =>
+        SavedText saved, string text, Func<TaskItem, string> getText, Func<Guid, Task<TaskItem>> update, bool isQuiet) =>
         TrackSavingAsync(() => saved.SaveAsync(
             text,
             async () => await items.GetAsync(TaskId) is { } current ? getText(current) : null,
-            async () => await ApplyAsync(update) is { } model ? getText(model) : text));
+            async () => await ApplyAsync(update) is { } model ? getText(model) : text,
+            isQuiet));
 
     /// <returns>変えたあとのタスク。タスクが削除されていたら null。</returns>
     private async Task<TaskItem?> ApplyAsync(Func<Guid, Task<TaskItem>> update)

@@ -70,6 +70,50 @@ public sealed class SyncServiceTests : IAsyncLifetime
         (await a.Items.GetAsync(x.Id, Ct))!.Note.ShouldBe("B のメモ");
     }
 
+    [Fact]
+    public async Task キーが同じ2つの間にタスクを動かしても_ほかのタスクへのほかの端末の変更は消えない()
+    {
+        var list = (await a.GetListsAsync())[0];
+        var first = await a.Tasks.AddTaskAsync(list.Id, "先頭", ct: Ct);
+        await a.EnableAndSyncAsync();
+        Later();
+        await b.EnableAndSyncAsync();
+        Later();
+
+        // 2 台が同期の前に 1 件ずつ足すと、キーが同じになる
+        var x = await a.Tasks.AddTaskAsync(list.Id, "X", ct: Ct);
+        Later();
+        var y = await b.Tasks.AddTaskAsync(list.Id, "Y", ct: Ct);
+        y.SortKey.ShouldBe(x.SortKey);
+        await a.SyncAsync();
+        await b.SyncAsync();
+        await a.SyncAsync();
+        Later();
+        var last = await a.Tasks.AddTaskAsync(list.Id, "最後", ct: Ct);
+        var moved = await a.Tasks.AddTaskAsync(list.Id, "動かす", ct: Ct);
+        await a.SyncAsync();
+        await b.SyncAsync();
+        Later();
+
+        // B が変えて、まだ同期していない間に、A が並べ替える
+        await b.Tasks.SetNoteAsync(first.Id, "B のメモ 1", Ct);
+        await b.Tasks.SetNoteAsync(x.Id, "B のメモ 2", Ct);
+        await b.Tasks.SetNoteAsync(last.Id, "B のメモ 3", Ct);
+        Later();
+        var changed = await a.Tasks.ReorderTasksAsync(moved.Id, [first.Id, x.Id, moved.Id, y.Id, last.Id], Ct);
+        changed.Select(t => t.Title).ShouldBe(["動かす", "Y"]);
+        await a.SyncAsync();
+        await b.SyncAsync();
+        await a.SyncAsync();
+
+        foreach (var device in new[] { a, b })
+        {
+            var tasks = await device.Items.GetByListAsync(list.Id, Ct);
+            tasks.Select(t => t.Title).ShouldBe(["先頭", "X", "動かす", "Y", "最後"]);
+            tasks.Select(t => t.Note).ShouldBe(["B のメモ 1", "B のメモ 2", null, null, "B のメモ 3"]);
+        }
+    }
+
     // ---- 始め方（3.8） ----
 
     [Fact]

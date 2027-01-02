@@ -19,6 +19,7 @@ public sealed class UnsavedInputTests : IDisposable
     private readonly TaskService taskService;
     private readonly SaveBeforeExit saver;
     private readonly TestLock dataLock = new();
+    private readonly ManualTimeProvider time = new();
 
     /// <summary>タスクとステップの保存の結果（null なら成功）。完了していなければ、終わるまで保存の途中になる。</summary>
     private Task? saveResult;
@@ -108,7 +109,7 @@ public sealed class UnsavedInputTests : IDisposable
 
         taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock, dataLock);
         viewModel = new MainViewModel(
-            lists, items, steps, taskService, Substitute.For<IAppSettings>(), Substitute.For<ISoundEffects>(), clock);
+            lists, items, steps, taskService, Substitute.For<IAppSettings>(), Substitute.For<ISoundEffects>(), clock, time);
         saver = new SaveBeforeExit(viewModel, taskService, Settle);
     }
 
@@ -1753,6 +1754,132 @@ public sealed class UnsavedInputTests : IDisposable
         var step = new TaskStep { TaskId = stored[0].Id, Title = "元のステップ", SortKey = "V" };
         storedSteps.Add(step);
         return step;
+    }
+
+    // ---- 打つのが止まったときの自動の保存 ----
+
+    [Fact]
+    public async Task 打つのが止まったら_カーソルがあるままでも保存する()
+    {
+        var detail = await OpenFirstAsync();
+        var step = await AddStepAsync(detail);
+
+        detail.Title = "新しい名前 ";
+        detail.Note = "新しいメモ\r続き";
+        step.Title = "新しいステップ ";
+        time.Advance(TaskDetailViewModel.AutoSaveDelay);
+
+        stored[0].Title.ShouldBe("新しい名前");
+        stored[0].Note.ShouldBe("新しいメモ\n続き");
+        storedSteps.Single().Title.ShouldBe("新しいステップ");
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+
+        // 入力の途中なので、表示は変えない
+        detail.Title.ShouldBe("新しい名前 ");
+        detail.Note.ShouldBe("新しいメモ\r続き");
+        step.Title.ShouldBe("新しいステップ ");
+    }
+
+    [Fact]
+    public async Task 打っている間は保存せず_止まってから待ち直す()
+    {
+        var detail = await OpenFirstAsync();
+        detail.Note = "新";
+        time.Advance(TaskDetailViewModel.AutoSaveDelay / 2);
+        detail.Note = "新しい";
+        time.Advance(TaskDetailViewModel.AutoSaveDelay / 2);
+
+        stored[0].Note.ShouldBe("元のメモ");
+
+        time.Advance(TaskDetailViewModel.AutoSaveDelay / 2);
+        stored[0].Note.ShouldBe("新しい");
+    }
+
+    [Fact]
+    public async Task 開いただけや空のタイトルでは_自動で保存しない()
+    {
+        var detail = await OpenFirstAsync();
+        var step = await AddStepAsync(detail);
+        dataLock.Waits.Clear();
+
+        detail.Title = " ";
+        step.Title = "";
+        time.Advance(TaskDetailViewModel.AutoSaveDelay);
+
+        dataLock.Waits.ShouldBeEmpty();
+        detail.Title.ShouldBe(" ");
+        step.Title.ShouldBe("");
+    }
+
+    [Fact]
+    public async Task 自動の保存に失敗しても知らせず_編集を終えたときにもう一度保存する()
+    {
+        var detail = await OpenFirstAsync();
+        nextSaves.Enqueue(Task.FromException(new IOException()));
+        detail.Note = "新しいメモ";
+        time.Advance(TaskDetailViewModel.AutoSaveDelay);
+
+        posted.First.IsCompleted.ShouldBeFalse();
+        viewModel.TitlesToSaveBeforeExit.ShouldNotBeEmpty();
+
+        await detail.SaveNoteCommand.ExecuteAsync(null);
+        stored[0].Note.ShouldBe("新しいメモ");
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task 自動の保存の途中で編集を終えたら_失敗を知らせる()
+    {
+        var detail = await OpenFirstAsync();
+        var saving = new TaskCompletionSource();
+        nextSaves.Enqueue(saving.Task);
+        detail.Note = "新しいメモ";
+        time.Advance(TaskDetailViewModel.AutoSaveDelay);
+
+        // 同じ文字を保存している途中なので、こちらは何もせずに終わる
+        await detail.SaveNoteCommand.ExecuteAsync(null);
+        saving.SetException(new IOException());
+
+        (await posted.First.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).ShouldBeOfType<IOException>();
+        viewModel.TitlesToSaveBeforeExit.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task 自動の保存に失敗している間に同じ所が変わったら_上書きせずに選んでもらう()
+    {
+        var detail = await OpenFirstAsync();
+        nextSaves.Enqueue(Task.FromException(new IOException()));
+        detail.Note = "新しい";
+        time.Advance(TaskDetailViewModel.AutoSaveDelay);
+        stored[0].Note = "ほかの端末のメモ";
+
+        detail.Note = "新しいメモ";
+        time.Advance(TaskDetailViewModel.AutoSaveDelay);
+
+        stored[0].Note.ShouldBe("ほかの端末のメモ");
+        detail.ConflictText.ShouldBe("ほかの端末のメモ");
+        posted.First.IsCompleted.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task 詳細ペインを閉じたら_予約した自動の保存は行わない()
+    {
+        var detail = await OpenFirstAsync();
+        detail.Note = "新しいメモ";
+        Select(1);
+        stored[0].Note.ShouldBe("新しいメモ");
+        stored[0].Note = "ほかの端末のメモ";
+
+        time.Advance(TaskDetailViewModel.AutoSaveDelay);
+
+        stored[0].Note.ShouldBe("ほかの端末のメモ");
+    }
+
+    private static async Task<TaskStepViewModel> AddStepAsync(TaskDetailViewModel detail)
+    {
+        detail.NewStepTitle = "ステップ";
+        await detail.AddStepCommand.ExecuteAsync(null);
+        return detail.Steps.Single();
     }
 
     private async Task<TaskDetailViewModel> OpenFirstAsync()

@@ -167,28 +167,81 @@ public class SortKeyGeneratorTests
     }
 
     [Theory]
-    [InlineData("C", "C")]
-    [InlineData("D", "C")]
     [InlineData("C0", "D")]
     [InlineData("", "D")]
     [InlineData(null, "D")]
-    public void Reorder_前後のキーから作れなければすべて付け直す(string? before, string after)
+    public void Reorder_前のキーの形式が正しくなければすべて付け直す(string? before, string after)
     {
         var result = SortKeyGenerator.Reorder([before, "Z", after], 1);
 
         result.ShouldBe(["V", "W", "X"]);
     }
 
-    [Fact]
-    public void Reorder_付け直したキーも順番どおりで正しい形式()
+    [Theory]
+    [InlineData("B,C,Z,C,D,E", 2, "B,C,CG,CV,D,E")] // 前後が同じ。後ろの 1 件だけを、次の D との間に入れる
+    [InlineData("B,C,Z,C,C,C,D", 2, "B,C,C8,CG,CV,Cl,D")]
+    [InlineData("B,C,C,Z,C,D", 3, "B,C,C,CG,CV,D")] // 前にある重複は変えない
+    [InlineData("B,C,Z,C", 2, "B,C,D,E")] // 後ろに何も無い
+    [InlineData("D,Z,C,F", 1, "D,DV,E,F")] // 逆順
+    [InlineData("B,Z,C0,D", 1, "B,BV,C,D")] // 後ろの形式が正しくない
+    [InlineData("Z,,D", 0, "B,C,D")]
+    public void Reorder_前後の間に入れられなければ_続く項目だけを付け直す(string shown, int movedIndex, string expected)
     {
-        var keys = Enumerable.Repeat<string?>("A", 100).ToList();
+        string[] keys = shown.Split(',');
 
-        var result = SortKeyGenerator.Reorder(keys, 50);
+        var result = SortKeyGenerator.Reorder(keys, movedIndex);
 
-        result.ShouldBe(result.Order(StringComparer.Ordinal).ToList());
-        result.Distinct().Count().ShouldBe(100);
-        result.ShouldAllBe(k => SortKeyGenerator.IsValid(k));
+        string.Join(",", result).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Reorder_同じキーがたくさんあっても_付け直したキーは順番どおりで短い(bool hasFollowing)
+    {
+        var keys = Enumerable.Repeat("A", 400).ToList();
+        if (hasFollowing)
+        {
+            keys.Add("B");
+        }
+
+        const int movedIndex = 50;
+        var result = SortKeyGenerator.Reorder(keys, movedIndex);
+
+        result.Take(movedIndex).ShouldAllBe(k => k == "A"); // 前にあるものは変えない
+        var changed = result.Skip(movedIndex - 1).ToList();
+        changed.ShouldBeUnique();
+        changed.ShouldBe(changed.Order(StringComparer.Ordinal).ToList());
+        result.ShouldAllBe(k => SortKeyGenerator.IsValid(k) && k.Length <= 20);
+    }
+
+    [Fact]
+    public void Reorder_乱数で並べ替えても_動かした所の順番が合い_変えないキーと重ならない()
+    {
+        var random = new Random(20270103);
+        for (var n = 0; n < 5000; n++)
+        {
+            // 重複、逆順、形式が正しくないものを混ぜる
+            var keys = Enumerable.Range(0, random.Next(2, 9))
+                .Select(_ => random.Next(12) == 0 ? "A0" : SortKeyGenerator.Digits[random.Next(10, 16)].ToString() + (random.Next(3) == 0 ? "V" : ""))
+                .ToList();
+            var movedIndex = random.Next(keys.Count);
+
+            var result = SortKeyGenerator.Reorder(keys, movedIndex);
+
+            var moved = result[movedIndex];
+            var shown = string.Join(",", keys) + " @" + movedIndex + " → " + string.Join(",", result);
+            result.Count(k => k == moved).ShouldBe(1, shown);
+            (movedIndex == 0 || IsOrdered(result[movedIndex - 1], moved)).ShouldBeTrue(shown);
+            (movedIndex == keys.Count - 1 || IsOrdered(moved, result[movedIndex + 1])).ShouldBeTrue(shown);
+            for (var i = 0; i < keys.Count; i++)
+            {
+                if (i != movedIndex && result[i] != keys[i])
+                {
+                    result.Count(k => k == result[i]).ShouldBe(1, shown); // 付け直したものも重ならない
+                }
+            }
+        }
     }
 
     [Theory]

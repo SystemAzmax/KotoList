@@ -2,7 +2,7 @@
   "version": 1,
   "description": "並び順のキー（windows-spec.md 2 章。Windows 版 KotoList.Core/Domain/SortKeyGenerator.cs）。op：between（before と after の間。null は端）・after・before・isValid・reorder（keys を並べ替えたあとの順に並べた今のキー、movedIndex は動かした位置。結果は新しいキーの並び）。expected は result（文字列・真偽・文字列の配列）か、error（argument：形式が正しくない・順番が逆・範囲の外）",
   "note": "キーは 0-9A-Za-z の 62 文字。比べるのは文字列の序数比較（バイトの順）",
-  "windowsCommit": "3c433cf",
+  "windowsCommit": "24267f9（変更あり）",
   "cases": [
     {
       "name": "between：両方 null は真ん中の文字",
@@ -517,7 +517,7 @@
       }
     },
     {
-      "name": "reorder：前後が重複していれば付け直す",
+      "name": "reorder：前後が重複していれば、動かしたものと続く重複を付け直す",
       "op": "reorder",
       "keys": [
         "V",
@@ -534,7 +534,7 @@
       }
     },
     {
-      "name": "reorder：前後が逆順なら付け直す",
+      "name": "reorder：前後が逆順なら、動かしたものと続くものを付け直す",
       "op": "reorder",
       "keys": [
         "X",
@@ -544,14 +544,14 @@
       "movedIndex": 1,
       "expected": {
         "result": [
-          "V",
-          "W",
-          "X"
+          "X",
+          "Y",
+          "Z"
         ]
       }
     },
     {
-      "name": "reorder：前が空なら付け直す",
+      "name": "reorder：前が空ならすべて付け直す",
       "op": "reorder",
       "keys": [
         "",
@@ -568,7 +568,7 @@
       }
     },
     {
-      "name": "reorder：後ろが null なら付け直す",
+      "name": "reorder：後ろが null なら、動かしたものと続くものを付け直す",
       "op": "reorder",
       "keys": [
         "V",
@@ -623,7 +623,7 @@
       }
     },
     {
-      "name": "reorder：10 件を付け直す",
+      "name": "reorder：10 件の重複は、前にあるものを変えずに付け直す",
       "op": "reorder",
       "keys": [
         "V",
@@ -641,15 +641,15 @@
       "expected": {
         "result": [
           "V",
+          "V",
+          "V",
+          "V",
           "W",
           "X",
           "Y",
           "Z",
           "a",
-          "b",
-          "c",
-          "d",
-          "e"
+          "b"
         ]
       }
     },

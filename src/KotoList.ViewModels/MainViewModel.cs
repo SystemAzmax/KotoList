@@ -19,7 +19,8 @@ public sealed partial class MainViewModel(
     TaskService taskService,
     IAppSettings settings,
     ISoundEffects sounds,
-    IClock clock) : ObservableObject
+    IClock clock,
+    TimeProvider time) : ObservableObject
 {
     /// <summary>アプリを終わる前の保存を、続けて試す回数の上限。</summary>
     private const int ExitSaveAttempts = 5;
@@ -487,6 +488,8 @@ public sealed partial class MainViewModel(
             return;
         }
 
+        // 残っている入力は、下で保存する
+        previous?.CancelAutoSave();
         ForgetSavedDetails();
         if (previous is { HasUnsavedInput: true })
         {
@@ -500,7 +503,7 @@ public sealed partial class MainViewModel(
             unsaved.Attach(value);
         }
 
-        Detail = value is null ? null : unsaved ?? new TaskDetailViewModel(value, taskService, items, steps, clock);
+        Detail = value is null ? null : unsaved ?? new TaskDetailViewModel(value, taskService, items, steps, clock, time);
 
         // 前のタスクの、保存していないタイトル、メモ、ステップのタイトルを保存する
         if (previous is { HasUnsavedInput: true })

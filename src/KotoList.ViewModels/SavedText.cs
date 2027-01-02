@@ -25,6 +25,9 @@ internal sealed class SavedText(string? value, Func<string?, string> normalize)
 
     private int saving;
 
+    /// <summary>最後に始めた保存が失敗したら、知らせずに済ませてよいか（<see cref="SaveAsync"/> の isQuiet）。</summary>
+    private QuietState lastQuiet = new(false);
+
     /// <summary>最後に始めた保存。同じ欄の保存は 1 つずつ行う（自分の保存を、ほかの変更と見まちがえないため）。</summary>
     private Task last = Task.CompletedTask;
 
@@ -47,15 +50,21 @@ internal sealed class SavedText(string? value, Func<string?, string> normalize)
     /// <param name="text">保存する値。</param>
     /// <param name="read">今の値を読む。対象が無くなっていたら null。</param>
     /// <param name="write">保存し、保存された値を返す。</param>
+    /// <param name="isQuiet">
+    /// 想定できる失敗を、例外にせずに済ませるか（打つのが止まったときの自動の保存。入力は残り、編集を終えたときにもう一度保存する）。
+    /// 保存している間に、同じ文字の、知らせる保存を求められたら、そちらは何もせずに終わるので、代わりに例外にする。
+    /// </param>
     /// <exception cref="UnsavedInputConflictException">前に失敗したあと、ほかで変わっていた。</exception>
-    public async Task SaveAsync(string text, Func<Task<string?>> read, Func<Task<string>> write)
+    public async Task SaveAsync(string text, Func<Task<string?>> read, Func<Task<string>> write, bool isQuiet = false)
     {
         text = normalize(text);
         if (Conflict is not null || text == Saved)
         {
+            lastQuiet.IsQuiet &= isQuiet;
             return;
         }
 
+        var quiet = lastQuiet = new QuietState(isQuiet);
         Saved = text;
         saving++;
         var previous = last;
@@ -87,6 +96,11 @@ internal sealed class SavedText(string? value, Func<string?, string> normalize)
             if (Saved == text)
             {
                 Saved = settled;
+            }
+
+            if (quiet.IsQuiet && OperationError.Classify(ex) is not null)
+            {
+                return;
             }
 
             throw;
@@ -169,5 +183,11 @@ internal sealed class SavedText(string? value, Func<string?, string> normalize)
         Saved = settled = stored = current;
         Conflict = null;
         failed = false;
+    }
+
+    /// <summary>1 回の保存の、失敗を知らせずに済ませてよいか（保存している間に変わることがある）。</summary>
+    private sealed class QuietState(bool isQuiet)
+    {
+        public bool IsQuiet { get; set; } = isQuiet;
     }
 }

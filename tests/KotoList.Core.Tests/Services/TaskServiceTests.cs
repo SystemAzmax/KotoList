@@ -735,7 +735,7 @@ public class TaskServiceTests
     }
 
     [Fact]
-    public async Task ReorderLists_キーが重複していたらすべて付け直す()
+    public async Task ReorderLists_キーが重複していたら_動かしたものと続くものを付け直す()
     {
         var a = new TaskList { Name = "A", SortKey = "V" };
         var b = new TaskList { Name = "B", SortKey = "V" };

@@ -80,7 +80,7 @@ public sealed class PendingChangeTests
 
         taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock, dataLock);
         viewModel = new MainViewModel(
-            lists, items, steps, taskService, Substitute.For<IAppSettings>(), Substitute.For<ISoundEffects>(), clock);
+            lists, items, steps, taskService, Substitute.For<IAppSettings>(), Substitute.For<ISoundEffects>(), clock, new ManualTimeProvider());
     }
 
     // ---- 終わっていない変更 ----

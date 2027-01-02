@@ -173,7 +173,7 @@ public sealed class TaskService(
         }, ct);
 
     /// <summary>
-    /// リストを並べ替える。ふつうは動かしたリストのキーだけを変える（キーを作れないときは、すべて付け直す。
+    /// リストを並べ替える。ふつうは動かしたリストのキーだけを変える（前後のキーが同じときなどは、続くものも変える。
     /// <see cref="SortKeyGenerator.Reorder"/>）。
     /// </summary>
     /// <param name="movedListId">動かしたリスト。</param>
@@ -489,7 +489,7 @@ public sealed class TaskService(
         UpdateTaskAsync(taskId, t => ApplyRecurrence(t, rule), ct);
 
     /// <summary>
-    /// リストの中でタスクを並べ替える。ふつうは動かしたタスクのキーだけを変える（キーを作れないときは、並べたタスクをすべて付け直す。
+    /// リストの中でタスクを並べ替える。ふつうは動かしたタスクのキーだけを変える（前後のキーが同じときなどは、続くものも変える。
     /// <see cref="SortKeyGenerator.Reorder"/>）。
     /// </summary>
     /// <param name="movedTaskId">動かしたタスク。</param>

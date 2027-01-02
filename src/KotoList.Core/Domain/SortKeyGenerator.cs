@@ -93,8 +93,9 @@ public static class SortKeyGenerator
     /// <summary>
     /// 項目を並べ替えたあとのキーを決める。
     /// ふつうは、動かした項目のキーだけを前後のキーの間の値にする。
-    /// 前後のキーが重複している、順番どおりでない、形式が正しくないなどで間の値を作れないときは、
-    /// 並べたすべての項目のキーを付け直す（取り込んだデータや、手で直したバックアップでも並べ替えられるようにするため）。
+    /// 前後のキーが重複している、順番どおりでないなどで間の値を作れないときは、動かした項目と、そのあとに続く、
+    /// 前のキーより大きくない項目だけを付け直す。キーを変えた項目は更新日時も変わり、同期でほかの端末の変更に勝ってしまうので、変える数を減らす。
+    /// 前のキーの形式が正しくないときだけは、並べたすべての項目を付け直す（手で直したバックアップでも並べ替えられるようにするため）。
     /// </summary>
     /// <param name="orderedKeys">並べ替えたあとの順番に並べた、今のキー。</param>
     /// <param name="movedIndex">動かした項目の位置。</param>
@@ -128,16 +129,53 @@ public static class SortKeyGenerator
             return keys;
         }
 
-        // すべて付け直す（先頭から 1 つずつ大きくする）
-        var renumbered = new string[orderedKeys.Count];
-        string? previous = null;
-        for (var i = 0; i < renumbered.Length; i++)
+        var renumbered = orderedKeys.Select(k => k ?? "").ToArray();
+        if (hasBefore && !IsValid(before))
         {
-            previous = After(previous);
-            renumbered[i] = previous;
+            // 前のキーを基準にできないので、すべて付け直す
+            Fill(renumbered, 0, renumbered.Length, null, null);
+            return renumbered;
         }
 
+        // 動かしたものから、前のキーより大きいキーの手前までを付け直す
+        bool IsAfterBefore(string? key) => IsValid(key) && (before is null || string.CompareOrdinal(key, before) > 0);
+        var end = movedIndex + 1;
+        while (end < orderedKeys.Count && !IsAfterBefore(orderedKeys[end]))
+        {
+            end++;
+        }
+
+        // 変えないもののうち、前のキーの次に大きいキーまでの間に入れる。
+        // 画面の並びが今のキーの順より古いと、それが離れた所にあることもあるので、全体から探す（重ならないようにするため）
+        var limit = orderedKeys.Where((k, i) => (i < movedIndex || i >= end) && IsAfterBefore(k)).Min(StringComparer.Ordinal);
+        Fill(renumbered, movedIndex, end, before, limit);
         return renumbered;
+    }
+
+    /// <summary>
+    /// <paramref name="start"/> から <paramref name="end"/> の手前までに、<paramref name="before"/> と <paramref name="after"/> の間のキーを順に入れる。
+    /// </summary>
+    private static void Fill(string[] keys, int start, int end, string? before, string? after)
+    {
+        if (after is null)
+        {
+            // 先頭から 1 つずつ大きくする
+            for (var i = start; i < end; i++)
+            {
+                before = keys[i] = After(before);
+            }
+
+            return;
+        }
+
+        if (start < end)
+        {
+            // 数が多くてもキーが長くならないよう、真ん中から決める
+            var middle = start + ((end - start) / 2);
+            keys[middle] = Between(before, after);
+            Fill(keys, start, middle, before, keys[middle]);
+            Fill(keys, middle + 1, end, keys[middle], after);
+        }
     }
 
     /// <summary>キーとして正しい形式か（空でない、使える文字だけ、末尾が '0' でない）。</summary>

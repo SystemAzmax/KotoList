@@ -35,7 +35,7 @@ public class TaskDetailViewModelTests
             .Do(c => CopyTo(c.Arg<TaskItem>(), task));
 
         var taskService = new TaskService(lists, items, steps, reminders, clock);
-        main = new MainViewModel(lists, items, steps, taskService, Substitute.For<IAppSettings>(), Substitute.For<ISoundEffects>(), clock);
+        main = new MainViewModel(lists, items, steps, taskService, Substitute.For<IAppSettings>(), Substitute.For<ISoundEffects>(), clock, new ManualTimeProvider());
     }
 
     [Fact]

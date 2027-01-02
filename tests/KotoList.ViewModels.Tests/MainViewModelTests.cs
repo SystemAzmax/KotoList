@@ -27,7 +27,7 @@ public class MainViewModelTests
         items.SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
 
         var taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock);
-        viewModel = new MainViewModel(lists, items, steps, taskService, settings, sounds, clock);
+        viewModel = new MainViewModel(lists, items, steps, taskService, settings, sounds, clock, new ManualTimeProvider());
     }
 
     [Fact]
