@@ -112,27 +112,33 @@ public sealed partial class SyncService(
 
             return await SyncWithFolderAsync(new SyncFolder(path, fileSystem), current, request, ct).ConfigureAwait(false);
         }
-        catch (SyncFormatException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogFolderRejected(log, ex.Kind);
-            return new SyncOutcome(ex.Kind switch
+            return Fail(ex);
+        }
+        finally
+        {
+            syncGate.Release();
+        }
+    }
+
+    /// <summary>失敗を記録して、結果にする。同期できなくても、端末の中のデータでそのまま使える。次の同期でまたやる。</summary>
+    private SyncOutcome Fail(Exception exception)
+    {
+        if (exception is SyncFormatException rejected)
+        {
+            LogFolderRejected(log, rejected.Kind);
+            return new SyncOutcome(rejected.Kind switch
             {
                 SyncReadErrorKind.NewerFormatVersion => SyncOutcomeKind.NeedsAppUpdate,
                 SyncReadErrorKind.NotKotoListFolder => SyncOutcomeKind.NotKotoListFolder,
                 _ => SyncOutcomeKind.Failed,
             });
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // 同期できなくても、端末の中のデータでそのまま使える。次の同期でまたやる
-            // 例外の文にはユーザー名を含むパスが入ることがあるので、型と HResult だけを残す
-            LogSyncFailed(log, ex.GetType().FullName, ex.HResult);
-            return new SyncOutcome(SyncOutcomeKind.Failed);
-        }
-        finally
-        {
-            syncGate.Release();
-        }
+
+        // 例外の文にはユーザー名を含むパスが入ることがあるので、型と HResult だけを残す
+        LogSyncFailed(log, exception.GetType().FullName, exception.HResult);
+        return new SyncOutcome(SyncOutcomeKind.Failed);
     }
 
     /// <summary>同期フォルダーと 1 回合わせる。</summary>
@@ -176,65 +182,75 @@ public sealed partial class SyncService(
             PendingTaskIds = current.PendingTaskIds,
         };
 
-        // 合わせる直前の端末の中を使い、保存し終えるまで利用者の操作を待たせる（読んでから保存するまでの変更を上書きしないため）
-        var now = clock.UtcNow;
-        HashSet<Guid> hadReminders = [];
-        var result = await gate.RunExclusiveAsync(
-            async () =>
+        var localDataChanged = false;
+        try
+        {
+            // 合わせる直前の端末の中を使い、保存し終えるまで利用者の操作を待たせる（読んでから保存するまでの変更を上書きしないため）
+            var now = clock.UtcNow;
+            HashSet<Guid> hadReminders = [];
+            var result = await gate.RunExclusiveAsync(
+                async () =>
+                {
+                    var snapshot = await repository.ReadAllAsync(ct).ConfigureAwait(false);
+                    hadReminders = snapshot.Tasks.Where(r => r.Task.ReminderAt is not null).Select(r => r.Task.Id).ToHashSet();
+                    var merged = SyncMerge.Merge(
+                        snapshot, remote, bookkeeping, current.DeviceId, now, startMode, request.PendingDecision);
+                    await repository.ApplyAsync(merged.ListsToApply, merged.TasksToApply, ct).ConfigureAwait(false);
+                    localDataChanged = merged.ChangesLocalData;
+                    await repository.PurgeAsync(merged.ListsToPurge, merged.TasksToPurge, ct).ConfigureAwait(false);
+                    return merged;
+                },
+                ct).ConfigureAwait(false);
+
+            await RescheduleRemindersAsync(result, hadReminders, now).ConfigureAwait(false);
+
+            foreach (var list in result.ListWrites)
             {
-                var snapshot = await repository.ReadAllAsync(ct).ConfigureAwait(false);
-                hadReminders = snapshot.Tasks.Where(r => r.Task.ReminderAt is not null).Select(r => r.Task.Id).ToHashSet();
-                var merged = SyncMerge.Merge(
-                    snapshot, remote, bookkeeping, current.DeviceId, now, startMode, request.PendingDecision);
-                await repository.ApplyAsync(merged.ListsToApply, merged.TasksToApply, ct).ConfigureAwait(false);
-                await repository.PurgeAsync(merged.ListsToPurge, merged.TasksToPurge, ct).ConfigureAwait(false);
-                return merged;
-            },
-            ct).ConfigureAwait(false);
+                await folder.WriteListAsync(list, current.DeviceId, ct).ConfigureAwait(false);
+            }
 
-        await RescheduleRemindersAsync(result, hadReminders, now).ConfigureAwait(false);
+            foreach (var record in result.TaskWrites)
+            {
+                await folder.WriteTaskAsync(record, current.DeviceId, ct).ConfigureAwait(false);
+            }
 
-        foreach (var list in result.ListWrites)
-        {
-            await folder.WriteListAsync(list, current.DeviceId, ct).ConfigureAwait(false);
+            foreach (var id in result.ListRemovals)
+            {
+                await folder.RemoveListAsync(id, ct).ConfigureAwait(false);
+            }
+
+            foreach (var id in result.TaskRemovals)
+            {
+                await folder.RemoveTaskAsync(id, ct).ConfigureAwait(false);
+            }
+
+            current.SeenListIds = result.Bookkeeping.SeenListIds;
+            current.SeenTaskIds = result.Bookkeeping.SeenTaskIds;
+            current.PendingListIds = result.Bookkeeping.PendingListIds;
+            current.PendingTaskIds = result.Bookkeeping.PendingTaskIds;
+            current.LastSyncedAt = now;
+            current.UseLocalDataOnNextSync = false;
+            await stateStore.SaveAsync(current, ct).ConfigureAwait(false);
+
+            LogSynced(
+                log,
+                result.ListsToApply.Count + result.TasksToApply.Count,
+                result.ListWrites.Count + result.TaskWrites.Count,
+                remote.UnreadableCount,
+                result.Bookkeeping.PendingListIds.Count + result.Bookkeeping.PendingTaskIds.Count);
+            return new SyncOutcome(SyncOutcomeKind.Synced)
+            {
+                LocalDataChanged = localDataChanged,
+                UnreadableFileCount = remote.UnreadableCount,
+                Pending = result.Pending,
+                SyncedAt = now,
+            };
         }
-
-        foreach (var record in result.TaskWrites)
+        catch (Exception ex) when (localDataChanged && ex is not OperationCanceledException)
         {
-            await folder.WriteTaskAsync(record, current.DeviceId, ct).ConfigureAwait(false);
+            // 受け取った変更は、もう保存してある。次の同期では「変わっていない」になるので、ここで画面に反映させる
+            return Fail(ex) with { LocalDataChanged = true };
         }
-
-        foreach (var id in result.ListRemovals)
-        {
-            await folder.RemoveListAsync(id, ct).ConfigureAwait(false);
-        }
-
-        foreach (var id in result.TaskRemovals)
-        {
-            await folder.RemoveTaskAsync(id, ct).ConfigureAwait(false);
-        }
-
-        current.SeenListIds = result.Bookkeeping.SeenListIds;
-        current.SeenTaskIds = result.Bookkeeping.SeenTaskIds;
-        current.PendingListIds = result.Bookkeeping.PendingListIds;
-        current.PendingTaskIds = result.Bookkeeping.PendingTaskIds;
-        current.LastSyncedAt = now;
-        current.UseLocalDataOnNextSync = false;
-        await stateStore.SaveAsync(current, ct).ConfigureAwait(false);
-
-        LogSynced(
-            log,
-            result.ListsToApply.Count + result.TasksToApply.Count,
-            result.ListWrites.Count + result.TaskWrites.Count,
-            remote.UnreadableCount,
-            result.Bookkeeping.PendingListIds.Count + result.Bookkeeping.PendingTaskIds.Count);
-        return new SyncOutcome(SyncOutcomeKind.Synced)
-        {
-            LocalDataChanged = result.ChangesLocalData,
-            UnreadableFileCount = remote.UnreadableCount,
-            Pending = result.Pending,
-            SyncedAt = now,
-        };
     }
 
     /// <summary>はじめての同期か（同期したことも、同期フォルダーを見たこともない）。</summary>

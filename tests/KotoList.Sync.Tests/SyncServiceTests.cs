@@ -35,6 +35,41 @@ public sealed class SyncServiceTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task 受け取った変更を保存したあとに書き出しに失敗しても_端末の中が変わったことを知らせる()
+    {
+        var list = (await a.GetListsAsync())[0];
+        var x = await a.Tasks.AddTaskAsync(list.Id, "X", ct: Ct);
+        var y = await a.Tasks.AddTaskAsync(list.Id, "Y", ct: Ct);
+        await a.EnableAndSyncAsync();
+        Later();
+        await b.EnableAndSyncAsync();
+        Later();
+        await a.Tasks.SetNoteAsync(y.Id, "A のメモ", Ct);
+        await a.SyncAsync();
+        Later();
+        await b.Tasks.SetNoteAsync(x.Id, "B のメモ", Ct);
+        Later();
+
+        // B が書き出すファイルを、ほかのアプリが開いている
+        var file = Directory.GetFiles(SyncFolder, "*", SearchOption.AllDirectories)
+            .Single(f => Path.GetFileName(f).Contains(x.Id.ToString(), StringComparison.OrdinalIgnoreCase));
+        SyncOutcome failed;
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            failed = await b.SyncAsync();
+        }
+
+        (failed.Kind, failed.LocalDataChanged).ShouldBe((SyncOutcomeKind.Failed, true));
+        (await b.Items.GetAsync(y.Id, Ct))!.Note.ShouldBe("A のメモ");
+
+        // 次の同期で書き出す。受け取るものは、もう無い
+        var next = await b.SyncAsync();
+        (next.Kind, next.LocalDataChanged).ShouldBe((SyncOutcomeKind.Synced, false));
+        await a.SyncAsync();
+        (await a.Items.GetAsync(x.Id, Ct))!.Note.ShouldBe("B のメモ");
+    }
+
     // ---- 始め方（3.8） ----
 
     [Fact]

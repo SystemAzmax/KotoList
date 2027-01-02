@@ -27,6 +27,7 @@ public sealed partial class MainViewModel(
     private readonly TaskCompletionSource initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Guid defaultListId;
     private int loadVersion;
+    private int listLoadVersion;
 
     /// <summary>
     /// 閉じた詳細ペインのうち、入力した文字をまだ保存できていないもの（タスクの ID ごと）。
@@ -154,8 +155,12 @@ public sealed partial class MainViewModel(
         var defaultList = await taskService.EnsureDefaultListAsync(defaultListName);
         defaultListId = defaultList.Id;
 
+        var all = await lists.GetAllAsync();
+
+        // 読み込み中の古いリストの一覧は捨てる
+        listLoadVersion++;
         Lists.Clear();
-        foreach (var list in await lists.GetAllAsync())
+        foreach (var list in all)
         {
             Lists.Add(NavItemViewModel.ForList(list));
         }
@@ -334,17 +339,50 @@ public sealed partial class MainViewModel(
     /// 同期で受け取った変更を、リストの一覧、タスクの一覧、詳細ペインに反映する（同期の形式 3.10）。
     /// 選んでいるリストが無くなったときは「今日の予定」にする。
     /// </summary>
-    public Task ReloadAfterSyncAsync() => ReloadChangedDataAsync(alwaysReloadsDetail: false);
+    public Task ReloadAfterSyncAsync() => ReloadChangedDataAsync();
 
-    /// <summary>
-    /// 別のプロセス（MCP サーバー）が変えたデータを、リストの一覧、タスクの一覧、詳細ペインに反映する。
-    /// 変えられたあとで編集中の内容を保存していると、詳細ペインのタスクの更新日時では変わったかを見分けられないので、必ず読み込み直す。
-    /// </summary>
-    public Task ReloadAfterExternalChangeAsync() => ReloadChangedDataAsync(alwaysReloadsDetail: true);
+    /// <summary>別のプロセス（MCP サーバー）が変えたデータを、リストの一覧、タスクの一覧、詳細ペインに反映する。</summary>
+    public Task ReloadAfterExternalChangeAsync() => ReloadChangedDataAsync();
 
-    private async Task ReloadChangedDataAsync(bool alwaysReloadsDetail)
+    private async Task ReloadChangedDataAsync()
     {
-        var all = await lists.GetAllAsync();
+        await ReloadListsAsync();
+        await ReloadTasksAsync();
+
+        // 先に編集中の内容を保存していたり、一覧を読み込み直していたりすると、更新日時では変わったかを見分けられないので、必ず読み込み直す
+        if (Detail is { } detail)
+        {
+            await detail.RefreshStoredAsync();
+        }
+
+        // 閉じた詳細ペインに残っている入力も、受け取った内容と合わせる。タスクが削除されていたら、残しておかない
+        foreach (var unsaved in unsavedDetails.Values.ToList())
+        {
+            if (!await unsaved.RefreshStoredAsync())
+            {
+                unsavedDetails.Remove(unsaved.TaskId);
+            }
+        }
+    }
+
+    /// <summary>リストの一覧（左側）を読み込み直す。残ったリストは同じ項目のまま使い、選んでいるリストが無くなったら「今日の予定」にする。</summary>
+    private async Task ReloadListsAsync()
+    {
+        var version = ++listLoadVersion;
+        IReadOnlyList<TaskList> all;
+        int changes;
+        do
+        {
+            changes = taskService.ChangeVersion;
+            all = await lists.GetAllAsync();
+            if (version != listLoadVersion)
+            {
+                // あとから始まった読み込みに任せる
+                return;
+            }
+        }
+        while (changes != taskService.ChangeVersion); // 読んでいる間に変更が終わったら、読み直す（ReloadTasksAsync と同じ）
+
         if (all.FirstOrDefault(l => l.IsDefault) is { } defaultList)
         {
             // 既定のリストが 2 つになって 1 つにまとめたとき（同期の形式 3.4）は、残ったほうになる
@@ -380,24 +418,6 @@ public sealed partial class MainViewModel(
         if (SelectedNavItem?.ListId is { } selectedListId && !byId.ContainsKey(selectedListId))
         {
             SelectedNavItem = SmartLists[0];
-            return;
-        }
-
-        // 詳細ペインのタスクを受け取ったか（ステップを変えても、タスクの更新日時が変わる）
-        var detailUpdatedAt = Detail?.Item.Model.UpdatedAt;
-        await ReloadTasksAsync();
-        if (Detail is { } detail && (alwaysReloadsDetail || detail.Item.Model.UpdatedAt != detailUpdatedAt))
-        {
-            await detail.RefreshStoredAsync();
-        }
-
-        // 閉じた詳細ペインに残っている入力も、受け取った内容と合わせる。タスクが削除されていたら、残しておかない
-        foreach (var unsaved in unsavedDetails.Values.ToList())
-        {
-            if (!await unsaved.RefreshStoredAsync())
-            {
-                unsavedDetails.Remove(unsaved.TaskId);
-            }
         }
     }
 
@@ -498,6 +518,22 @@ public sealed partial class MainViewModel(
             // 一覧の項目は古いことがあるので、データベースの今の内容と合わせる
             unsaved.ReloadKeepingInputCommand.Execute(null);
         }
+
+        if (Detail is { } opened && taskService.HasPendingChanges)
+        {
+            RefreshAfterPendingChanges(opened);
+        }
+    }
+
+    /// <summary>進行中の変更が終わってから、開いた詳細ペインをデータベースの今の内容に合わせる（<see cref="ReloadAfterPendingChanges"/> と同じ理由）。</summary>
+    private async void RefreshAfterPendingChanges(TaskDetailViewModel opened)
+    {
+        await taskService.WhenChangesFinishedAsync();
+        await (opened.LoadStepsCommand.ExecutionTask ?? Task.CompletedTask);
+        if (ReferenceEquals(Detail, opened))
+        {
+            await opened.RefreshStoredAsync();
+        }
     }
 
     /// <summary>あとから保存できた（または、タスクが無くなった）詳細ペインを忘れる。</summary>
@@ -511,13 +547,17 @@ public sealed partial class MainViewModel(
 
     /// <summary>表示中の一覧（リスト、スマートリスト、検索結果）を読み込み直す。</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task ReloadTasksAsync()
+    private Task ReloadTasksAsync() => ReloadTasksAsync(onlyIfChanged: false);
+
+    /// <param name="onlyIfChanged">表示している内容と同じなら、一覧を作り直さない（スクロールの位置やフォーカスを動かさないため）。</param>
+    private async Task ReloadTasksAsync(bool onlyIfChanged)
     {
         var version = ++loadVersion;
         var today = clock.Today;
 
         IReadOnlyList<TaskItem> loaded;
         int changes;
+        bool hasPendingChanges;
         do
         {
             changes = taskService.ChangeVersion;
@@ -528,23 +568,38 @@ public sealed partial class MainViewModel(
             {
                 return;
             }
+
+            // 番号を比べる前に見る（逆にすると、間に終わった変更を見落とす）
+            hasPendingChanges = taskService.HasPendingChanges;
         }
         while (changes != taskService.ChangeVersion); // 読んでいる間に変更が終わった。読んだのは変える前の内容かもしれないので、読み直す
 
-        loadedToday = today;
+        if (hasPendingChanges)
+        {
+            ReloadAfterPendingChanges(version);
+        }
 
         // その場に残しているタスク（同期でほかの端末から受け取ったものも）は、未完了のタスクと並べて出す。
         // スマートリストの「完了済み」では、すべて完了済みの側に出す
         var keepInPlace = SelectedNavItem?.SmartList != SmartListKind.Completed || SearchKeyword is not null;
+        var groups = loaded.ToLookup(item => item.IsCompleted && !(keepInPlace && item.StaysInPlace));
+        if (onlyIfChanged && loadedToday == today && IsShown(ActiveTasks, groups[false]) && IsShown(CompletedTasks, groups[true]))
+        {
+            return;
+        }
+
+        loadedToday = today;
         var selectedId = SelectedTask?.Id;
         ActiveTasks.Clear();
         CompletedTasks.Clear();
-        var pending = 0;
-        foreach (var item in loaded)
+        foreach (var item in groups[false])
         {
-            var stays = item.IsCompleted && keepInPlace && item.StaysInPlace;
-            pending += stays ? 1 : 0;
-            (item.IsCompleted && !stays ? CompletedTasks : ActiveTasks).Add(new TaskItemViewModel(item, today));
+            ActiveTasks.Add(new TaskItemViewModel(item, today));
+        }
+
+        foreach (var item in groups[true])
+        {
+            CompletedTasks.Add(new TaskItemViewModel(item, today));
         }
 
         // 閉じた詳細ペインでまだ保存しているものがあれば、保存したときに新しい項目のほうを更新させる
@@ -557,11 +612,32 @@ public sealed partial class MainViewModel(
         }
 
         CompletedCount = CompletedTasks.Count;
-        PendingCompletedCount = pending;
+        PendingCompletedCount = groups[false].Count(item => item.IsCompleted);
         SelectedTask = selectedId is null
             ? null
             : ActiveTasks.Concat(CompletedTasks).FirstOrDefault(t => t.Id == selectedId);
     }
+
+    /// <summary>
+    /// 進行中の変更（ほかのプロセスを待っているものなど）が終わってから、一覧をもう一度読む。読んだのは、変える前の内容のため。
+    /// 一覧を読んだ側は待たせない。失敗は、コマンドの失敗と同じように画面に届く。
+    /// </summary>
+    private async void ReloadAfterPendingChanges(int version)
+    {
+        await taskService.WhenChangesFinishedAsync();
+        if (version == loadVersion)
+        {
+            await ReloadTasksAsync(onlyIfChanged: true);
+        }
+    }
+
+    private static bool IsShown(IReadOnlyList<TaskItemViewModel> shown, IEnumerable<TaskItem> loaded) =>
+        shown.Select(t => ContentOf(t.Model)).SequenceEqual(loaded.Select(ContentOf));
+
+    /// <summary>画面に出す内容（同じかを比べるため）。</summary>
+    private static object ContentOf(TaskItem t) =>
+        (t.Id, t.ListId, t.UpdatedAt, t.Title, t.Note, t.SortKey,
+            (t.IsCompleted, t.StaysInPlace, t.IsImportant, t.MyDayDate, t.DueDate, t.ReminderAt, t.Recurrence));
 
     /// <summary>表示中の一覧のタスクを読む。</summary>
     private async Task<IReadOnlyList<TaskItem>> LoadShownTasksAsync(DateOnly today)
@@ -852,8 +928,15 @@ public sealed partial class MainViewModel(
         }
 
         var list = await taskService.CreateListAsync(name);
-        var nav = NavItemViewModel.ForList(list);
-        Lists.Add(nav);
+
+        // 終わるのを待つ間に、読み込み直して、もう出ていることがある
+        var index = IndexOfList(list.Id);
+        var nav = index < 0 ? NavItemViewModel.ForList(list) : Lists[index];
+        if (index < 0)
+        {
+            Lists.Add(nav);
+        }
+
         SelectedNavItem = nav;
     }
 
@@ -898,13 +981,20 @@ public sealed partial class MainViewModel(
         }
 
         Lists.Move(oldIndex, newIndex);
-        var changed = await taskService.ReorderListsAsync(nav.List.Id, [.. Lists.Select(n => n.List!.Id)]);
+        List<Guid> order = [.. Lists.Select(n => n.List!.Id)];
+        var changed = await taskService.ReorderListsAsync(nav.List.Id, order);
         foreach (var list in changed)
         {
             if (Lists.FirstOrDefault(n => n.ListId == list.Id)?.List is { } shown)
             {
                 shown.SortKey = list.SortKey;
             }
+        }
+
+        if (!Lists.Select(n => n.List!.Id).SequenceEqual(order))
+        {
+            // 終わるのを待つ間に読み込み直して、並べ替える前の順に戻っている
+            await ReloadListsAsync();
         }
     }
 
@@ -959,14 +1049,18 @@ public sealed partial class MainViewModel(
     [RelayCommand]
     private async Task DeleteSelectedListAsync()
     {
-        if (SelectedNavItem?.List is not { IsDefault: false } list)
+        if (SelectedNavItem is not { List: { IsDefault: false } list } nav)
         {
             return;
         }
 
+        // 終わるのを待つ間に、ほかのリストが選ばれることがある
         await taskService.DeleteListAsync(list.Id);
-        Lists.Remove(SelectedNavItem);
-        SelectedNavItem = SmartLists[0];
+        Lists.Remove(nav);
+        if (ReferenceEquals(SelectedNavItem, nav))
+        {
+            SelectedNavItem = SmartLists[0];
+        }
     }
 
     /// <summary>タイトル・メモ・ステップを検索する。空なら検索をやめて元のリストに戻る。</summary>

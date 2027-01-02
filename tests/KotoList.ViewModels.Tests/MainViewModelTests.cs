@@ -764,7 +764,7 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public async Task ReloadAfterSync_詳細ペインのタスクを受け取ったときだけ_ステップを項目を作り直さずに合わせ_編集中のタイトルは残す()
+    public async Task ReloadAfterSync_ステップを項目を作り直さずに合わせ_編集中のタイトルは残す()
     {
         var task = new TaskItem { ListId = workList.Id, Title = "A", SortKey = "V" };
         var editing = new TaskStep { TaskId = task.Id, Title = "編集前", SortKey = "a" };
@@ -783,12 +783,7 @@ public class MainViewModelTests
         var otherItem = detail.Steps[1];
         editingItem.Title = "入力中";
 
-        // 詳細ペインのタスクは変わっていない（ほかのタスクを受け取った）ので、ステップは読み直さない
-        stored = [];
-        await viewModel.ReloadAfterSyncAsync();
-        detail.Steps.Count.ShouldBe(2);
-
-        // 詳細ペインのタスクを受け取った：消えたステップは除き、残ったステップは同じ項目のまま中身を変える
+        // 消えたステップは除き、残ったステップは同じ項目のまま中身を変える
         var added = new TaskStep { TaskId = task.Id, Title = "足された", SortKey = "c" };
         stored =
         [

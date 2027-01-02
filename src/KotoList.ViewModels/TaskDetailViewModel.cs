@@ -224,7 +224,15 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     [RelayCommand]
     private async Task LoadStepsAsync()
     {
-        var loaded = await steps.GetByTaskAsync(TaskId);
+        IReadOnlyList<TaskStep> loaded;
+        int changes;
+        do
+        {
+            changes = taskService.ChangeVersion;
+            loaded = await steps.GetByTaskAsync(TaskId);
+        }
+        while (changes != taskService.ChangeVersion); // 読んでいる間に変更が終わったら、読み直す
+
         Steps.Clear();
         foreach (var step in loaded)
         {
@@ -336,21 +344,24 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         while (true)
         {
             var version = savedVersion;
+            var changes = taskService.ChangeVersion;
             if (await items.GetAsync(TaskId) is not { } model)
             {
                 return false;
             }
 
             var loaded = await steps.GetByTaskAsync(TaskId);
-            if (version != savedVersion)
+            if (version != savedVersion || changes != taskService.ChangeVersion)
             {
-                // 読み込んでいる間に保存が終わった。読んだのは保存の前の内容かもしれないので、読み直す
+                // 読み込んでいる間に保存や変更が終わった。読んだのは保存の前の内容かもしれないので、読み直す
                 continue;
             }
 
             Title = savedTitle.Receive(Title.Trim(), model.Title, allowsEmpty: false) ?? Title;
             Note = savedNote.Receive(Note, model.Note ?? "", allowsEmpty: true) ?? Note;
             AcceptSteps(loaded);
+            Item.Update(model, clock.Today);
+            Refresh(model);
             UpdateConflict();
             ShowNextFailedStep();
             return true;
