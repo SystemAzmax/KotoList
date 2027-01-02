@@ -18,6 +18,9 @@ internal sealed class SavedText(string value)
 
     private int saving;
 
+    /// <summary>最後に始めた保存。同じ欄の保存は 1 つずつ行う（自分の保存を、ほかの変更と見まちがえないため）。</summary>
+    private Task last = Task.CompletedTask;
+
     /// <summary>保存に失敗した入力が残っているか。次に保存する前に、ほかで変わっていないかを確かめる。</summary>
     private bool failed;
 
@@ -44,8 +47,18 @@ internal sealed class SavedText(string value)
 
         Saved = text;
         saving++;
+        var previous = last;
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        last = done.Task;
         try
         {
+            await previous;
+            if (Conflict is not null)
+            {
+                // 待っている間に、ほかで変わっていると分かった
+                throw new UnsavedInputConflictException();
+            }
+
             if (failed && await read() is { } current && current != stored && current != text)
             {
                 Conflict = current;
@@ -73,6 +86,8 @@ internal sealed class SavedText(string value)
                 // 続けて保存したうちの一部だけが失敗しても、最後に保存できた入力にそろえる
                 Saved = settled;
             }
+
+            done.SetResult();
         }
     }
 

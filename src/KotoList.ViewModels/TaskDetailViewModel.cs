@@ -23,7 +23,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     private readonly SavedText savedTitle;
     private readonly SavedText savedNote;
 
-    /// <summary>追加に失敗したステップのうち、追加欄にまだ戻していないもの（追加欄が空いたら、順に戻す）。</summary>
+    /// <summary>追加に失敗したステップのうち、追加欄にまだ戻していないもの（<see cref="ShowNextFailedStep"/> で、順に戻す）。</summary>
     private readonly List<string> failedSteps = [];
 
     /// <summary>追加欄にあるのは、追加に失敗して戻した入力か。</summary>
@@ -349,6 +349,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             Note = savedNote.Receive(Note, model.Note ?? "", allowsEmpty: true) ?? Note;
             AcceptSteps(loaded);
             UpdateConflict();
+            ShowNextFailedStep();
             return true;
         }
     }
@@ -378,7 +379,7 @@ public sealed partial class TaskDetailViewModel : ObservableObject
                 // 追加欄には、まだ追加していない次の入力がある
                 var title = failedSteps[0];
                 failedSteps.RemoveAt(0);
-                await AddStepAsync(title);
+                await AddStepAsync(title, isRetry: true);
             }
         }
 
@@ -444,15 +445,16 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         var title = NewStepTitle.Trim();
         if (title.Length == 0)
         {
+            ShowNextFailedStep();
             return;
         }
 
+        var isRetry = showsFailedStep;
         NewStepTitle = "";
-        showsFailedStep = false;
-        await AddStepAsync(title);
+        await AddStepAsync(title, isRetry);
     }
 
-    private Task AddStepAsync(string title) => TrackSavingAsync(async () =>
+    private Task AddStepAsync(string title, bool isRetry) => TrackSavingAsync(async () =>
     {
         addingSteps++;
         try
@@ -467,22 +469,36 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         }
         catch
         {
-            failedSteps.Add(title);
+            // もう一度試したものは、順序が変わらないように、先頭に戻す
+            failedSteps.Insert(isRetry ? 0 : failedSteps.Count, title);
             throw;
         }
         finally
         {
             addingSteps--;
-
-            // 足せなかった入力を、追加欄に戻す（続けて次を入力していたら、そちらを残し、空いたときに戻す）
-            if (NewStepTitle.Length == 0 && failedSteps.Count > 0)
-            {
-                NewStepTitle = failedSteps[0];
-                failedSteps.RemoveAt(0);
-                showsFailedStep = true;
-            }
+            ShowNextFailedStep();
         }
     });
+
+    /// <summary>追加欄が空いていて、追加の途中でもなければ、足せなかった入力を 1 つ戻す（次を入力していたら、そちらを残す）。</summary>
+    private void ShowNextFailedStep()
+    {
+        if (addingSteps == 0 && failedSteps.Count > 0 && string.IsNullOrWhiteSpace(NewStepTitle))
+        {
+            NewStepTitle = failedSteps[0];
+            failedSteps.RemoveAt(0);
+            showsFailedStep = true;
+        }
+    }
+
+    partial void OnNewStepTitleChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            // 戻した入力を消した。このあとの入力は、まだ追加していない新しいもの
+            showsFailedStep = false;
+        }
+    }
 
     private bool CanAddStep() => !string.IsNullOrWhiteSpace(NewStepTitle);
 
