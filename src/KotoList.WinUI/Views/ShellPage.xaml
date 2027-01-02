@@ -197,6 +197,26 @@
 
                             <ScrollViewer Grid.Row="1" Padding="0,0,12,0">
                                 <StackPanel Spacing="8">
+                                    <!-- 保存できなかった入力と同じ所が、ほかで変わっていたとき -->
+                                    <InfoBar
+                                        x:Uid="UnsavedInputBar"
+                                        IsClosable="False"
+                                        IsOpen="{x:Bind ViewModel.Detail.HasConflict, Mode=OneWay, FallbackValue=False}"
+                                        Severity="Warning">
+                                        <InfoBar.Content>
+                                            <StackPanel Margin="0,0,0,12" Spacing="8">
+                                                <TextBlock
+                                                    IsTextSelectionEnabled="True"
+                                                    MaxLines="8"
+                                                    Text="{x:Bind local:ShellPage.StoredTextLabel(ViewModel.Detail.ConflictText), Mode=OneWay, FallbackValue=''}"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    TextWrapping="Wrap" />
+                                                <Button x:Uid="UseInputButton" Click="UseInputButton_Click" />
+                                                <Button x:Uid="UseStoredButton" Click="UseStoredButton_Click" />
+                                            </StackPanel>
+                                        </InfoBar.Content>
+                                    </InfoBar>
+
                                     <!-- ステップ -->
                                     <ItemsControl ItemTemplate="{StaticResource TaskStepTemplate}" ItemsSource="{x:Bind ViewModel.Detail.Steps, Mode=OneWay}" />
                                     <TextBox

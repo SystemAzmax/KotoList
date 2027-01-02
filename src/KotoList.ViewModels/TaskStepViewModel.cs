@@ -11,7 +11,7 @@ public sealed partial class TaskStepViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(model);
         Id = model.Id;
         Title = model.Title;
-        SavedTitle = model.Title;
+        SavedTitle = new SavedText(model.Title);
         IsCompleted = model.IsCompleted;
     }
 
@@ -27,6 +27,9 @@ public sealed partial class TaskStepViewModel : ObservableObject
     /// <summary>完了の切り替えに失敗したとき、チェックの表示を今の値に戻すために呼ぶ。</summary>
     internal void RefreshIsCompleted() => OnPropertyChanged(nameof(IsCompleted));
 
-    /// <summary>保存済みのタイトル。編集を取り消すときに戻す。</summary>
-    internal string SavedTitle { get; set; }
+    /// <summary>タイトルの保存の状態。</summary>
+    internal SavedText SavedTitle { get; }
+
+    /// <summary>入力したタイトルが、まだ保存されていないか。</summary>
+    internal bool HasUnsavedInput => SavedTitle.HasInput(Title.Trim());
 }

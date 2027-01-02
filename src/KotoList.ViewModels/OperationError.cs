@@ -14,6 +14,9 @@ public enum OperationErrorKind
 
     /// <summary>データを読み書きできなかった（ディスクの空きが無いなど）。</summary>
     Storage,
+
+    /// <summary>保存できなかった入力と同じ所がほかで変わっていて、どちらを使うか利用者に選んでもらう。</summary>
+    Conflict,
 }
 
 /// <summary>例外を、想定できる失敗に分ける。</summary>
@@ -27,6 +30,8 @@ public static class OperationError
         {
             switch (ex)
             {
+                case UnsavedInputConflictException:
+                    return OperationErrorKind.Conflict;
                 case KeyNotFoundException:
                     return OperationErrorKind.NotFound;
                 case DataLockTimeoutException:

@@ -899,8 +899,33 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
   <data name="OperationError_Storage" xml:space="preserve">
     <value>Couldn't read or write the data. Check your free disk space, then try again.</value>
   </data>
-  <data name="OperationError_UnsavedInput" xml:space="preserve">
-    <value>Your text isn't saved yet, but it's still here. Open the task again to check it. It will be lost if you close the app.</value>
+  <data name="OperationError_Conflict" xml:space="preserve">
+    <value>Your text wasn't saved because the same item changed on another device or in an AI app while it couldn't be saved. Choose which one to use in the task details.</value>
+  </data>
+  <data name="OperationError_UnsavedInputFormat" xml:space="preserve">
+    <value>Your text in the tasks below isn't saved yet, but it's still here. Open the task to check it. It will be lost if you close the app.
+{0}</value>
+  </data>
+  <data name="Restart_UnsavedInput" xml:space="preserve">
+    <value>KotoList didn't restart because your text couldn't be saved.</value>
+  </data>
+  <data name="UnsavedInputBar.Title" xml:space="preserve">
+    <value>Your text isn't saved yet</value>
+  </data>
+  <data name="UnsavedInputBar.Message" xml:space="preserve">
+    <value>The same item changed elsewhere while your text couldn't be saved. Choose which one to use.</value>
+  </data>
+  <data name="UseInputButton.Content" xml:space="preserve">
+    <value>Use my text</value>
+  </data>
+  <data name="UseStoredButton.Content" xml:space="preserve">
+    <value>Use the current text</value>
+  </data>
+  <data name="UnsavedInput_StoredFormat" xml:space="preserve">
+    <value>Current text: {0}</value>
+  </data>
+  <data name="UnsavedInput_StoredEmpty" xml:space="preserve">
+    <value>(empty)</value>
   </data>
   <data name="Backup_ExportInvalid" xml:space="preserve">
     <value>The export was canceled because some data isn't linked correctly and the backup couldn't be imported.</value>

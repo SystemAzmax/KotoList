@@ -110,6 +110,9 @@ public sealed partial class MainWindow : Window
     /// <summary>詳細ペインを閉じる。保存していないタイトルとメモは、保存し終わるまで待つ。</summary>
     public Task CloseDetailAsync() => Shell.ViewModel.CloseDetailAsync();
 
+    /// <summary>閉じたタスクに、保存できていない入力が残っていることを知らせる文（前の文に続けて出す）。無ければ空。</summary>
+    public string DescribeUnsavedInput() => Shell.DescribeUnsavedInput();
+
     /// <summary>To Do からの取り込みのダイアログを出す。</summary>
     public Task ShowMsTodoImportAsync() => Shell.ShowMsTodoImportAsync();
 

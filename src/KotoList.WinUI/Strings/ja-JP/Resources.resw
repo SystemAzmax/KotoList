@@ -899,8 +899,33 @@
   <data name="OperationError_Storage" xml:space="preserve">
     <value>データを読み書きできませんでした。ディスクの空き容量を確かめてから、もう一度試してください。</value>
   </data>
-  <data name="OperationError_UnsavedInput" xml:space="preserve">
-    <value>入力した内容は、まだ保存できていませんが、残っています。そのタスクをもう一度開いて確かめてください。アプリを閉じると消えます。</value>
+  <data name="OperationError_Conflict" xml:space="preserve">
+    <value>保存できなかった間に、同じ所がほかの端末や AI のアプリで変わったため、入力した内容を保存しませんでした。タスクの詳細で、どちらを使うか選んでください。</value>
+  </data>
+  <data name="OperationError_UnsavedInputFormat" xml:space="preserve">
+    <value>次のタスクに入力した内容は、まだ保存できていませんが、残っています。タスクを開いて確かめてください。アプリを閉じると消えます。
+{0}</value>
+  </data>
+  <data name="Restart_UnsavedInput" xml:space="preserve">
+    <value>入力した内容を保存できなかったため、再起動しませんでした。</value>
+  </data>
+  <data name="UnsavedInputBar.Title" xml:space="preserve">
+    <value>入力した内容をまだ保存していません</value>
+  </data>
+  <data name="UnsavedInputBar.Message" xml:space="preserve">
+    <value>保存できなかった間に、同じ所がほかで変わりました。どちらを使うか選んでください。</value>
+  </data>
+  <data name="UseInputButton.Content" xml:space="preserve">
+    <value>入力した内容を使う</value>
+  </data>
+  <data name="UseStoredButton.Content" xml:space="preserve">
+    <value>今の内容に戻す</value>
+  </data>
+  <data name="UnsavedInput_StoredFormat" xml:space="preserve">
+    <value>今の内容: {0}</value>
+  </data>
+  <data name="UnsavedInput_StoredEmpty" xml:space="preserve">
+    <value>（空）</value>
   </data>
   <data name="Backup_ExportInvalid" xml:space="preserve">
     <value>データのつながりに問題があり、読み込めないバックアップになるため、書き出しをやめました。</value>

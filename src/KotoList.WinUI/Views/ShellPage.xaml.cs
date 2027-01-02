@@ -127,11 +127,7 @@ public sealed partial class ShellPage : Page
                 LogReloadFailed(logger, ex);
             }
 
-            var message = Strings.GetString($"OperationError_{kind}");
-            if (ViewModel.HasUnsavedInputInClosedDetails)
-            {
-                message += "\n\n" + Strings.GetString("OperationError_UnsavedInput");
-            }
+            var message = Strings.GetString($"OperationError_{kind}") + DescribeUnsavedInput();
 
             await DialogQueue.ShowAsync(new ContentDialog
             {
@@ -152,6 +148,15 @@ public sealed partial class ShellPage : Page
         {
             showingOperationError = false;
         }
+    }
+
+    /// <summary>閉じたタスクに、保存できていない入力が残っていることを知らせる文（前の文に続けて出す）。無ければ空。</summary>
+    public string DescribeUnsavedInput()
+    {
+        var titles = ViewModel.UnsavedInputTitles;
+        return titles.Count == 0
+            ? ""
+            : "\n\n" + Format("OperationError_UnsavedInputFormat", string.Join("\n", titles));
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "操作に失敗したあとの読み直しか、知らせるダイアログに失敗しました")]
@@ -184,6 +189,9 @@ public sealed partial class ShellPage : Page
     public static string ImportantLabel(bool important) => Strings.GetString(important ? "Important_Unmark" : "Important_Mark");
 
     public static string MyDayLabel(bool inMyDay) => Strings.GetString(inMyDay ? "MyDay_Remove" : "MyDay_Add");
+
+    public static string StoredTextLabel(string? text) =>
+        Format("UnsavedInput_StoredFormat", string.IsNullOrWhiteSpace(text) ? Strings.GetString("UnsavedInput_StoredEmpty") : text);
 
     public static double CompletedOpacity(bool completed) => completed ? 0.6 : 1.0;
 
@@ -778,6 +786,16 @@ public sealed partial class ShellPage : Page
     /// </summary>
     private void ContentGrid_SizeChanged(object sender, SizeChangedEventArgs e) =>
         DetailSplitView.OpenPaneLength = Math.Min(DetailPaneWidth, e.NewSize.Width);
+
+    private async void UseInputButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Detail is { } detail)
+        {
+            await detail.UseInputCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void UseStoredButton_Click(object sender, RoutedEventArgs e) => ViewModel.Detail?.UseStoredCommand.Execute(null);
 
     private void CloseDetailButton_Click(object sender, RoutedEventArgs e) => ViewModel.SelectedTask = null;
 

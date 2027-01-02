@@ -14,6 +14,7 @@ public class OperationErrorTests
         OperationError.Classify(new DataLockTimeoutException(TimeSpan.FromSeconds(1))).ShouldBe(OperationErrorKind.Busy);
         OperationError.Classify(database).ShouldBe(OperationErrorKind.Storage);
         OperationError.Classify(new IOException()).ShouldBe(OperationErrorKind.Storage);
+        OperationError.Classify(new UnsavedInputConflictException()).ShouldBe(OperationErrorKind.Conflict);
 
         // EF Core は、データベースの例外を中に入れて投げる
         OperationError.Classify(new InvalidOperationException("", database)).ShouldBe(OperationErrorKind.Storage);

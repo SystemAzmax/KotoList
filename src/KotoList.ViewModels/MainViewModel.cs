@@ -113,12 +113,15 @@ public sealed partial class MainViewModel(
     }
 
     /// <summary>閉じた詳細ペインに、保存できていない入力が残っているか（そのタスクを開き直すと出る）。</summary>
-    public bool HasUnsavedInputInClosedDetails
+    public bool HasUnsavedInputInClosedDetails => UnsavedInputTitles.Count > 0;
+
+    /// <summary>閉じた詳細ペインに、保存できていない入力が残っているタスクのタイトル（利用者に知らせるため）。</summary>
+    public IReadOnlyList<string> UnsavedInputTitles
     {
         get
         {
             ForgetSavedDetails();
-            return unsavedDetails.Count > 0;
+            return unsavedDetails.Values.Select(d => d.Item.Model.Title).ToList();
         }
     }
 
@@ -180,14 +183,20 @@ public sealed partial class MainViewModel(
     /// 詳細ペインを閉じる。保存していないタイトルとメモは、保存し終わるまで待つ
     /// （前に保存に失敗して残っているものも、もう一度保存する。アプリを起動し直すと消えるため）。
     /// </summary>
+    /// <exception cref="UnsavedInputConflictException">残っている入力と同じ所がほかで変わっていて、利用者が選ぶまで保存できない。</exception>
     public async Task CloseDetailAsync()
     {
         SelectedTask = null;
         ForgetSavedDetails();
         foreach (var unsaved in unsavedDetails.Values.ToList())
         {
-            await unsaved.SaveRemainingInputAsync();
+            if (!await unsaved.SaveRemainingInputAsync())
+            {
+                unsavedDetails.Remove(unsaved.TaskId);
+            }
         }
+
+        ForgetSavedDetails();
     }
 
     /// <summary>
@@ -201,10 +210,7 @@ public sealed partial class MainViewModel(
             return;
         }
 
-        if (detail.SaveChangesCommand.ExecutionTask is { IsCompleted: false } saving)
-        {
-            await saving;
-        }
+        await detail.WhenSavedAsync();
 
         // 入力の途中でも呼ばれるので、表示している文字を変えない保存の仕方にする
         await detail.SaveTextForSyncAsync();
@@ -270,6 +276,15 @@ public sealed partial class MainViewModel(
         {
             detail.AcceptReceivedText();
             await detail.ReloadStepsAfterSyncAsync();
+        }
+
+        // 閉じた詳細ペインに残っている入力も、受け取った内容と合わせる。タスクが削除されていたら、残しておかない
+        foreach (var unsaved in unsavedDetails.Values.ToList())
+        {
+            if (!await unsaved.RefreshStoredAsync())
+            {
+                unsavedDetails.Remove(unsaved.TaskId);
+            }
         }
     }
 
@@ -351,13 +366,12 @@ public sealed partial class MainViewModel(
         if (value is not null && unsavedDetails.Remove(value.Id, out unsaved))
         {
             unsaved.Attach(value);
-            unsaved.AcceptReceivedText();
         }
 
-        Detail = value is null ? null : unsaved ?? new TaskDetailViewModel(value, taskService, steps, clock);
+        Detail = value is null ? null : unsaved ?? new TaskDetailViewModel(value, taskService, items, steps, clock);
 
-        // 前のタスクの、保存していないタイトルとメモを保存する
-        if (previous is { HasUnsavedChanges: true })
+        // 前のタスクの、保存していないタイトル、メモ、ステップのタイトルを保存する
+        if (previous is { HasUnsavedInput: true })
         {
             previous.SaveChangesCommand.Execute(null);
         }
@@ -368,7 +382,8 @@ public sealed partial class MainViewModel(
         }
         else
         {
-            unsaved.ReloadStepsKeepingInputCommand.Execute(null);
+            // 一覧の項目は古いことがあるので、データベースの今の内容と合わせる
+            unsaved.ReloadKeepingInputCommand.Execute(null);
         }
     }
 
@@ -426,6 +441,15 @@ public sealed partial class MainViewModel(
             var stays = item.IsCompleted && keepInPlace && item.StaysInPlace;
             pending += stays ? 1 : 0;
             (item.IsCompleted && !stays ? CompletedTasks : ActiveTasks).Add(new TaskItemViewModel(item, today));
+        }
+
+        // 閉じた詳細ペインでまだ保存しているものがあれば、保存したときに新しい項目のほうを更新させる
+        foreach (var shown in ActiveTasks.Concat(CompletedTasks))
+        {
+            if (unsavedDetails.TryGetValue(shown.Id, out var unsaved))
+            {
+                unsaved.Attach(shown);
+            }
         }
 
         CompletedCount = CompletedTasks.Count;

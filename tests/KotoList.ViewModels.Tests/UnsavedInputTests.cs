@@ -5,13 +5,14 @@ using NSubstitute;
 
 namespace KotoList.ViewModels.Tests;
 
-/// <summary>詳細ペインを閉じたあとに保存に失敗しても、入力した文字が消えないこと。</summary>
+/// <summary>詳細ペインを閉じたあとに保存に失敗しても、入力した文字が消えず、ほかの変更も上書きしないこと。</summary>
 public sealed class UnsavedInputTests : IDisposable
 {
     private readonly ITaskStepRepository steps = Substitute.For<ITaskStepRepository>();
     private readonly SynchronizationContext? originalContext = SynchronizationContext.Current;
     private readonly PostedExceptions posted = new();
     private readonly List<TaskItem> stored;
+    private readonly List<TaskStep> storedSteps = [];
     private readonly MainViewModel viewModel;
 
     /// <summary>タスクとステップの保存の結果（null なら成功）。完了していなければ、終わるまで保存の途中になる。</summary>
@@ -37,14 +38,24 @@ public sealed class UnsavedInputTests : IDisposable
         var items = Substitute.For<ITaskItemRepository>();
         items.GetSmartListAsync(Arg.Any<SmartListKind>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
         items.GetByListAsync(list.Id, Arg.Any<CancellationToken>()).Returns(_ => stored.Select(Copy).ToList());
-        items.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(c => Copy(stored.Single(t => t.Id == c.Arg<Guid>())));
+        items.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(c => stored.Where(t => t.Id == c.Arg<Guid>()).Select(Copy).SingleOrDefault());
         items.UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>()).Returns(async c =>
         {
             var item = Copy(c.Arg<TaskItem>());
             await (saveResult ?? Task.CompletedTask);
             stored[stored.FindIndex(t => t.Id == item.Id)] = item;
         });
-        steps.GetByTaskAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
+        steps.GetByTaskAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(c => storedSteps.Where(s => s.TaskId == c.Arg<Guid>()).Select(Copy).ToList());
+        steps.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(c => storedSteps.Where(s => s.Id == c.Arg<Guid>()).Select(Copy).SingleOrDefault());
+        steps.UpsertAsync(Arg.Any<TaskStep>(), Arg.Any<CancellationToken>()).Returns(async c =>
+        {
+            var step = Copy(c.Arg<TaskStep>());
+            await (saveResult ?? Task.CompletedTask);
+            storedSteps.RemoveAll(s => s.Id == step.Id);
+            storedSteps.Add(step);
+        });
 
         var taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock);
         viewModel = new MainViewModel(
@@ -153,22 +164,277 @@ public sealed class UnsavedInputTests : IDisposable
     }
 
     [Fact]
-    public async Task ステップのタイトルを保存できなかったときも_開き直すと入力が残っている()
+    public async Task 別のタスクを選んだら_ステップのタイトルも保存し_できなければ残す()
     {
-        var step = new TaskStep { TaskId = stored[0].Id, Title = "元のステップ", SortKey = "V" };
-        steps.GetByTaskAsync(stored[0].Id, Arg.Any<CancellationToken>()).Returns([step]);
-        steps.GetAsync(step.Id, Arg.Any<CancellationToken>()).Returns(step);
-        steps.UpsertAsync(Arg.Any<TaskStep>(), Arg.Any<CancellationToken>()).Returns(Task.FromException(new IOException()));
+        var step = AddStoredStep();
         var detail = await OpenFirstAsync();
-        var edited = detail.Steps.Single();
-        edited.Title = "新しいステップ";
-        await Should.ThrowAsync<IOException>(() => detail.SaveStepTitleCommand.ExecuteAsync(edited));
+        detail.Steps.Single().Title = "新しいステップ";
+        Select(1);
+        storedSteps.Single().Title.ShouldBe("新しいステップ");
 
+        Select(0);
+        saveResult = Task.FromException(new IOException());
+        viewModel.Detail!.Steps.Single().Title = "もっと新しいステップ";
+        Select(1);
+        viewModel.UnsavedInputTitles.ShouldBe(["A"]);
+        Select(0);
+
+        viewModel.Detail!.Steps.Single().Id.ShouldBe(step.Id);
+        viewModel.Detail.Steps.Single().Title.ShouldBe("もっと新しいステップ");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ステップの入力中にタスクが削除されたら_入力を捨て_CloseDetailは失敗しない(bool failsToSave)
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        detail.Steps.Single().Title = "新しいステップ";
+        detail.Note = "新しいメモ";
+        if (failsToSave)
+        {
+            saveResult = Task.FromException(new IOException());
+            Select(1);
+            viewModel.HasUnsavedInputInClosedDetails.ShouldBeTrue();
+        }
+
+        stored.RemoveAt(0);
+        storedSteps.Clear();
+        await viewModel.ReloadAfterSyncAsync();
+
+        viewModel.HasUnsavedInputInClosedDetails.ShouldBeFalse();
+        await viewModel.CloseDetailAsync();
+    }
+
+    [Fact]
+    public async Task 保存できなかったあとにタスクが削除されても_CloseDetailは失敗しない()
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.Steps.Single().Title = "新しいステップ";
+        Select(1);
+
+        stored.RemoveAt(0);
+        storedSteps.Clear();
+        await viewModel.CloseDetailAsync();
+
+        viewModel.HasUnsavedInputInClosedDetails.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task 保存できなかったステップだけが消えたら_そのステップの入力だけを捨てる()
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.Steps.Single().Title = "新しいステップ";
+        detail.Note = "新しいメモ";
+        Select(1);
+
+        storedSteps.Clear();
+        saveResult = null;
+        await viewModel.CloseDetailAsync();
+
+        viewModel.HasUnsavedInputInClosedDetails.ShouldBeFalse();
+        stored[0].Note.ShouldBe("新しいメモ");
+        storedSteps.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 保存を待っている間に元のタスクへ戻っても_入力は古い内容に戻らない(bool succeeds)
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        var saving = new TaskCompletionSource();
+        saveResult = saving.Task;
+        detail.Note = "新しいメモ";
+        detail.Steps.Single().Title = "新しいステップ";
+
+        // メモは同期の前の保存、ステップはフォーカスが外れたときの保存
+        var saves = Task.WhenAll(viewModel.SaveDetailChangesAsync(), detail.SaveStepTitleCommand.ExecuteAsync(detail.Steps.Single()));
+        Select(1);
+        Select(0);
+        await viewModel.ReloadAfterExternalChangeAsync();
+        Shown().ShouldBe(("新しいメモ", "新しいステップ"));
+
+        if (succeeds)
+        {
+            saving.SetResult();
+            await saves;
+            (stored[0].Note, storedSteps.Single().Title).ShouldBe(("新しいメモ", "新しいステップ"));
+        }
+        else
+        {
+            saving.SetException(new IOException());
+            await Should.ThrowAsync<IOException>(saves);
+            Select(1);
+            viewModel.HasUnsavedInputInClosedDetails.ShouldBeTrue();
+            Select(0);
+        }
+
+        Shown().ShouldBe(("新しいメモ", "新しいステップ"));
+
+        (string, string) Shown() => (viewModel.Detail!.Note, viewModel.Detail.Steps.Single().Title);
+    }
+
+    [Fact]
+    public async Task 保存を待っている間に一覧を読み込み直しても_保存できたあとに開くと新しい内容が出る()
+    {
+        var detail = await OpenFirstAsync();
+        var saving = new TaskCompletionSource();
+        saveResult = saving.Task;
+        detail.Note = "新しいメモ";
+        Select(1);
+        await viewModel.ReloadTasksCommand.ExecuteAsync(null);
+        saving.SetResult();
+        await detail.SaveChangesCommand.ExecutionTask!;
+
+        Select(0);
+
+        viewModel.Detail!.Note.ShouldBe("新しいメモ");
+    }
+
+    [Fact]
+    public async Task CloseDetailは_保存中のステップも待つ()
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        var saving = new TaskCompletionSource();
+        saveResult = saving.Task;
+        detail.Steps.Single().Title = "新しいステップ";
+        var step = detail.SaveStepTitleCommand.ExecuteAsync(detail.Steps.Single());
+
+        var closing = viewModel.CloseDetailAsync();
+        closing.IsCompleted.ShouldBeFalse();
+        saving.SetResult();
+        await closing;
+        await step;
+
+        storedSteps.Single().Title.ShouldBe("新しいステップ");
+    }
+
+    [Fact]
+    public async Task 追加に失敗したステップの入力も残り_CloseDetailでもう一度追加する()
+    {
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.NewStepTitle = "足すステップ";
+        await Should.ThrowAsync<IOException>(() => detail.AddStepCommand.ExecuteAsync(null));
         Select(1);
         viewModel.HasUnsavedInputInClosedDetails.ShouldBeTrue();
         Select(0);
+        viewModel.Detail!.NewStepTitle.ShouldBe("足すステップ");
 
-        viewModel.Detail!.Steps.Single().Title.ShouldBe("新しいステップ");
+        saveResult = null;
+        await viewModel.CloseDetailAsync();
+
+        storedSteps.Single().Title.ShouldBe("足すステップ");
+        viewModel.HasUnsavedInputInClosedDetails.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 保存できない間にほかで変わっていたら_上書きせずに_どちらを使うか選べる(bool usesInput)
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.Note = "入力したメモ";
+        detail.Steps.Single().Title = "入力したステップ";
+        Select(1);
+
+        // ほかの端末か AI が、同じ所を変えた
+        saveResult = null;
+        stored[0].Note = "ほかのメモ";
+        storedSteps.Single().Title = "ほかのステップ";
+        await Should.ThrowAsync<UnsavedInputConflictException>(viewModel.CloseDetailAsync);
+        (stored[0].Note, storedSteps.Single().Title).ShouldBe(("ほかのメモ", "ほかのステップ"));
+
+        // 開き直して別のタスクに移っても、選ぶまでは上書きしない
+        await viewModel.ReloadAfterExternalChangeAsync();
+        Select(0);
+        viewModel.Detail!.ConflictText.ShouldBe("ほかのメモ\nほかのステップ");
+        Select(1);
+        stored[0].Note.ShouldBe("ほかのメモ");
+        Select(0);
+        (viewModel.Detail!.Note, viewModel.Detail.Steps.Single().Title).ShouldBe(("入力したメモ", "入力したステップ"));
+
+        if (usesInput)
+        {
+            await viewModel.Detail.UseInputCommand.ExecuteAsync(null);
+        }
+        else
+        {
+            viewModel.Detail.UseStoredCommand.Execute(null);
+        }
+
+        var expected = usesInput ? ("入力したメモ", "入力したステップ") : ("ほかのメモ", "ほかのステップ");
+        viewModel.Detail.HasConflict.ShouldBeFalse();
+        (viewModel.Detail.Note, viewModel.Detail.Steps.Single().Title).ShouldBe(expected);
+        await viewModel.CloseDetailAsync();
+        (stored[0].Note, storedSteps.Single().Title).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task 一覧が古いままでも_開き直したら今の内容と比べて案内を出す()
+    {
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.Note = "入力したメモ";
+        Select(1);
+
+        // 変わったことをまだ受け取っていない（一覧の項目は古い）うちに、閉じて開き直す
+        saveResult = null;
+        stored[0].Note = "ほかのメモ";
+        stored[0].Title = "A2";
+        await Should.ThrowAsync<UnsavedInputConflictException>(viewModel.CloseDetailAsync);
+        Select(0);
+
+        viewModel.Detail!.ConflictText.ShouldBe("ほかのメモ");
+        (viewModel.Detail.Title, viewModel.Detail.Note).ShouldBe(("A2", "入力したメモ"));
+    }
+
+    [Fact]
+    public async Task 開いたままでも_失敗したあとにほかで変わっていたら_同期の前の保存で上書きしない()
+    {
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.Note = "入力したメモ";
+        await Should.ThrowAsync<IOException>(() => detail.SaveNoteCommand.ExecuteAsync(null));
+
+        saveResult = null;
+        stored[0].Note = "ほかのメモ";
+        await viewModel.SaveDetailChangesAsync();
+
+        stored[0].Note.ShouldBe("ほかのメモ");
+        detail.ConflictText.ShouldBe("ほかのメモ");
+        detail.Note.ShouldBe("入力したメモ");
+    }
+
+    [Fact]
+    public async Task 失敗したあとに_ほかで同じ内容になっていたら_選ばずに保存済みにする()
+    {
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.Note = "同じメモ";
+        Select(1);
+
+        stored[0].Note = "同じメモ";
+        await viewModel.ReloadAfterSyncAsync();
+
+        viewModel.HasUnsavedInputInClosedDetails.ShouldBeFalse();
+    }
+
+    private TaskStep AddStoredStep()
+    {
+        var step = new TaskStep { TaskId = stored[0].Id, Title = "元のステップ", SortKey = "V" };
+        storedSteps.Add(step);
+        return step;
     }
 
     private async Task<TaskDetailViewModel> OpenFirstAsync()
@@ -184,6 +450,8 @@ public sealed class UnsavedInputTests : IDisposable
     private static TaskItem Copy(TaskItem t) =>
         new() { Id = t.Id, ListId = t.ListId, Title = t.Title, Note = t.Note, SortKey = t.SortKey, UpdatedAt = t.UpdatedAt };
 
+    private static TaskStep Copy(TaskStep s) => new() { Id = s.Id, TaskId = s.TaskId, Title = s.Title, SortKey = s.SortKey };
+
     /// <summary>送られた処理をその場で行い、例外を受ける。</summary>
     private sealed class PostedExceptions : SynchronizationContext
     {
@@ -194,6 +462,9 @@ public sealed class UnsavedInputTests : IDisposable
 
         public override void Post(SendOrPostCallback d, object? state)
         {
+            // 続きも、このコンテキストで行わせる（外れると、async void の例外でテストのプロセスが終わる）
+            var previous = Current;
+            SetSynchronizationContext(this);
             try
             {
                 d(state);
@@ -201,6 +472,10 @@ public sealed class UnsavedInputTests : IDisposable
             catch (Exception ex)
             {
                 first.TrySetResult(ex);
+            }
+            finally
+            {
+                SetSynchronizationContext(previous);
             }
         }
     }

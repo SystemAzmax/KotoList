@@ -200,7 +200,11 @@ public sealed partial class SettingsView : UserControl
             LogRestartError(logger, ex);
             try
             {
-                await ShowMessageAsync(Strings.GetString("RestartDialog_Title"), Format("Restart_Failed", ex.Message));
+                // 入力を保存できなかったときは、閉じると入力が消えるので、閉じるようには案内しない
+                var unsaved = window.DescribeUnsavedInput();
+                await ShowMessageAsync(
+                    Strings.GetString("RestartDialog_Title"),
+                    unsaved.Length > 0 ? Strings.GetString("Restart_UnsavedInput") + unsaved : Format("Restart_Failed", ex.Message));
             }
             catch (Exception dialogError)
             {
@@ -340,7 +344,7 @@ public sealed partial class SettingsView : UserControl
                 catch (Exception ex)
                 {
                     LogFailed(logger, ex.GetType().FullName, ex.HResult);
-                    ShowResult(InfoBarSeverity.Error, Strings.GetString("Backup_ImportFailed"));
+                    ShowResult(InfoBarSeverity.Error, Strings.GetString("Backup_ImportFailed") + window.DescribeUnsavedInput());
                     return;
                 }
 
