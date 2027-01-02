@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "kotolist",
   "display_name": "KotoList",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Use your KotoList lists and tasks from Claude. Requires the KotoList app on this PC. / ことリストのリストとタスクを Claude から使えるようにします。この PC にことリストが必要です。",
   "long_description": "Connects Claude to the KotoList app installed on this PC. Reading lists and tasks is free. Adding and changing them needs the AI Tools add-on, which you can buy in KotoList under Settings > AI tools.\n\nStart KotoList once before you use this extension. This extension does not include the KotoList app.\n\nこの PC に入っていることリストと Claude をつなぎます。リストとタスクを読むのは無料です。追加・変更には「AI 連携」のアドオンが必要で、ことリストの「設定」の「AI 連携」で購入できます。\n\n使う前に、ことリストを一度起動してください。この拡張機能に、ことリストの本体は入っていません。",
   "author": {
