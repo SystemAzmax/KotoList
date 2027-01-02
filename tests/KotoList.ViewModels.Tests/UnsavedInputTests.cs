@@ -692,6 +692,53 @@ public sealed class UnsavedInputTests : IDisposable
         storedSteps.Select(s => s.Title).ShouldBe(["一", "二", "三"]);
     }
 
+    [Fact]
+    public async Task 追加欄で次を入力しているときに_CloseDetailがもう一度失敗しても_順序は変わらない()
+    {
+        var detail = await OpenFirstAsync();
+        var saving = new TaskCompletionSource();
+        saveResult = saving.Task;
+        var adding = new List<Task>();
+        foreach (var title in new[] { "一", "二" })
+        {
+            detail.NewStepTitle = title;
+            adding.Add(detail.AddStepCommand.ExecuteAsync(null));
+        }
+
+        detail.NewStepTitle = "三の途中";
+        saving.SetException(new IOException());
+        foreach (var task in adding)
+        {
+            await Should.ThrowAsync<IOException>(task);
+        }
+
+        await Should.ThrowAsync<IOException>(viewModel.CloseDetailAsync);
+
+        saveResult = null;
+        await viewModel.CloseDetailAsync();
+        storedSteps.Select(s => s.Title).ShouldBe(["一", "二"]);
+    }
+
+    [Fact]
+    public async Task もう一度追加している途中に空のまま追加を押しても_順序は変わらない()
+    {
+        var detail = await OpenFirstAsync();
+        await FailToAddAsync(detail, "一", "二", "三");
+        var saving = new TaskCompletionSource();
+        nextSaves.Enqueue(saving.Task);
+        var adding = detail.AddStepCommand.ExecuteAsync(null);
+
+        await detail.AddStepCommand.ExecuteAsync(null);
+        detail.NewStepTitle.ShouldBeEmpty();
+        saving.SetException(new IOException());
+        await Should.ThrowAsync<IOException>(adding);
+        detail.NewStepTitle.ShouldBe("一");
+
+        saveResult = null;
+        await viewModel.CloseDetailAsync();
+        storedSteps.Select(s => s.Title).ShouldBe(["一", "二", "三"]);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
