@@ -1441,14 +1441,12 @@ public sealed class UnsavedInputTests : IDisposable
     public Task 続けて追加したタスクの失敗が逆の順に届いても_Enter_を押した順に残す() => OnScreenThreadAsync(async screen =>
     {
         await OpenListAsync(0);
-        dataLock.IsBusy = true;
-        using (taskService.LimitWaiting(TimeSpan.FromMilliseconds(50)))
-        {
-            screen.ReverseNext(4);
-            var adding = AddAtOnce("1", "2", "3", "4");
-            viewModel.UnaddedTaskTitles.ShouldBe(["1", "2", "3", "4"]);
-            await ShouldAllTimeOutAsync(adding);
-        }
+        var busy = dataLock.FailWhenReleased();
+        screen.ReverseNext(4);
+        var adding = AddAtOnce("1", "2", "3", "4");
+        viewModel.UnaddedTaskTitles.ShouldBe(["1", "2", "3", "4"]);
+        busy.SetResult();
+        await ShouldAllTimeOutAsync(adding);
 
         viewModel.NewTaskTitle.ShouldBe("1");
         viewModel.UnaddedTaskTitles.ShouldBe(["1", "2", "3", "4"]);
@@ -1471,16 +1469,15 @@ public sealed class UnsavedInputTests : IDisposable
     public Task 続けて追加したステップの失敗が逆の順に届いても_Enter_を押した順に残す() => OnScreenThreadAsync(async screen =>
     {
         var detail = await OpenFirstAsync();
-        dataLock.IsBusy = true;
-        using (taskService.LimitWaiting(TimeSpan.FromMilliseconds(50)))
+        var busy = dataLock.FailWhenReleased();
+        screen.ReverseNext(4);
+        List<Task> adding = [.. new[] { "1", "2", "3", "4" }.Select(title =>
         {
-            screen.ReverseNext(4);
-            await ShouldAllTimeOutAsync([.. new[] { "1", "2", "3", "4" }.Select(title =>
-            {
-                detail.NewStepTitle = title;
-                return detail.AddStepCommand.ExecuteAsync(null);
-            })]);
-        }
+            detail.NewStepTitle = title;
+            return detail.AddStepCommand.ExecuteAsync(null);
+        })];
+        busy.SetResult();
+        await ShouldAllTimeOutAsync(adding);
 
         detail.NewStepTitle.ShouldBe("1");
         dataLock.IsBusy = false;
@@ -1744,13 +1741,22 @@ public sealed class UnsavedInputTests : IDisposable
 
         public List<TimeSpan?> Waits { get; } = [];
 
+        private TaskCompletionSource? failing;
+
+        /// <summary>ほかのプロセスが使っていることにし、返したものを終わらせると失敗する（続けて始めた操作を、そろえてから失敗させるとき）。</summary>
+        public TaskCompletionSource FailWhenReleased()
+        {
+            IsBusy = true;
+            return failing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
         public async Task<IDisposable> AcquireAsync(CancellationToken ct = default, TimeSpan? maxWait = null)
         {
             Waits.Add(maxWait);
             if (IsBusy)
             {
                 var limit = maxWait < Timeout ? maxWait.Value : Timeout;
-                await Task.Delay(limit, ct).ConfigureAwait(false);
+                await (failing?.Task ?? Task.Delay(limit, ct)).ConfigureAwait(false);
                 throw new DataLockTimeoutException(limit);
             }
 

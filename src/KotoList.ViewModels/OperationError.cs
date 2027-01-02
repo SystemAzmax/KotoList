@@ -33,6 +33,10 @@ public static class OperationError
     /// <summary>入力の保存の失敗か。</summary>
     public static bool IsInput(Exception exception) => exception.Data.Contains(InputKey);
 
+    /// <summary>入力の保存の失敗で、入力が残っていて、もう一度保存するか（保存する先が無くなったときは、入力を捨てるので含めない）。</summary>
+    public static bool KeepsInput(Exception exception, OperationErrorKind kind) =>
+        IsInput(exception) && kind != OperationErrorKind.NotFound;
+
     /// <returns>失敗の種類。想定していない例外（プログラムの誤りなど）なら null。</returns>
     public static OperationErrorKind? Classify(Exception? exception)
     {

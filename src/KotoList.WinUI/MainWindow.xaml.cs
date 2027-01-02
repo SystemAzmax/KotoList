@@ -129,7 +129,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>操作に失敗したことを知らせ、一覧を読み直す。</summary>
     public Task ShowOperationErrorAsync(Exception exception, OperationErrorKind kind) =>
-        saver.TryHold(exception, kind) ? Task.CompletedTask : Shell.ShowOperationErrorAsync(kind);
+        saver.TryHold(exception, kind)
+            ? Task.CompletedTask
+            : Shell.ShowOperationErrorAsync(kind, OperationError.KeepsInput(exception, kind));
 
     /// <summary>画面のスレッドのキューが空くまで待つ（終わった操作の例外が、キューを通って届くのを待つため）。</summary>
     private Task WhenQueueIsEmptyAsync()

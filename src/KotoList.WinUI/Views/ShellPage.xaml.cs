@@ -105,7 +105,10 @@ public sealed partial class ShellPage : Page
     /// <summary>
     /// 操作に失敗したことを知らせる。画面が実際のデータと合わなくなっていることがあるので、先に一覧を読み直す。
     /// </summary>
-    public Task ShowOperationErrorAsync(OperationErrorKind kind) => operationErrors.NotifyAsync(kind);
+    /// <param name="kind">失敗の種類。</param>
+    /// <param name="keepsInput">入力が残っていて、もう一度保存する失敗か（ほかの失敗を知らせている途中なら、知らせない）。</param>
+    public Task ShowOperationErrorAsync(OperationErrorKind kind, bool keepsInput = false) =>
+        operationErrors.NotifyAsync(kind, keepsInput);
 
     private async Task ShowOperationErrorDialogAsync(OperationErrorKind kind)
     {

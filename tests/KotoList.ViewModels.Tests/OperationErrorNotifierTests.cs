@@ -34,6 +34,39 @@ public sealed class OperationErrorNotifierTests
     }
 
     [Fact]
+    public async Task 知らせるたびに入力の保存に失敗しても_知らせは_1_回で終わる()
+    {
+        var count = 0;
+        OperationErrorNotifier? saving = null;
+        saving = new OperationErrorNotifier(async _ =>
+        {
+            // ダイアログを開くと、入力欄からカーソルが外れて、もう一度保存する
+            if (++count < 10)
+            {
+                await saving!.NotifyAsync(OperationErrorKind.Storage, keepsInput: true);
+            }
+        });
+
+        await saving.NotifyAsync(OperationErrorKind.Storage, keepsInput: true);
+        count.ShouldBe(1);
+
+        // 知らせ終わっていれば、次の失敗は知らせる
+        await saving.NotifyAsync(OperationErrorKind.Storage, keepsInput: true);
+        count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void 入力が残るのは_入力の保存の失敗で_保存する先があるときだけ()
+    {
+        var input = new IOException();
+        OperationError.MarkAsInput(input);
+
+        OperationError.KeepsInput(input, OperationErrorKind.Storage).ShouldBeTrue();
+        OperationError.KeepsInput(input, OperationErrorKind.NotFound).ShouldBeFalse();
+        OperationError.KeepsInput(new IOException(), OperationErrorKind.Storage).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task 知らせ終わったあとや_知らせるのに失敗したあとの失敗も知らせる()
     {
         var first = notifier.NotifyAsync(OperationErrorKind.Busy);

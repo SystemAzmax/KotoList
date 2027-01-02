@@ -59,7 +59,7 @@ public sealed class SaveBeforeExit(MainViewModel viewModel, TaskService taskServ
         }
 
         HasHeldFailure = true;
-        if (!OperationError.IsInput(exception) || kind == OperationErrorKind.NotFound)
+        if (!OperationError.KeepsInput(exception, kind))
         {
             FailedOperation ??= kind;
         }

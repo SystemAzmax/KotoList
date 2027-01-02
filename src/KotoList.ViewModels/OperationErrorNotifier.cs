@@ -13,8 +13,18 @@ public sealed class OperationErrorNotifier(Func<OperationErrorKind, Task> show)
     private bool showing;
 
     /// <summary>失敗を知らせる。ほかの失敗を知らせている途中なら、覚えるだけで戻る。</summary>
-    public async Task NotifyAsync(OperationErrorKind kind)
+    /// <param name="kind">失敗の種類。</param>
+    /// <param name="keepsInput">
+    /// 入力が残っていて、もう一度保存する失敗か（<see cref="OperationError.KeepsInput"/>）。知らせている途中なら、覚えない。
+    /// ダイアログを開くと入力欄からカーソルが外れて、もう一度保存するので、覚えると、失敗が続く間は終わりなく知らせるため。
+    /// </param>
+    public async Task NotifyAsync(OperationErrorKind kind, bool keepsInput = false)
     {
+        if (showing && keepsInput)
+        {
+            return;
+        }
+
         if (!waiting.Contains(kind))
         {
             waiting.Add(kind);
