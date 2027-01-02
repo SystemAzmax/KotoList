@@ -13,21 +13,19 @@ internal sealed class SavedText(string value)
     /// <summary>データベースにあると分かっている値。</summary>
     private string stored = value;
 
+    /// <summary><see cref="stored"/> になった入力（保存するときに整えられて、<see cref="stored"/> と違うことがある）。</summary>
+    private string settled = value;
+
     private int saving;
 
     /// <summary>保存に失敗した入力が残っているか。次に保存する前に、ほかで変わっていないかを確かめる。</summary>
     private bool failed;
-
-    private TaskCompletionSource? idle;
 
     /// <summary>保存した値。保存している途中は、保存しようとしている値（同じものを 2 回保存しないため）。</summary>
     public string Saved { get; private set; } = value;
 
     /// <summary>入力を保存できない間に、ほかで変わった値。利用者が選ぶまで、入力は保存しない。無ければ null。</summary>
     public string? Conflict { get; private set; }
-
-    /// <summary>保存している途中なら、終わると完了する（失敗しても例外にしない）。</summary>
-    public Task WhenIdle => idle?.Task ?? Task.CompletedTask;
 
     /// <summary>まだ保存されていない入力があるか。保存している途中も含む（失敗するかもしれないため）。</summary>
     public bool HasInput(string text) => saving > 0 || Conflict is not null || text != Saved;
@@ -45,11 +43,7 @@ internal sealed class SavedText(string value)
         }
 
         Saved = text;
-        if (saving++ == 0)
-        {
-            idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        }
-
+        saving++;
         try
         {
             if (failed && await read() is { } current && current != stored && current != text)
@@ -59,6 +53,7 @@ internal sealed class SavedText(string value)
             }
 
             stored = await write();
+            settled = text;
             failed = false;
         }
         catch
@@ -66,7 +61,7 @@ internal sealed class SavedText(string value)
             failed = true;
             if (Saved == text)
             {
-                Saved = stored;
+                Saved = settled;
             }
 
             throw;
@@ -75,8 +70,8 @@ internal sealed class SavedText(string value)
         {
             if (--saving == 0)
             {
-                idle!.SetResult();
-                idle = null;
+                // 続けて保存したうちの一部だけが失敗しても、最後に保存できた入力にそろえる
+                Saved = settled;
             }
         }
     }
@@ -107,8 +102,8 @@ internal sealed class SavedText(string value)
         }
         else
         {
-            // 編集している途中。編集しているほうを残す（同期の形式 3.10）
-            stored = received;
+            // 編集している途中。編集しているほうを残す（同期の形式 3.10）。元の文字に戻しても、受け取った値とは違うので保存する
+            Saved = settled = stored = received;
         }
 
         return null;
@@ -135,9 +130,12 @@ internal sealed class SavedText(string value)
         return current;
     }
 
+    /// <summary>入力を空にして編集を終えたときに、代わりに表示する値（ほかで変わっていたら、変わったあとの今の値）。</summary>
+    public string Revert() => UseStored() ?? Saved;
+
     private void Settle(string current)
     {
-        Saved = stored = current;
+        Saved = settled = stored = current;
         Conflict = null;
         failed = false;
     }

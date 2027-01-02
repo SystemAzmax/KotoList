@@ -717,6 +717,7 @@ public class MainViewModelTests
     {
         var task = new TaskItem { ListId = workList.Id, Title = "前のタイトル", Note = "前のメモ", SortKey = "V" };
         items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [task]);
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(_ => task);
         await viewModel.InitializeAsync("タスク");
         viewModel.SelectedNavItem = viewModel.Lists[1];
         await viewModel.ReloadTasksCommand.ExecuteAsync(null);
@@ -745,6 +746,7 @@ public class MainViewModelTests
         var task = new TaskItem { ListId = workList.Id, Title = "前", SortKey = "V" };
         IReadOnlyList<TaskStep> stored = [];
         items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [task]);
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(_ => task);
         steps.GetByTaskAsync(task.Id, Arg.Any<CancellationToken>()).Returns(_ => stored);
         await viewModel.InitializeAsync("タスク");
         viewModel.SelectedNavItem = viewModel.Lists[1];
@@ -769,6 +771,7 @@ public class MainViewModelTests
         var other = new TaskStep { TaskId = task.Id, Title = "そのまま", SortKey = "b" };
         IReadOnlyList<TaskStep> stored = [editing, other];
         items.GetByListAsync(workList.Id, Arg.Any<CancellationToken>()).Returns(_ => [task]);
+        items.GetAsync(task.Id, Arg.Any<CancellationToken>()).Returns(_ => task);
         steps.GetByTaskAsync(task.Id, Arg.Any<CancellationToken>()).Returns(_ => stored);
         await viewModel.InitializeAsync("タスク");
         viewModel.SelectedNavItem = viewModel.Lists[1];

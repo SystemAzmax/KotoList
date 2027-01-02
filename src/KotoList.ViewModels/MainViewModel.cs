@@ -184,6 +184,7 @@ public sealed partial class MainViewModel(
     /// （前に保存に失敗して残っているものも、もう一度保存する。アプリを起動し直すと消えるため）。
     /// </summary>
     /// <exception cref="UnsavedInputConflictException">残っている入力と同じ所がほかで変わっていて、利用者が選ぶまで保存できない。</exception>
+    /// <exception cref="InvalidOperationException">保存していない入力が残っている（待つ間に、また入力されたなど）。</exception>
     public async Task CloseDetailAsync()
     {
         SelectedTask = null;
@@ -196,7 +197,11 @@ public sealed partial class MainViewModel(
             }
         }
 
-        ForgetSavedDetails();
+        // 入力が残っているのに、成功したことにしない（このあと再起動すると消えるため）
+        if (HasUnsavedInputInClosedDetails)
+        {
+            throw new InvalidOperationException("保存していない入力が残っています。");
+        }
     }
 
     /// <summary>
@@ -274,8 +279,7 @@ public sealed partial class MainViewModel(
         await ReloadTasksAsync();
         if (Detail is { } detail && (alwaysReloadsDetail || detail.Item.Model.UpdatedAt != detailUpdatedAt))
         {
-            detail.AcceptReceivedText();
-            await detail.ReloadStepsAfterSyncAsync();
+            await detail.RefreshStoredAsync();
         }
 
         // 閉じた詳細ペインに残っている入力も、受け取った内容と合わせる。タスクが削除されていたら、残しておかない

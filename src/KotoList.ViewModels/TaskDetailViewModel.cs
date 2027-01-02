@@ -23,8 +23,21 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     private readonly SavedText savedTitle;
     private readonly SavedText savedNote;
 
-    /// <summary>ステップの追加に失敗して、入力を追加欄に戻したか。</summary>
-    private bool addStepFailed;
+    /// <summary>追加に失敗したステップのうち、追加欄にまだ戻していないもの（追加欄が空いたら、順に戻す）。</summary>
+    private readonly List<string> failedSteps = [];
+
+    /// <summary>追加欄にあるのは、追加に失敗して戻した入力か。</summary>
+    private bool showsFailedStep;
+
+    /// <summary>追加しているステップの数。</summary>
+    private int addingSteps;
+
+    /// <summary>進行中の保存の数と、すべて終わったことの知らせ（コマンドの ExecutionTask は、重ねて実行すると前のものが分からなくなる）。</summary>
+    private int saving;
+    private TaskCompletionSource? idle;
+
+    /// <summary>保存が終わるたびに増える番号。読み込みの間に保存が終わったかを見分ける。</summary>
+    private int savedVersion;
 
     public TaskDetailViewModel(
         TaskItemViewModel item, TaskService taskService, ITaskItemRepository items, ITaskStepRepository steps, IClock clock)
@@ -108,10 +121,12 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         savedTitle.HasInput(Title.Trim())
         || savedNote.HasInput(Note)
         || Steps.Any(s => s.HasUnsavedInput)
-        || AddStepCommand.IsRunning
-        || HasFailedNewStep;
+        || addingSteps > 0
+        || HasFailedStep;
 
-    private bool HasFailedNewStep => addStepFailed && !string.IsNullOrWhiteSpace(NewStepTitle);
+    private bool HasFailedStep => failedSteps.Count > 0 || HasFailedStepInBox;
+
+    private bool HasFailedStepInBox => showsFailedStep && !string.IsNullOrWhiteSpace(NewStepTitle);
 
     /// <summary>
     /// 一覧を読み込み直して、同じタスクの項目が新しくなったときに呼ぶ。
@@ -130,19 +145,6 @@ public sealed partial class TaskDetailViewModel : ObservableObject
 
         // 完了の切り替えに失敗したときは、値が同じままでもチェックの表示だけが変わっているので、いつも知らせて元に戻す
         OnPropertyChanged(nameof(IsCompleted));
-    }
-
-    /// <summary>
-    /// 同期でほかの端末の変更を受け取ったあとに呼ぶ。タイトルとメモのうち、編集・保存していないほうを、
-    /// 受け取った内容にする（編集中のほうは、編集中の内容を残す。同期の形式 3.10）。
-    /// </summary>
-    internal void AcceptReceivedText() => AcceptReceivedText(Item.Model);
-
-    private void AcceptReceivedText(TaskItem model)
-    {
-        Title = savedTitle.Receive(Title.Trim(), model.Title, allowsEmpty: false) ?? Title;
-        Note = savedNote.Receive(Note, model.Note ?? "", allowsEmpty: true) ?? Note;
-        UpdateConflict();
     }
 
     /// <summary>
@@ -168,12 +170,11 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 同期で受け取ったステップを反映する。項目は作り直さずに ID で合わせ、編集中のステップのタイトルは残す
+    /// 読み込んだステップを反映する。項目は作り直さずに ID で合わせ、編集中のステップのタイトルは残す
     /// （作り直すと、入力中の欄が消えてフォーカスが外れるため。同期の形式 3.10）。
     /// </summary>
-    internal async Task ReloadStepsAfterSyncAsync()
+    private void AcceptSteps(IReadOnlyList<TaskStep> loaded)
     {
-        var loaded = await steps.GetByTaskAsync(TaskId);
         var loadedIds = loaded.Select(s => s.Id).ToHashSet();
         foreach (var removed in Steps.Where(s => !loadedIds.Contains(s.Id)).ToList())
         {
@@ -198,8 +199,6 @@ public sealed partial class TaskDetailViewModel : ObservableObject
                 Steps.Move(index, i);
             }
         }
-
-        UpdateConflict();
     }
 
     /// <summary>今の内容を読み込み直す。まだ保存していない入力は残す（保存できなかった入力を、もう一度出すとき）。</summary>
@@ -237,7 +236,8 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         var title = Title.Trim();
         if (title.Length == 0)
         {
-            Title = savedTitle.Saved;
+            Title = savedTitle.Revert();
+            UpdateConflict();
             return;
         }
 
@@ -254,7 +254,9 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     /// 消えていたステップの入力は、保存する先が無いので、ステップごと外す。
     /// </summary>
     [RelayCommand]
-    private async Task SaveChangesAsync()
+    private Task SaveChangesAsync() => TrackSavingAsync(SaveAllAsync);
+
+    private async Task SaveAllAsync()
     {
         try
         {
@@ -269,7 +271,6 @@ public sealed partial class TaskDetailViewModel : ObservableObject
                 catch (KeyNotFoundException)
                 {
                     Steps.Remove(step);
-                    UpdateConflict();
                 }
             }
         }
@@ -287,28 +288,69 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         }
     }
 
-    /// <summary>進行中の保存が、すべて終わるのを待つ（失敗しても例外にしない）。</summary>
-    internal async Task WhenSavedAsync()
+    /// <summary>
+    /// 保存を行い、その間は「保存の途中」にする（<see cref="WhenSavedAsync"/>）。
+    /// 結果の反映も <paramref name="save"/> の中で行う（待っている側が、反映する前の状態を見ないように）。
+    /// </summary>
+    private async Task TrackSavingAsync(Func<Task> save)
     {
-        await Task.WhenAll([savedTitle.WhenIdle, savedNote.WhenIdle, .. Steps.Select(s => s.SavedTitle.WhenIdle)]);
-        if (AddStepCommand.ExecutionTask is { } adding)
+        if (saving++ == 0)
         {
-            await adding.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        try
+        {
+            await save();
+        }
+        finally
+        {
+            UpdateConflict();
+            savedVersion++;
+            if (--saving == 0)
+            {
+                idle!.SetResult();
+            }
         }
     }
 
-    /// <summary>残っている入力と、データベースの今の内容を合わせる。</summary>
+    /// <summary>進行中の保存が、すべて終わるのを待つ（失敗しても例外にしない）。</summary>
+    internal async Task WhenSavedAsync()
+    {
+        while (saving > 0)
+        {
+            await idle!.Task;
+        }
+    }
+
+    /// <summary>
+    /// データベースの今の内容を読み込んで、表示に反映する（同期のあと、開き直したとき、残っている入力を保存する前）。
+    /// 編集中や保存できていない入力は残す（同期の形式 3.10）。
+    /// </summary>
     /// <returns>タスクがまだあるか。false なら、入力を残しても保存する先が無い。</returns>
     internal async Task<bool> RefreshStoredAsync()
     {
-        if (await items.GetAsync(TaskId) is not { } model)
+        while (true)
         {
-            return false;
-        }
+            var version = savedVersion;
+            if (await items.GetAsync(TaskId) is not { } model)
+            {
+                return false;
+            }
 
-        AcceptReceivedText(model);
-        await ReloadStepsAfterSyncAsync();
-        return true;
+            var loaded = await steps.GetByTaskAsync(TaskId);
+            if (version != savedVersion)
+            {
+                // 読み込んでいる間に保存が終わった。読んだのは保存の前の内容かもしれないので、読み直す
+                continue;
+            }
+
+            Title = savedTitle.Receive(Title.Trim(), model.Title, allowsEmpty: false) ?? Title;
+            Note = savedNote.Receive(Note, model.Note ?? "", allowsEmpty: true) ?? Note;
+            AcceptSteps(loaded);
+            UpdateConflict();
+            return true;
+        }
     }
 
     /// <summary>
@@ -325,9 +367,19 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         }
 
         await SaveChangesAsync();
-        if (HasFailedNewStep)
+        while (HasFailedStep)
         {
-            await AddStepCommand.ExecuteAsync(null);
+            if (HasFailedStepInBox)
+            {
+                await AddStepAsync();
+            }
+            else
+            {
+                // 追加欄には、まだ追加していない次の入力がある
+                var title = failedSteps[0];
+                failedSteps.RemoveAt(0);
+                await AddStepAsync(title);
+            }
         }
 
         return HasConflict ? throw new UnsavedInputConflictException() : true;
@@ -396,20 +448,41 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         }
 
         NewStepTitle = "";
+        showsFailedStep = false;
+        await AddStepAsync(title);
+    }
+
+    private Task AddStepAsync(string title) => TrackSavingAsync(async () =>
+    {
+        addingSteps++;
         try
         {
             var step = await taskService.AddStepAsync(TaskId, title);
-            Steps.Add(new TaskStepViewModel(step));
-            addStepFailed = false;
+
+            // 終わるのを待つ間に、読み込み直して、もう出ていることがある
+            if (IndexOfStep(step.Id) < 0)
+            {
+                Steps.Add(new TaskStepViewModel(step));
+            }
         }
-        catch when (NewStepTitle.Length == 0)
+        catch
         {
-            // 足せなかったときは、入力を戻す（続けて次を入力していたら、そちらを残す）
-            NewStepTitle = title;
-            addStepFailed = true;
+            failedSteps.Add(title);
             throw;
         }
-    }
+        finally
+        {
+            addingSteps--;
+
+            // 足せなかった入力を、追加欄に戻す（続けて次を入力していたら、そちらを残し、空いたときに戻す）
+            if (NewStepTitle.Length == 0 && failedSteps.Count > 0)
+            {
+                NewStepTitle = failedSteps[0];
+                failedSteps.RemoveAt(0);
+                showsFailedStep = true;
+            }
+        }
+    });
 
     private bool CanAddStep() => !string.IsNullOrWhiteSpace(NewStepTitle);
 
@@ -423,8 +496,8 @@ public sealed partial class TaskDetailViewModel : ObservableObject
 
         try
         {
-            var saved = await taskService.SetStepCompletedAsync(step.Id, !step.IsCompleted);
-            step.IsCompleted = saved.IsCompleted;
+            await TrackSavingAsync(async () =>
+                step.IsCompleted = (await taskService.SetStepCompletedAsync(step.Id, !step.IsCompleted)).IsCompleted);
         }
         catch
         {
@@ -445,22 +518,16 @@ public sealed partial class TaskDetailViewModel : ObservableObject
         var title = step.Title.Trim();
         if (title.Length == 0)
         {
-            step.Title = step.SavedTitle.Saved;
+            step.Title = step.SavedTitle.Revert();
+            UpdateConflict();
             return;
         }
 
         step.Title = title;
-        try
-        {
-            await step.SavedTitle.SaveAsync(
-                title,
-                async () => (await steps.GetAsync(step.Id))?.Title,
-                async () => (await taskService.RenameStepAsync(step.Id, title)).Title);
-        }
-        finally
-        {
-            UpdateConflict();
-        }
+        await TrackSavingAsync(() => step.SavedTitle.SaveAsync(
+            title,
+            async () => (await steps.GetAsync(step.Id))?.Title,
+            async () => (await taskService.RenameStepAsync(step.Id, title)).Title));
     }
 
     [RelayCommand]
@@ -471,9 +538,11 @@ public sealed partial class TaskDetailViewModel : ObservableObject
             return;
         }
 
-        await taskService.DeleteStepAsync(step.Id);
-        Steps.Remove(step);
-        UpdateConflict();
+        await TrackSavingAsync(async () =>
+        {
+            await taskService.DeleteStepAsync(step.Id);
+            Steps.Remove(step);
+        });
     }
 
     private Task ApplyTitleAsync(string title) => ApplyTextAsync(
@@ -482,21 +551,12 @@ public sealed partial class TaskDetailViewModel : ObservableObject
     private Task ApplyNoteAsync(string note) => ApplyTextAsync(
         savedNote, note, t => t.Note ?? "", id => taskService.SetNoteAsync(id, note));
 
-    private async Task ApplyTextAsync(
-        SavedText saved, string text, Func<TaskItem, string> getText, Func<Guid, Task<TaskItem>> update)
-    {
-        try
-        {
-            await saved.SaveAsync(
-                text,
-                async () => await items.GetAsync(TaskId) is { } current ? getText(current) : null,
-                async () => await ApplyAsync(update) is { } model ? getText(model) : text);
-        }
-        finally
-        {
-            UpdateConflict();
-        }
-    }
+    private Task ApplyTextAsync(
+        SavedText saved, string text, Func<TaskItem, string> getText, Func<Guid, Task<TaskItem>> update) =>
+        TrackSavingAsync(() => saved.SaveAsync(
+            text,
+            async () => await items.GetAsync(TaskId) is { } current ? getText(current) : null,
+            async () => await ApplyAsync(update) is { } model ? getText(model) : text));
 
     /// <returns>変えたあとのタスク。タスクが削除されていたら null。</returns>
     private async Task<TaskItem?> ApplyAsync(Func<Guid, Task<TaskItem>> update)

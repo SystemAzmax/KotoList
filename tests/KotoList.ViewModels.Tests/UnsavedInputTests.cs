@@ -18,6 +18,15 @@ public sealed class UnsavedInputTests : IDisposable
     /// <summary>タスクとステップの保存の結果（null なら成功）。完了していなければ、終わるまで保存の途中になる。</summary>
     private Task? saveResult;
 
+    /// <summary>次からの保存の結果（1 回ごと）。無くなったら <see cref="saveResult"/> を使う。</summary>
+    private readonly Queue<Task> nextSaves = [];
+
+    /// <summary>ステップを書き込んだあと、保存が終わるまでの待ち。</summary>
+    private Task? afterStepWritten;
+
+    /// <summary>タスクを読んでから、結果を返すまでの待ち（1 回だけ）。</summary>
+    private Task? nextRead;
+
     public UnsavedInputTests()
     {
         // コマンドの Execute の例外は async void から投げ直される。画面と同じように、同期コンテキストで受ける
@@ -38,11 +47,18 @@ public sealed class UnsavedInputTests : IDisposable
         var items = Substitute.For<ITaskItemRepository>();
         items.GetSmartListAsync(Arg.Any<SmartListKind>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
         items.GetByListAsync(list.Id, Arg.Any<CancellationToken>()).Returns(_ => stored.Select(Copy).ToList());
-        items.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(c => stored.Where(t => t.Id == c.Arg<Guid>()).Select(Copy).SingleOrDefault());
+        items.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(async c =>
+        {
+            var item = stored.Where(t => t.Id == c.Arg<Guid>()).Select(Copy).SingleOrDefault();
+            var wait = nextRead;
+            nextRead = null;
+            await (wait ?? Task.CompletedTask);
+            return item;
+        });
         items.UpsertAsync(Arg.Any<TaskItem>(), Arg.Any<CancellationToken>()).Returns(async c =>
         {
             var item = Copy(c.Arg<TaskItem>());
-            await (saveResult ?? Task.CompletedTask);
+            await NextSave();
             stored[stored.FindIndex(t => t.Id == item.Id)] = item;
         });
         steps.GetByTaskAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -52,9 +68,10 @@ public sealed class UnsavedInputTests : IDisposable
         steps.UpsertAsync(Arg.Any<TaskStep>(), Arg.Any<CancellationToken>()).Returns(async c =>
         {
             var step = Copy(c.Arg<TaskStep>());
-            await (saveResult ?? Task.CompletedTask);
+            await NextSave();
             storedSteps.RemoveAll(s => s.Id == step.Id);
             storedSteps.Add(step);
+            await (afterStepWritten ?? Task.CompletedTask);
         });
 
         var taskService = new TaskService(lists, items, steps, Substitute.For<IReminderScheduler>(), clock);
@@ -429,6 +446,241 @@ public sealed class UnsavedInputTests : IDisposable
 
         viewModel.HasUnsavedInputInClosedDetails.ShouldBeFalse();
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CloseDetailは_いくつもの入力を順に保存している途中で終わらない(bool lastFails)
+    {
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.Title = "A2";
+        detail.Note = "新しいメモ";
+        await Should.ThrowAsync<IOException>(() => detail.SaveChangesCommand.ExecuteAsync(null));
+
+        saveResult = null;
+        var title = new TaskCompletionSource();
+        var note = new TaskCompletionSource();
+        nextSaves.Enqueue(title.Task);
+        nextSaves.Enqueue(note.Task);
+        if (lastFails)
+        {
+            // もう一度試しても失敗する
+            saveResult = Task.FromException(new IOException());
+        }
+
+        var closing = viewModel.CloseDetailAsync();
+        title.SetResult();
+        await Settle();
+        closing.IsCompleted.ShouldBeFalse();
+
+        if (lastFails)
+        {
+            note.SetException(new IOException());
+            await Should.ThrowAsync<IOException>(closing);
+            viewModel.HasUnsavedInputInClosedDetails.ShouldBeTrue();
+        }
+        else
+        {
+            note.SetResult();
+            await closing;
+            (stored[0].Title, stored[0].Note).ShouldBe(("A2", "新しいメモ"));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ステップの追加中にもう一度追加を押しても_追加を見失わない(bool fails)
+    {
+        var detail = await OpenFirstAsync();
+        var saving = new TaskCompletionSource();
+        nextSaves.Enqueue(saving.Task);
+        detail.NewStepTitle = "足すステップ";
+        var adding = detail.AddStepCommand.ExecuteAsync(null);
+        await detail.AddStepCommand.ExecuteAsync(null);
+
+        if (fails)
+        {
+            Select(1);
+            saving.SetException(new IOException());
+            await Should.ThrowAsync<IOException>(adding);
+            viewModel.HasUnsavedInputInClosedDetails.ShouldBeTrue();
+            return;
+        }
+
+        var closing = viewModel.CloseDetailAsync();
+        await Settle();
+        closing.IsCompleted.ShouldBeFalse();
+        saving.SetResult();
+        await adding;
+        await closing;
+        storedSteps.Single().Title.ShouldBe("足すステップ");
+    }
+
+    [Fact]
+    public async Task 続けて足したステップがどれも失敗したら_すべて残り_順に追加欄へ戻る()
+    {
+        var detail = await OpenFirstAsync();
+        var saving = new TaskCompletionSource();
+        saveResult = saving.Task;
+        var adding = new List<Task>();
+        foreach (var title in new[] { "一", "二", "三" })
+        {
+            detail.NewStepTitle = title;
+            adding.Add(detail.AddStepCommand.ExecuteAsync(null));
+        }
+
+        saving.SetException(new IOException());
+        foreach (var task in adding)
+        {
+            await Should.ThrowAsync<IOException>(task);
+        }
+
+        detail.NewStepTitle.ShouldBe("一");
+        saveResult = null;
+        await detail.AddStepCommand.ExecuteAsync(null);
+        detail.NewStepTitle.ShouldBe("二");
+
+        await viewModel.CloseDetailAsync();
+        storedSteps.Select(s => s.Title).ShouldBe(["一", "二", "三"]);
+        viewModel.HasUnsavedInputInClosedDetails.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task 次を入力している間に前の追加が失敗したら_入力中の文字を変えずに_前の入力も残す()
+    {
+        var detail = await OpenFirstAsync();
+        var saving = new TaskCompletionSource();
+        nextSaves.Enqueue(saving.Task);
+        detail.NewStepTitle = "一";
+        var adding = detail.AddStepCommand.ExecuteAsync(null);
+        detail.NewStepTitle = "二の途中";
+        saving.SetException(new IOException());
+        await Should.ThrowAsync<IOException>(adding);
+        detail.NewStepTitle.ShouldBe("二の途中");
+
+        await viewModel.CloseDetailAsync();
+
+        // まだ追加していない「二の途中」は、追加しない
+        storedSteps.Single().Title.ShouldBe("一");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 案内が出ている間にタイトルを空にしたら_古いタイトルではなく今の内容にする(bool leavesBoxFirst)
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.Title = "入力";
+        detail.Steps.Single().Title = "入力したステップ";
+        await Should.ThrowAsync<IOException>(() => detail.SaveChangesCommand.ExecuteAsync(null));
+        saveResult = null;
+        stored[0].Title = "ほかのタイトル";
+        storedSteps.Single().Title = "ほかのステップ";
+        await viewModel.ReloadAfterExternalChangeAsync();
+        detail.HasConflict.ShouldBeTrue();
+
+        detail.Title = "";
+        detail.Steps.Single().Title = "";
+        if (leavesBoxFirst)
+        {
+            await detail.SaveTitleCommand.ExecuteAsync(null);
+            await detail.SaveStepTitleCommand.ExecuteAsync(detail.Steps.Single());
+            detail.HasConflict.ShouldBeFalse();
+        }
+
+        await detail.UseInputCommand.ExecuteAsync(null);
+
+        (detail.Title, detail.Steps.Single().Title).ShouldBe(("ほかのタイトル", "ほかのステップ"));
+        (stored[0].Title, storedSteps.Single().Title).ShouldBe(("ほかのタイトル", "ほかのステップ"));
+    }
+
+    [Fact]
+    public async Task 開き直しの読み込みの間に保存が終わっても_表示は古い内容に戻らない()
+    {
+        var detail = await OpenFirstAsync();
+        var saving = new TaskCompletionSource();
+        nextSaves.Enqueue(saving.Task);
+        detail.Note = "新しいメモ";
+        Select(1);
+        var reading = new TaskCompletionSource();
+        nextRead = reading.Task;
+        Select(0);
+
+        saving.SetResult();
+        await Settle();
+        stored[0].Note.ShouldBe("新しいメモ");
+        reading.SetResult();
+        await Settle();
+
+        viewModel.Detail!.Note.ShouldBe("新しいメモ");
+    }
+
+    [Fact]
+    public async Task ステップの追加が終わる前に開き直しても_同じステップは二重に出ない()
+    {
+        var detail = await OpenFirstAsync();
+        var written = new TaskCompletionSource();
+        afterStepWritten = written.Task;
+        detail.NewStepTitle = "足すステップ";
+        var adding = detail.AddStepCommand.ExecuteAsync(null);
+        Select(1);
+        Select(0);
+        await Settle();
+        written.SetResult();
+        await adding;
+
+        viewModel.Detail!.Steps.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task 編集中にほかの変更を受け取ったあと_元の文字に戻しても保存する()
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        detail.Note = "元のメモ!";
+        detail.Steps.Single().Title = "元のステップ!";
+        stored[0].Note = "ほかのメモ";
+        storedSteps.Single().Title = "ほかのステップ";
+        await viewModel.ReloadAfterExternalChangeAsync();
+
+        detail.Note = "元のメモ";
+        detail.Steps.Single().Title = "元のステップ";
+        await detail.SaveChangesCommand.ExecuteAsync(null);
+
+        (stored[0].Note, storedSteps.Single().Title).ShouldBe(("元のメモ", "元のステップ"));
+    }
+
+    [Fact]
+    public async Task 同じ欄に続けて保存し_最初だけが失敗しても_次の入力を保存する()
+    {
+        var detail = await OpenFirstAsync();
+        var first = new TaskCompletionSource();
+        nextSaves.Enqueue(first.Task);
+        var saves = new List<Task>();
+        foreach (var note in new[] { "X", "Y", "X" })
+        {
+            detail.Note = note;
+            saves.Add(detail.SaveNoteCommand.ExecuteAsync(null));
+        }
+
+        first.SetException(new IOException());
+        await Should.ThrowAsync<IOException>(saves[0]);
+        await Task.WhenAll(saves.Skip(1));
+        stored[0].Note.ShouldBe("X");
+
+        detail.Note = "元のメモ";
+        await detail.SaveNoteCommand.ExecuteAsync(null);
+        stored[0].Note.ShouldBe("元のメモ");
+    }
+
+    private Task NextSave() => nextSaves.TryDequeue(out var next) ? next : saveResult ?? Task.CompletedTask;
+
+    /// <summary>進められる処理を、すべて進める。</summary>
+    private static Task Settle() => Task.Delay(100, TestContext.Current.CancellationToken);
 
     private TaskStep AddStoredStep()
     {
