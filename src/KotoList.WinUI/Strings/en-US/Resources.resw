@@ -909,6 +909,19 @@ You can check the price on the Microsoft Store purchase screen that opens next.<
   <data name="Restart_UnsavedInput" xml:space="preserve">
     <value>KotoList didn't restart because your text couldn't be saved.</value>
   </data>
+  <data name="CloseUnsaved_Title" xml:space="preserve">
+    <value>Your text couldn't be saved</value>
+  </data>
+  <data name="CloseUnsaved_MessageFormat" xml:space="preserve">
+    <value>If you close the app now, your text in the tasks below will be lost.
+{0}</value>
+  </data>
+  <data name="CloseUnsaved_Close" xml:space="preserve">
+    <value>Close without saving</value>
+  </data>
+  <data name="CloseUnsaved_Stay" xml:space="preserve">
+    <value>Don't close</value>
+  </data>
   <data name="UnsavedInputBar.Title" xml:space="preserve">
     <value>Your text isn't saved yet</value>
   </data>

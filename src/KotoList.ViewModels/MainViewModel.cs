@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.ExceptionServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KotoList.Core.Abstractions;
@@ -20,6 +21,9 @@ public sealed partial class MainViewModel(
     ISoundEffects sounds,
     IClock clock) : ObservableObject
 {
+    /// <summary>アプリを終わる前の保存を、続けて試す回数の上限。</summary>
+    private const int ExitSaveAttempts = 5;
+
     private readonly TaskCompletionSource initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Guid defaultListId;
     private int loadVersion;
@@ -202,6 +206,66 @@ public sealed partial class MainViewModel(
         {
             throw new InvalidOperationException("保存していない入力が残っています。");
         }
+    }
+
+    /// <summary>保存できていない入力があるタスクのタイトル（表示中の詳細ペインも含む。アプリを終わると消えるもの）。</summary>
+    public IReadOnlyList<string> TitlesToSaveBeforeExit =>
+        DetailsWithUnsavedInput().Select(d => d.Item.Model.Title).ToList();
+
+    /// <summary>
+    /// アプリを終わる前に、残っている入力をすべて保存する。保存できないものがあっても、ほかのものは保存する。
+    /// 終わるのをやめたときに続けて使えるよう、詳細ペインは開いたままにする。
+    /// </summary>
+    /// <exception cref="UnsavedInputConflictException">残っている入力と同じ所がほかで変わっていて、利用者が選ぶまで保存できない。</exception>
+    /// <exception cref="InvalidOperationException">保存していない入力が残っている（待つ間に、何度も入力されたなど）。</exception>
+    public async Task SaveInputBeforeExitAsync()
+    {
+        // 待つ間にまた入力されることがあるので、残っていれば、もう一度保存する
+        for (var i = 0; i < ExitSaveAttempts; i++)
+        {
+            ExceptionDispatchInfo? error = null;
+            foreach (var detail in DetailsWithUnsavedInput())
+            {
+                try
+                {
+                    if (!await detail.SaveRemainingInputAsync())
+                    {
+                        // タスクが削除されていて、保存する先が無い
+                        if (ReferenceEquals(Detail, detail))
+                        {
+                            SelectedTask = null;
+                        }
+
+                        unsavedDetails.Remove(detail.TaskId);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    error ??= ExceptionDispatchInfo.Capture(ex);
+                }
+            }
+
+            if (DetailsWithUnsavedInput().Count == 0)
+            {
+                return;
+            }
+
+            error?.Throw();
+        }
+
+        throw new InvalidOperationException("保存していない入力が残っています。");
+    }
+
+    private List<TaskDetailViewModel> DetailsWithUnsavedInput()
+    {
+        ForgetSavedDetails();
+        var details = unsavedDetails.Values.ToList();
+        if (Detail is { HasUnsavedInput: true } open)
+        {
+            details.Add(open);
+        }
+
+        return details;
     }
 
     /// <summary>

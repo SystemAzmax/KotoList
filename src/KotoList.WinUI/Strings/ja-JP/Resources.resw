@@ -909,6 +909,19 @@
   <data name="Restart_UnsavedInput" xml:space="preserve">
     <value>入力した内容を保存できなかったため、再起動しませんでした。</value>
   </data>
+  <data name="CloseUnsaved_Title" xml:space="preserve">
+    <value>入力した内容を保存できませんでした</value>
+  </data>
+  <data name="CloseUnsaved_MessageFormat" xml:space="preserve">
+    <value>このまま閉じると、次のタスクに入力した内容は消えます。
+{0}</value>
+  </data>
+  <data name="CloseUnsaved_Close" xml:space="preserve">
+    <value>保存せずに閉じる</value>
+  </data>
+  <data name="CloseUnsaved_Stay" xml:space="preserve">
+    <value>閉じない</value>
+  </data>
   <data name="UnsavedInputBar.Title" xml:space="preserve">
     <value>入力した内容をまだ保存していません</value>
   </data>

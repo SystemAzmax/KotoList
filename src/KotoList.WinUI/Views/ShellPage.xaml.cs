@@ -159,6 +159,26 @@ public sealed partial class ShellPage : Page
             : "\n\n" + Format("OperationError_UnsavedInputFormat", string.Join("\n", titles));
     }
 
+    /// <summary>入力を保存できなかったことを知らせ、保存せずに閉じるかを選んでもらう。</summary>
+    /// <param name="kind">保存できなかった理由。分からなければ null。</param>
+    /// <returns>保存せずに閉じるか。</returns>
+    public async Task<bool> ConfirmCloseWithoutSavingAsync(OperationErrorKind? kind)
+    {
+        var reason = kind is null ? "" : Strings.GetString($"OperationError_{kind}") + "\n\n";
+        var message = reason + Format("CloseUnsaved_MessageFormat", string.Join("\n", ViewModel.TitlesToSaveBeforeExit));
+        var result = await DialogQueue.ShowAsync(new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = MainWindow.DialogTheme(XamlRoot),
+            Title = Strings.GetString("CloseUnsaved_Title"),
+            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = Strings.GetString("CloseUnsaved_Close"),
+            CloseButtonText = Strings.GetString("CloseUnsaved_Stay"),
+            DefaultButton = ContentDialogButton.Close,
+        });
+        return result == ContentDialogResult.Primary;
+    }
+
     [LoggerMessage(Level = LogLevel.Error, Message = "操作に失敗したあとの読み直しか、知らせるダイアログに失敗しました")]
     private static partial void LogReloadFailed(ILogger logger, Exception exception);
 

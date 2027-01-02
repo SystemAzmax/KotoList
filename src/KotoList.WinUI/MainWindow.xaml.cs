@@ -34,6 +34,12 @@ public sealed partial class MainWindow : Window
     /// <summary>最小の幅を決めたときの拡大率。まだ決めていなければ 0。</summary>
     private double minimumWidthScale;
 
+    /// <summary>閉じる前の保存をしている途中か。</summary>
+    private bool savingBeforeClose;
+
+    /// <summary>残っている入力の確認が済んで、閉じてよいか。</summary>
+    private bool canClose;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -84,6 +90,7 @@ public sealed partial class MainWindow : Window
         dayCheckTimer.Tick += (_, _) => RefreshIfDayChanged();
         dayCheckTimer.Start();
         Closed += (_, _) => dayCheckTimer.Stop();
+        AppWindow.Closing += AppWindow_Closing;
     }
 
     /// <summary>画面を出して、いちばん手前にする（最小化していたら元に戻す）。</summary>
@@ -173,6 +180,70 @@ public sealed partial class MainWindow : Window
         minimumWidthScale = scale;
         presenter.PreferredMinimumWidth = (int)Math.Ceiling(MinimumWidth * scale);
     }
+
+    /// <summary>
+    /// 入力欄にカーソルがあるまま閉じても入力が消えないよう、残っている入力を保存してから閉じる。
+    /// 保存できなければ、保存せずに閉じるかを選んでもらう。
+    /// </summary>
+    private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (canClose || (!savingBeforeClose && Shell.ViewModel.TitlesToSaveBeforeExit.Count == 0))
+        {
+            return;
+        }
+
+        // 保存は待つ必要があるので、いったん止めて、終わってから閉じる
+        args.Cancel = true;
+        if (savingBeforeClose)
+        {
+            return;
+        }
+
+        savingBeforeClose = true;
+        try
+        {
+            canClose = await SaveBeforeCloseAsync();
+        }
+        catch (Exception ex)
+        {
+            // 確認のダイアログも出せないときは、閉じられなくならないよう、そのまま閉じる
+            LogCloseConfirmationFailed(logger, ex);
+            canClose = true;
+        }
+        finally
+        {
+            savingBeforeClose = false;
+        }
+
+        if (canClose)
+        {
+            Close();
+        }
+    }
+
+    /// <returns>閉じてよいか。</returns>
+    private async Task<bool> SaveBeforeCloseAsync()
+    {
+        try
+        {
+            await Shell.ViewModel.SaveInputBeforeExitAsync();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LogSaveBeforeCloseFailed(logger, ex);
+
+            // 最小化したまま、タスクバーから閉じたときも、ダイアログが見えるようにする
+            BringToFront();
+            return await Shell.ConfirmCloseWithoutSavingAsync(OperationError.Classify(ex));
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "閉じる前に、残っている入力を保存できませんでした")]
+    private static partial void LogSaveBeforeCloseFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "保存せずに閉じるかを確かめるダイアログを出せませんでした")]
+    private static partial void LogCloseConfirmationFailed(ILogger logger, Exception exception);
 
     /// <summary>日付が変わっていたら、一覧を読み込み直す。失敗しても、次の間隔でまた試す。</summary>
     private async void RefreshIfDayChanged()

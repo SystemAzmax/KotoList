@@ -844,6 +844,88 @@ public sealed class UnsavedInputTests : IDisposable
         viewModel.HasUnsavedInputInClosedDetails.ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task 終わる前の保存は_入力の途中の内容をすべて保存し_詳細ペインは開いたままにする()
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+        detail.Title = "A2";
+        detail.Note = "新しいメモ";
+        detail.Steps.Single().Title = "新しいステップ";
+        viewModel.TitlesToSaveBeforeExit.ShouldBe(["A"]);
+
+        await viewModel.SaveInputBeforeExitAsync();
+
+        (stored[0].Title, stored[0].Note, storedSteps.Single().Title).ShouldBe(("A2", "新しいメモ", "新しいステップ"));
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+        viewModel.Detail.ShouldBeSameAs(detail);
+    }
+
+    [Fact]
+    public async Task 終わる前の保存に失敗したら_入力は残り_あとで保存できる()
+    {
+        var detail = await OpenFirstAsync();
+        detail.Note = "新しいメモ";
+        saveResult = Task.FromException(new IOException());
+
+        await Should.ThrowAsync<IOException>(viewModel.SaveInputBeforeExitAsync);
+        viewModel.TitlesToSaveBeforeExit.ShouldBe(["A"]);
+        viewModel.Detail!.Note.ShouldBe("新しいメモ");
+
+        saveResult = null;
+        await viewModel.SaveInputBeforeExitAsync();
+        stored[0].Note.ShouldBe("新しいメモ");
+    }
+
+    [Fact]
+    public async Task 終わる前の保存で_1_つが保存できなくても_ほかのタスクの入力は保存する()
+    {
+        var detail = await OpenFirstAsync();
+        saveResult = Task.FromException(new IOException());
+        detail.Note = "入力したメモ";
+        Select(1);
+        saveResult = null;
+        stored[0].Note = "ほかのメモ";
+        viewModel.Detail!.Note = "B のメモ";
+
+        await Should.ThrowAsync<UnsavedInputConflictException>(viewModel.SaveInputBeforeExitAsync);
+
+        (stored[0].Note, stored[1].Note).ShouldBe(("ほかのメモ", "B のメモ"));
+        viewModel.TitlesToSaveBeforeExit.ShouldBe(["A"]);
+    }
+
+    [Fact]
+    public async Task 終わる前の保存を待つ間に入力した内容も保存する()
+    {
+        var detail = await OpenFirstAsync();
+        var saving = new TaskCompletionSource();
+        nextSaves.Enqueue(saving.Task);
+        detail.Note = "途中";
+        var exiting = viewModel.SaveInputBeforeExitAsync();
+        detail.Note = "途中の続き";
+        saving.SetResult();
+
+        await exiting;
+
+        stored[0].Note.ShouldBe("途中の続き");
+    }
+
+    [Fact]
+    public async Task 終わる前の保存は_開いているタスクが削除されていても失敗しない()
+    {
+        AddStoredStep();
+        var detail = await OpenFirstAsync();
+        detail.Note = "新しいメモ";
+        detail.Steps.Single().Title = "新しいステップ";
+        stored.RemoveAt(0);
+        storedSteps.Clear();
+
+        await viewModel.SaveInputBeforeExitAsync();
+
+        viewModel.TitlesToSaveBeforeExit.ShouldBeEmpty();
+    }
+
     private async Task FailToAddAsync(TaskDetailViewModel detail, params string[] titles)
     {
         var saving = new TaskCompletionSource();
